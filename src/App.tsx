@@ -95,12 +95,12 @@ export default function App() {
 
   const handleSignOut = () => {
     setCurrentUser(null);
-    notify('Signed out successfully.');
+    //notify('Signed out successfully.');
   };
 
   const handleNavigateToFee = (type: 'booking' | 'bl' | 'manifest' | 'cancel', id: string) => {
     setCurrentView('fees');
-    notify(`Navigated to fee management for ${type.toUpperCase()}: ${id}`);
+   // notify(`Navigated to fee management for ${type.toUpperCase()}: ${id}`);
   };
 
   // Print Document Handlers
@@ -211,7 +211,7 @@ export default function App() {
         onThemeChange={handleThemeChange}
         onLoginSuccess={(user) => {
           setCurrentUser(user);
-          notify(`Welcome back, ${user.name}!`);
+         //notify(`Welcome back, ${user.name}!`);
         }}
         onUpdateUserPassword={(userId, newHash) => {
           const nextUsers = db.users.map((u) => {
@@ -316,7 +316,7 @@ export default function App() {
               user={currentUser}
               onSaveDb={handleSaveDb}
               onShowDetailsSheet={(acid) => {
-                notify(`Viewing Nafeza customs details for ACID: ${acid.acid}`);
+                //notify(`Viewing Nafeza customs details for ACID: ${acid.acid}`);
               }}
             />
           )}
