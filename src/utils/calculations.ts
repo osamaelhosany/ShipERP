@@ -89,6 +89,25 @@ export function getRateOf(code: string, rates: Array<{ code: string; rate: strin
   return match ? parseFloat(match.rate) || 0 : 0;
 }
 
+export function getRateOfForDate(
+  code: string,
+  date: string,
+  rates: Array<{ code: string; rate: string }> = [],
+  rateHistory: Array<{ code: string; date: string; rate: string }> = []
+): number {
+  if (code.toUpperCase() === 'EGP') return 1;
+  if (date && rateHistory.length > 0) {
+    const matching = rateHistory
+      .filter((h) => h.code.toUpperCase() === code.toUpperCase() && h.date <= date)
+      .sort((a, b) => b.date.localeCompare(a.date));
+    if (matching.length > 0) {
+      const parsed = parseFloat(matching[0].rate);
+      if (parsed > 0) return parsed;
+    }
+  }
+  return getRateOf(code, rates);
+}
+
 export function convertToEgp(
   amountStrOrNum: string | number,
   currencyCode: string,

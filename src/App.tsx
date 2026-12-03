@@ -1,5 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { ShipERPDatabase, User, Booking, BillOfLading, Invoice } from './types/erp';
+import {
+  ShipERPDatabase,
+  User,
+  Booking,
+  BillOfLading,
+  Invoice,
+  VendorBill,
+  ShippingInstructionDoc,
+} from './types/erp';
 import { loadDatabase, saveDatabase, subscribeToDb } from './services/db';
 
 // Navigation & Layout
@@ -10,17 +18,24 @@ import { PrintModal } from './components/PrintModal';
 
 // Document Print Components
 import { BillOfLadingDoc, InvoiceDoc } from './components/documents/MaritimeDocuments';
-import { BookingConfirmationDoc, ManifestDoc } from './components/documents/AdditionalDocs';
+import {
+  BookingConfirmationDoc,
+  ManifestDoc,
+  VgmCertificateDoc,
+} from './components/documents/AdditionalDocs';
 
 // Views
 import { DashboardView } from './views/DashboardView';
+import { ShippingInstructionView } from './views/ShippingInstructionView';
 import { BookingsView } from './views/BookingsView';
 import { BlsView } from './views/BlsView';
 import { ManifestView } from './views/ManifestView';
 import { AcidView } from './views/AcidView';
 import { InvoicesView } from './views/InvoicesView';
+import { BillsView } from './views/BillsView';
 import { StatementsView } from './views/StatementsView';
 import { AccountingView } from './views/AccountingView';
+import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
   ReferencesView, RefReportView, UcrView, StorageView, FeesView 
 } from './views/OperationsViews';
@@ -34,6 +49,39 @@ import {
   CompanyView, BranchesView, UsersView, AuditView, AppearanceView 
 } from './views/AdminViews';
 
+const VIEW_TITLES: Record<ViewKey, string> = {
+  dashboard: 'DASHBOARD',
+  shipping_inst: 'SHIPPING INSTRUCTIONS & DECLARATIONS',
+  bookings: 'BOOKINGS',
+  bls: 'BILLS OF LADING',
+  manifest: 'SEA CARGO MANIFEST',
+  acid: 'NAFEZA ACID TRACKING',
+  ucr: 'UCR TRACKING',
+  refs: 'OPERATIONAL REFERENCES',
+  storage: 'CONTAINER STORAGE',
+  fees: 'AMEND & CANCEL FEES',
+  vendors: 'ACCOUNTING — VENDORS',
+  clients: 'ACCOUNTING — CLIENTS & AGENTS',
+  accounting: 'ACCOUNTING — CHART OF ACCOUNTS',
+  invoices: 'ACCOUNTING — INVOICES',
+  bills: 'ACCOUNTING — VENDOR BILLS',
+  rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
+  taxreports: 'ACCOUNTING — TAXES REPORTS',
+  finreports: 'ACCOUNTING — FINANCIAL REPORTS',
+  invlayout: 'INVOICE LAYOUT CUSTOMIZER',
+  stmt: 'CLIENT STATEMENTS',
+  agstmt: 'AGENT STATEMENTS',
+  costs: 'DIRECT COSTS',
+  refreport: 'REFERENCE PROFITABILITY REPORT',
+  hr: 'HUMAN RESOURCES & KPI',
+  masters: 'MASTER DATA CATALOGS',
+  company: 'COMPANY PROFILE',
+  branches: 'BRANCHES',
+  users: 'USERS & RBAC',
+  audit: 'AUDIT LOG',
+  appearance: 'APPEARANCE & THEME',
+};
+
 export default function App() {
   const [db, setDb] = useState<ShipERPDatabase | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -41,6 +89,7 @@ export default function App() {
   const [selectedBranch, setSelectedBranch] = useState<string>('all');
   const [currentTheme, setCurrentTheme] = useState<string>('ocean');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [prefillSi, setPrefillSi] = useState<Partial<ShippingInstructionDoc> | null>(null);
 
   // Print modal state
   const [printDoc, setPrintDoc] = useState<{
@@ -184,8 +233,76 @@ export default function App() {
 
   const handlePrintStatement = (docElement: React.ReactNode) => {
     setPrintDoc({
-      title: 'Statement of Account',
+      title: 'Statement & Report Preview',
       content: docElement,
+    });
+  };
+
+  const handlePrintVgm = (booking: Booking) => {
+    if (!db || !booking.vgm) return;
+    setPrintDoc({
+      title: `SOLAS VGM Declaration — ${booking.no}`,
+      content: <VgmCertificateDoc booking={booking} brand={db.brand} />,
+    });
+  };
+
+  const handlePrintBill = (bill: VendorBill) => {
+    if (!db) return;
+    setPrintDoc({
+      title: `Vendor Bill — ${bill.no}`,
+      content: (
+        <div className="bl max-w-[820px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
+          <div className="flex justify-between items-start border-b-2 border-black pb-3 mb-4">
+            <div>
+              <h2 className="text-lg font-black uppercase m-0">{db.brand?.name || 'ShipERP'}</h2>
+              <div className="text-[11px] text-gray-600">{db.brand?.address || ''}</div>
+            </div>
+            <div className="text-right">
+              <div className="text-base font-black uppercase">VENDOR BILL / PAYABLE</div>
+              <div className="font-mono font-bold text-sm">{bill.no}</div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3 border border-black p-3 mb-4 text-[11px]">
+            <div>
+              <div><strong>Vendor:</strong> {bill.vendor}</div>
+              <div><strong>Status:</strong> {bill.status.toUpperCase()}</div>
+            </div>
+            <div className="text-right">
+              <div><strong>Bill Date:</strong> {bill.bill_date}</div>
+              <div><strong>Due Date:</strong> {bill.due_date || '-'}</div>
+              <div><strong>Currency:</strong> {bill.currency} (FX {bill.rate || '1'})</div>
+            </div>
+          </div>
+          <table className="w-full border-collapse border border-black mb-4 text-[11px]">
+            <thead>
+              <tr className="bg-gray-100">
+                <th className="border border-black p-1.5 text-left">Category</th>
+                <th className="border border-black p-1.5 text-left">Description</th>
+                <th className="border border-black p-1.5 text-right">Qty</th>
+                <th className="border border-black p-1.5 text-right">Unit Cost</th>
+                <th className="border border-black p-1.5 text-center">VAT</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bill.lines.map((line, idx) => (
+                <tr key={idx}>
+                  <td className="border border-black p-1.5">{line.category || '-'}</td>
+                  <td className="border border-black p-1.5">{line.desc}</td>
+                  <td className="border border-black p-1.5 text-right font-mono">{line.qty}</td>
+                  <td className="border border-black p-1.5 text-right font-mono">{line.unit}</td>
+                  <td className="border border-black p-1.5 text-center">{line.tx ? 'Yes' : 'No'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="text-right space-y-1 font-mono text-xs">
+            <div>Subtotal: {bill.currency} {bill.subtotal}</div>
+            <div>Input VAT ({bill.taxable ? `${bill.tax_rate || 14}%` : '0%'}): {bill.currency} {bill.tax}</div>
+            <div className="text-sm font-black">Total Payable: {bill.currency} {bill.amount}</div>
+          </div>
+          {bill.notes && <div className="mt-3 text-[11px] text-gray-700"><strong>Notes:</strong> {bill.notes}</div>}
+        </div>
+      ),
     });
   };
 
@@ -254,7 +371,7 @@ export default function App() {
       <main className="flex-1 min-w-0 p-4 md:p-6 overflow-y-auto max-h-screen">
         {/* Header Bar */}
         <Header
-          title={currentView.toUpperCase()}
+          title={VIEW_TITLES[currentView] || currentView.toUpperCase()}
           user={currentUser}
           branches={db.branches}
           selectedBranch={selectedBranch}
@@ -275,6 +392,20 @@ export default function App() {
             />
           )}
 
+          {currentView === 'shipping_inst' && (
+            <ShippingInstructionView
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
+              onUseForBooking={(si) => {
+                setPrefillSi(si);
+                setCurrentView('bookings');
+              }}
+            />
+          )}
+
           {currentView === 'bookings' && (
             <BookingsView
               db={db}
@@ -282,7 +413,11 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onPrintBooking={handlePrintBooking}
+              onPrintVgm={handlePrintVgm}
               onNavigateToFee={handleNavigateToFee}
+              prefillSi={prefillSi}
+              onClearPrefillSi={() => setPrefillSi(null)}
+              onNotify={notify}
             />
           )}
 
@@ -326,6 +461,17 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onPrintInvoice={handlePrintInvoice}
+            />
+          )}
+
+          {currentView === 'bills' && (
+            <BillsView
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
+              onPrintBill={handlePrintBill}
             />
           )}
 
@@ -375,6 +521,26 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+            />
+          )}
+
+          {currentView === 'taxreports' && (
+            <TaxesReportView
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onPrintReport={handlePrintStatement}
+            />
+          )}
+
+          {currentView === 'finreports' && (
+            <FinancialReportsView
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onPrintReport={handlePrintStatement}
             />
           )}
 
@@ -445,6 +611,7 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onPrintStatement={handlePrintStatement}
             />
           )}
 
@@ -455,6 +622,7 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onPrintStatement={handlePrintStatement}
             />
           )}
 

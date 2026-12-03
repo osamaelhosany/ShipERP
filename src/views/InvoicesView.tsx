@@ -12,6 +12,7 @@ import {
   fromMinor,
   calculateInvoiceTotals,
   getRateOf,
+  getRateOfForDate,
 } from '../utils/calculations';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
 
@@ -54,17 +55,20 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   ]);
   const [branchId, setBranchId] = useState(allowedBranches[0]?.id || '');
 
-  // Keep exchange rate synced
+  const [invDate, setInvDate] = useState(new Date().toISOString().slice(0, 10));
+
+  // Keep exchange rate synced by date
   useEffect(() => {
+    if (editingId) return;
     if (currency === 'EGP') {
       setRate('1');
     } else {
-      const match = getRateOf(currency, db.rates || []);
+      const match = getRateOfForDate(currency, invDate, db.rates || [], db.rate_history || []);
       if (match > 0) {
         setRate(String(match));
       }
     }
-  }, [currency, db.rates]);
+  }, [currency, invDate, db.rates, db.rate_history, editingId]);
 
   const resetForm = () => {
     setEditingId(null);
@@ -93,6 +97,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       ]
     );
     setBranchId(inv.branch_id || allowedBranches[0]?.id || '');
+    setInvDate(inv.created_at.slice(0, 10));
   };
 
   const addLine = () => {
@@ -194,7 +199,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         tax: fromMinor(totals.tax),
         amount: fromMinor(totals.total),
         status: 'unpaid',
-        created_at: nowIso(),
+        created_at: invDate ? `${invDate}T12:00:00.000Z` : nowIso(),
         created_by: user.email,
       };
       newDb.invoices.unshift(newInv);
@@ -266,11 +271,17 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Customer / Billed Party *</label>
               <input
                 type="text"
+                list="shiperp-customers-list"
                 value={customer}
                 onChange={(e) => setCustomer(e.target.value)}
                 required
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
               />
+              <datalist id="shiperp-customers-list">
+                {(db.m.customers || []).map((c) => (
+                  <option key={c.id} value={c.name} />
+                ))}
+              </datalist>
             </div>
 
             <div>
@@ -285,13 +296,26 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
             </div>
 
             <div>
+              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Invoice Date (FX Lookup)</label>
+              <input
+                type="date"
+                value={invDate}
+                onChange={(e) => setInvDate(e.target.value)}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
+              />
+            </div>
+
+            <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Currency</label>
               <select
                 value={currency}
                 onChange={(e) => setCurrency(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-bold"
               >
-                {['USD', 'EGP', 'EUR', 'SAR', 'GBP'].map((c) => (
+                {(db.rates && db.rates.length > 0
+                  ? db.rates.filter((r) => r.active !== false).map((r) => r.code)
+                  : ['USD', 'EGP', 'EUR', 'SAR', 'GBP']
+                ).map((c) => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>

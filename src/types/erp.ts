@@ -85,6 +85,93 @@ export interface Booking extends BaseEntity {
   ucr_none?: boolean;
   agent_id?: string;
   cancelled_on?: string;
+  cargo_desc?: string;
+  packages?: string;
+  hs_code?: string;
+  gross_weight?: string;
+  net_weight?: string;
+  notify_party?: string;
+  notes?: string;
+  si_doc?: {
+    name: string;
+    doc_type: 'shipping_instruction' | 'shipping_declaration';
+    uploaded_at: string;
+    si_id?: string;
+  };
+  vgm?: VgmSubmission;
+}
+
+export interface VgmContainerEntry {
+  id: string;
+  container_no: string;
+  container_type: string;
+  seal_no?: string;
+  cargo_weight_kg: string;
+  tare_weight_kg: string;
+  vgm_weight_kg: string;
+  weighbridge_ticket?: string;
+}
+
+export interface VgmSubmission {
+  method: 'method_1' | 'method_2';
+  containers: VgmContainerEntry[];
+  authorized_person: string;
+  authorized_title?: string;
+  declaration_date: string;
+  status: 'submitted' | 'verified';
+  notes?: string;
+  submitted_at: string;
+  submitted_by?: string;
+}
+
+export interface ShippingInstructionDoc extends BaseEntity {
+  no: string;
+  doc_type: 'shipping_instruction' | 'shipping_declaration';
+  service: 'liner' | 'charter';
+  customer: string;
+  shipper_name?: string;
+  consignee: string;
+  notify_party?: string;
+  requestor?: string;
+  service_contract?: string;
+  edi_ref?: string;
+  customer_ref?: string;
+  po_no?: string;
+  freight_terms: 'prepaid' | 'collect';
+  payable_at?: string;
+  place_origin?: string;
+  haulage_pol?: string;
+  gate_in?: string;
+  gate_contact?: string;
+  pol: string;
+  pod: string;
+  final_dest?: string;
+  vessel: string;
+  voyage_no: string;
+  cargo_mode: 'fcl' | 'lcl';
+  container_type?: string;
+  qty: number;
+  cbm: number;
+  cargo_desc?: string;
+  packages?: string;
+  hs_code?: string;
+  gross_weight?: string;
+  net_weight?: string;
+  marks?: string;
+  imo_haz?: number;
+  imo_class?: string;
+  un_no?: string;
+  packing_group?: string;
+  flash_point?: string;
+  reefer?: number;
+  soc?: number;
+  first_receiving?: string;
+  cutoff_dry?: string;
+  si_cutoff?: string;
+  vgm_cutoff?: string;
+  notes?: string;
+  booking_id?: string;
+  status: 'draft' | 'used';
 }
 
 export interface BillOfLading extends BaseEntity {
@@ -239,13 +326,56 @@ export interface AcidRecord extends BaseEntity {
   }>;
 }
 
+export type ChartAccountType =
+  | 'accounts_payable'
+  | 'accounts_receivable'
+  | 'bank_boxes'
+  | 'expenses'
+  | 'fixed_assets'
+  | 'equities'
+  | 'cash'
+  | 'bank'
+  | 'custody';
+
 export interface AccountItem extends BaseEntity {
+  code?: string;
   name: string;
-  type: 'cash' | 'bank' | 'custody';
+  type: ChartAccountType;
   currency: string;
   opening: string;
+  description?: string;
   stm_date?: string;
   stm_bal?: string;
+}
+
+export interface VendorBillLine {
+  desc: string;
+  category?: string;
+  qty: string | number;
+  unit: string;
+  tx?: boolean;
+}
+
+export interface VendorBill extends BaseEntity {
+  no: string;
+  vendor: string;
+  vendor_id?: string;
+  bill_date: string;
+  due_date?: string;
+  ref_id?: string;
+  account_id?: string;
+  currency: string;
+  rate?: string;
+  taxable?: boolean;
+  tax_rate?: string | number;
+  lines: VendorBillLine[];
+  subtotal: string;
+  tax: string;
+  amount: string;
+  status: 'unpaid' | 'paid';
+  paid_on?: string;
+  paid_account_id?: string;
+  notes?: string;
 }
 
 export interface JournalTransaction extends BaseEntity {
@@ -414,8 +544,20 @@ export interface InvoiceLayoutTpl {
 export interface ExchangeRate {
   code: string;
   name: string;
+  symbol?: string;
   rate: string;
   date?: string;
+  active?: boolean;
+  is_base?: boolean;
+}
+
+export interface ExchangeRateHistoryEntry {
+  id: string;
+  code: string;
+  date: string;
+  rate: string;
+  note?: string;
+  updated_by?: string;
 }
 
 export interface MasterGenericItem extends BaseEntity {
@@ -430,6 +572,7 @@ export interface ShipERPDatabase {
   bookings: Booking[];
   bls: BillOfLading[];
   invoices: Invoice[];
+  bills?: VendorBill[];
   costs?: CostRecord[];
   refs?: ReferenceItem[];
   ucrs?: UcrItem[];
@@ -445,6 +588,8 @@ export interface ShipERPDatabase {
   empdocs?: EmployeeDoc[];
   kpi?: Partial<KpiSettings>;
   rates?: ExchangeRate[];
+  rate_history?: ExchangeRateHistoryEntry[];
+  shipping_instructions?: ShippingInstructionDoc[];
   brand?: Partial<CompanyBrand>;
   tpl?: Partial<InvoiceLayoutTpl>;
   rpt?: {

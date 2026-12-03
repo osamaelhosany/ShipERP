@@ -370,3 +370,95 @@ export const ManifestDoc: React.FC<{
     </div>
   );
 };
+
+export const VgmCertificateDoc: React.FC<{
+  booking: Booking;
+  brand?: Partial<CompanyBrand>;
+}> = ({ booking, brand }) => {
+  const vgm = booking.vgm;
+  if (!vgm) return null;
+
+  return (
+    <div className="bl max-w-[850px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal shadow-lg">
+      <DocHeader brand={brand} title="SOLAS VERIFIED GROSS MASS (VGM) DECLARATION" />
+
+      <div className="grid grid-cols-12 border border-black mb-4 text-[11px]">
+        <div className="col-span-4 bx p-1.5 border-r border-b border-black">
+          <small>Booking Reference</small>
+          <div className="font-mono font-bold text-sm">{booking.no}</div>
+        </div>
+        <div className="col-span-4 bx p-1.5 border-r border-b border-black">
+          <small>Vessel / Voyage</small>
+          <div className="font-bold">{booking.vessel} / {booking.voyage_no}</div>
+        </div>
+        <div className="col-span-4 bx p-1.5 border-b border-black">
+          <small>VGM Weighing Method</small>
+          <div className="font-bold uppercase">
+            {vgm.method === 'method_1' ? 'Method 1 (Weighbridge)' : 'Method 2 (Calculated Cargo + Tare)'}
+          </div>
+        </div>
+
+        <div className="col-span-6 bx p-1.5 border-r border-b border-black">
+          <small>Shipper / Client</small>
+          <div className="font-bold">{booking.shipper_name || booking.customer}</div>
+        </div>
+        <div className="col-span-6 bx p-1.5 border-b border-black">
+          <small>Route (POL &rarr; POD)</small>
+          <div>{booking.pol} &rarr; {booking.pod}</div>
+        </div>
+
+        <div className="col-span-4 bx p-1.5 border-r border-black">
+          <small>Authorized Representative</small>
+          <div className="font-bold">{vgm.authorized_person}</div>
+          {vgm.authorized_title && <div className="text-[10px] text-gray-600">{vgm.authorized_title}</div>}
+        </div>
+        <div className="col-span-4 bx p-1.5 border-r border-black">
+          <small>Declaration Date</small>
+          <div className="font-mono">{vgm.declaration_date}</div>
+        </div>
+        <div className="col-span-4 bx p-1.5">
+          <small>Verification Status</small>
+          <div className="font-bold uppercase">{vgm.status}</div>
+        </div>
+      </div>
+
+      <table className="w-full border-collapse border border-black mb-4 text-[11px]">
+        <thead>
+          <tr className="bg-gray-100">
+            <th className="border border-black p-1.5 text-left">Container No.</th>
+            <th className="border border-black p-1.5 text-center">Type</th>
+            <th className="border border-black p-1.5 text-left">Seal No.</th>
+            <th className="border border-black p-1.5 text-right">Cargo + Dunnage (KG)</th>
+            <th className="border border-black p-1.5 text-right">Tare Weight (KG)</th>
+            <th className="border border-black p-1.5 text-right">Verified Gross Mass (KG)</th>
+            <th className="border border-black p-1.5 text-left">Ticket / Cert No.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {vgm.containers.map((c) => (
+            <tr key={c.id}>
+              <td className="border border-black p-1.5 font-mono font-bold">{c.container_no}</td>
+              <td className="border border-black p-1.5 text-center">{c.container_type}</td>
+              <td className="border border-black p-1.5 font-mono">{c.seal_no || '-'}</td>
+              <td className="border border-black p-1.5 text-right font-mono">{c.cargo_weight_kg}</td>
+              <td className="border border-black p-1.5 text-right font-mono">{c.tare_weight_kg}</td>
+              <td className="border border-black p-1.5 text-right font-mono font-black">{c.vgm_weight_kg} KG</td>
+              <td className="border border-black p-1.5 font-mono">{c.weighbridge_ticket || '-'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      {vgm.notes && (
+        <p className="text-[11px] mb-3">
+          <strong>Remarks:</strong> {vgm.notes}
+        </p>
+      )}
+
+      <p className="text-[10px] text-gray-600">
+        Declared in accordance with SOLAS Chapter VI, Regulation 2 guidelines for Verified Gross Mass (VGM) of packed containers.
+      </p>
+    </div>
+  );
+};
+

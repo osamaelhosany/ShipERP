@@ -1,35 +1,50 @@
-# FEAT-14: Accounting, Cash/Bank Accounts & Bank Reconciliation
+# FEAT-14: Chart of Accounts, Journal & Bank Reconciliation
 
 ## Feature Information
-- **Feature Name:** Accounting, Cash/Bank Accounts & Bank Reconciliation
+- **Feature Name:** Chart of Accounts, Journal & Bank Reconciliation
 - **Feature ID:** `FEAT-14`
-- **Description:** Four-tab treasury and accounting module covering Daily Journal Vouchers (`JV-*`), Cash/Bank/Employee Custody accounts with live book balances, interactive Bank Statement Reconciliation with variance locking, and an Accounts Receivable Aging summary.
-- **Business Purpose:** Track cash and bank inflows/outflows, verify book balances against external bank statements, and monitor unpaid receivables.
-- **Target User / Actor:** Finance (`finance`) and System Admin (`admin`).
-- **Implementation Status:** Partially Implemented (Daily Journal, Accounts, and Bank Reconciliation work; Receivables Aging tab in `AccountingView` hardcodes `$0.00` for `31-60`, `61-90`, and `90+` day buckets).
+- **Description:** Four-tab accounting suite providing full Chart of Accounts CRUD across 6 standardized account types (with inline type modification), Daily Journal Vouchers (`JV-*`), interactive Bank & Boxes Statement Reconciliation with locking, and an Accounts Receivable Aging summary.
+- **Business Purpose:** Maintain a structured general ledger chart of accounts, track cash/bank/custody and nominal inflows/outflows, verify book balances against external bank statements, and review unpaid client receivables.
+- **Target User / Actor:** Finance (`finance`) and System Admin (`admin`) for write actions; all other roles read-only.
+- **Implementation Status:** Implemented (Receivables Aging tab sums mixed currencies without EGP conversion and displays `$`).
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **Accounting** (`currentView === 'accounting'`).
+- **Accessibility:** Sidebar -> **Accounting** -> **3. Chart of accounts** (`currentView === 'accounting'`).
 - **Tabs & Actions:**
-  1. **Daily Journal:** Post voucher (`JV-{BRANCH}-{YYYY}-{SEQ}` if voucher number blank) selecting Account, Date, Direction (`in` Debit / `out` Credit), Amount (`> 0`), Category, and Description. View branch-scoped ledger.
-  2. **Bank & Cash Accounts:** Create `cash`, `bank`, or `custody` accounts (`EGP`, `USD`, `EUR`) with opening balance; inspect live book balance (`opening + in - out`).
-  3. **Bank Reconciliation:** Select account, enter Bank Statement Closing Date & Ending Balance, toggle cleared checkboxes on individual transactions, monitor live `Unreconciled Variance`, and click **Lock Reconciliation** (enabled only when `differenceMinor === 0`). Locked items become immutable (`disabled={!!t.rec}`).
-  4. **Receivables Aging:** Displays unpaid invoices grouped by customer.
+  1. **Chart of Accounts (`coa`):**
+     - Create, Edit, and Delete (2-click armed) accounts with `Account Code`, `Account Name *`, `Account Type *`, `Currency` (from `db.rates`), `Opening Balance`, and `Description / Notes`.
+     - Supported **Account Types** (`ACCOUNT_TYPE_OPTIONS`):
+       - `Accounts Payable` (`accounts_payable`)
+       - `Accounts Receivable` (`accounts_receivable`)
+       - `Bank and Boxes` (`bank_boxes` — includes legacy `cash`, `bank`, `custody`)
+       - `Expenses` (`expenses`)
+       - `Fixed Assets` (`fixed_assets`)
+       - `Equities` (`equities`)
+     - Filter ledger table by All Types or any of the 6 account type pills.
+     - Modify any account's type directly inline from the **Account Type (Modify)** dropdown in the table (`canWrite` users).
+  2. **Daily Journal (`journal`):**
+     - Post voucher (`JV-{BRANCH}-{YYYY}-{SEQ}` if voucher number blank) selecting `Account`, `Date`, `Movement Direction` (`in` Debit / `out` Credit), `Amount (> 0)`, `Category`, optional `Reference` (`db.refs`), and `Description / Memo`.
+     - View branch-scoped Journal Entries Ledger (including `PV-*` vouchers posted by Vendor Bill payments).
+  3. **Bank & Boxes Reconciliation (`reconciliation`):**
+     - Select account (defaults to first `Bank and Boxes` account), enter `Statement Closing Date` & `Statement Ending Balance`, toggle cleared checkboxes on individual transactions, inspect `Unreconciled Variance`, and click **Lock Reconciliation** when `differenceMinor === 0`.
+  4. **Receivables Aging (`aging`):**
+     - Displays unpaid invoices grouped by customer across `Current (0-30d)`, `31 - 60 Days`, `61 - 90 Days`, and `90+ Days` brackets based on `inv.created_at`.
 
 ## Technical Implementation
 - **Source Files:** `src/views/AccountingView.tsx`, `src/services/db.ts`, `src/utils/calculations.ts`.
-- **Key Functions:**
-  - `handlePostTxn` (`AccountingView.tsx:62`): Validates `toMinor(amount) > 0`, generates `JV` serial via `seq()`, prepends `JournalTransaction`, logs `accounting.journal_post`.
-  - `handleCreateAccount` (`AccountingView.tsx:96`): Appends `AccountItem`, logs `accounting.account_created`.
-  - `toggleCleared` (`AccountingView.tsx:119`): Flips `t.cleared` on `JournalTransaction` and saves DB.
-  - `handleLockReconciliation` (`AccountingView.tsx:141`): Enforces `differenceMinor === 0`, appends `ReconciliationHistory` to `db.recs`, stamps `rec` and `rec_on` onto cleared transactions, logs `accounting.reconciled`.
+- **Key Functions & Exports:**
+  - `ACCOUNT_TYPE_OPTIONS`, `normalizeAccountType(type)`, `getAccountTypeMeta(type)` (`AccountingView.tsx:34-94`): Normalizes legacy `'cash' | 'bank' | 'custody'` types to `'bank_boxes'` so older LocalStorage databases remain compatible. Imported by `BillsView.tsx` and `FinancialReportsView.tsx`.
+  - `handleSaveAccount` (`AccountingView.tsx:178`): Creates or updates `AccountItem` (auto-generating numeric code `1000 + (n + 1) * 10` if blank), logs `accounting.account_created` or `accounting.account_updated`.
+  - `handleQuickTypeChange` (`AccountingView.tsx:236`): Updates `acc.type` inline and logs `accounting.account_type_modified`.
+  - `handleDeleteAccount` (`AccountingView.tsx:252`): 3-second armed delete, logs `accounting.account_deleted`.
+  - `handlePostTxn` (`AccountingView.tsx:267`): Validates `toMinor(amount) > 0`, assigns `JV` voucher via `seq()`, prepends `JournalTransaction`, logs `accounting.journal_post`.
+  - `toggleCleared` (`AccountingView.tsx:306`) & `handleLockReconciliation` (`AccountingView.tsx:329`): Reconciles cleared transactions when `differenceMinor === 0`, appends `ReconciliationHistory`, stamps `rec` & `rec_on`, and logs `accounting.reconciled`.
 
 ## Feature Dependencies
-- Reads/writes `db.acct`, `db.txns`, `db.recs`, `db.invoices`.
-- Seeded with 3 accounts in `db.ts:375-405` (`Alexandria HQ Cash Box`, `CIB Marine Operations USD`, `Port Captain Petty Custody`).
+- Reads/writes `db.acct`, `db.txns`, `db.recs`, `db.invoices`, `db.refs`, `db.rates`.
+- Seeded in `db.ts` with 8 default COA accounts (`1010` Alexandria HQ Cash Box, `1020` CIB Marine Operations USD, `1030` Port Captain Petty Custody, `1110` Trade Accounts Receivable, `1510` Container & Yard Equipment, `2010` Terminal & Vendor Accounts Payable, `3010` Paid-Up Share Capital, `5010` Stevedoring & Port Dues Expense).
+- Shared helpers consumed by `BillsView.tsx` (filtering `bank_boxes` and `expenses`/`accounts_payable`) and `FinancialReportsView.tsx` (Balance Sheet & Trial Balance grouping).
 
 ## Developer Notes
-- **Known Bugs & Gaps:**
-  1. **Hardcoded Aging Brackets (`AccountingView.tsx:651-655`):** In the `aging` tab, all unpaid amounts are placed into `Current (0-30d)` and the `31-60`, `61-90`, and `90+` columns are hardcoded literal strings `$0.00` (whereas `StatementDoc.tsx` actually computes real date-based aging).
-  2. **Unfiltered Accounts Tab:** `accounts` list in tab 2 and `reconTxns` in tab 3 are not filtered by `selectedBranch`.
-  3. **Unused Journal Fields:** `refId` state (`AccountingView.tsx:35`) has no input field in the journal form.
+- **Aging Currency Precision:** In the `aging` tab (`AccountingView.tsx:1077-1097`), bracket buckets sum `toMinor(inv.amount)` directly without converting non-USD invoices via `convertToEgp()`, and render values prefixed with `$`.
+- **Reconciliation Dropdown:** Although `reconAcctId` defaults to the first `bank_boxes` account (`bankBoxesAccounts`), the account `<select>` (`AccountingView.tsx:908`) renders all `accounts` rather than restricting strictly to `bankBoxesAccounts`.

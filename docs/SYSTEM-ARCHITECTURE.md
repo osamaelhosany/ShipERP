@@ -10,12 +10,13 @@ flowchart TB
         App["src/App.tsx\nRoot State, View Router, Print Orchestrator, Toast"]
         Auth["LoginScreen.tsx\nSHA-256 Auth & Password Reset"]
         Nav["Sidebar.tsx + Header.tsx\nRBAC Nav, Branch Filter, Theme Switcher"]
-        Views["26 Feature Views\n(src/views/*.tsx)"]
+        Views["Feature Views\n(15 modules in src/views/*.tsx)"]
         Calc["src/utils/calculations.ts\nPure Financial & Deadline Math"]
-        Docs["PrintModal.tsx + src/components/documents/*.tsx\nPrint-Ready Maritime Documents"]
+        Docx["src/utils/docxHelper.ts\nOOXML .docx Generator & Parser (jszip)"]
+        Docs["PrintModal.tsx + src/components/documents/*.tsx\nPrint-Ready Maritime & Accounting Docs"]
         DB["src/services/db.ts\nIn-Memory Cache + Pub/Sub + Seeding"]
         LS[("Browser localStorage\nshiperp.v1, shiperp.theme,\nshiperp.font, shiperp.dopen")]
-        WebAPIs["Browser Web APIs\ncrypto.subtle, window.print,\nnavigator.clipboard"]
+        WebAPIs["Browser Web APIs\ncrypto.subtle, window.print,\nDOMParser, Blob"]
     end
 
     ExtNafeza["External Link:\nhttps://www.nafeza.gov.eg/en"]
@@ -26,12 +27,14 @@ flowchart TB
     App -->|active view| Views
     App -->|print trigger| Docs
     Views --> Calc
+    Views --> Docx
     Views -->|onSaveDb(newDb)| App
     App -->|saveDatabase(db)| DB
     DB <-->|JSON serialize/parse| LS
     DB -->|subscribeToDb()| App
     Auth --> DB
     Docs --> WebAPIs
+    Docx --> WebAPIs
     Views --> WebAPIs
     Views -.->|target=_blank link| ExtNafeza
 ```
@@ -40,14 +43,14 @@ flowchart TB
 
 ## 2. Frontend Architecture
 - **Root State Container (`src/App.tsx`):**
-  - Holds `db: ShipERPDatabase | null`, `currentUser: User | null`, `currentView: ViewKey`, `selectedBranch: string`, `currentTheme: string`, `toastMessage: string | null`, and `printDoc`.
+  - Holds `db: ShipERPDatabase | null`, `currentUser: User | null`, `currentView: ViewKey`, `selectedBranch: string`, `currentTheme: string`, `prefillSi: Partial<ShippingInstructionDoc> | null`, `toastMessage: string | null`, and `printDoc`.
   - Uses conditional state-based view switching (`currentView === 'dashboard'`, etc.) rather than URL-based routing (`react-router` is not installed).
   - Subscribes to `subscribeToDb()` from `src/services/db.ts` on mount so any `saveDatabase()` call triggers a shallow state refresh (`setDb({ ...updated })`).
 - **Component Hierarchy:**
   - **Shell:** `Sidebar` (fixed left on `md+`, stacked on mobile) + `main` viewport containing `Header` and active `*View`.
-  - **Views (`src/views/`):** Each view receives `db`, `user`, `selectedBranch` (most views), and `onSaveDb(newDb)` (plus view-specific callbacks like `onPrintBooking`, `onPrintBl`, `onPrintInvoice`, `onPrintManifest`, `onPrintStatement`, `onNavigateToFee`, `onNotify`).
-  - **Pure Utilities (`src/utils/calculations.ts`):** Stateless minor-unit integer arithmetic (`toMinor`/`fromMinor`), tariff/charter freight, TEU calculation, VAT invoice totals, FX conversion to EGP, net profit waterfall, Nafeza ACID deadlines, and KPI bonus evaluation.
-  - **Print Subsystem (`src/components/PrintModal.tsx` & `src/components/documents/`):** Renders standardized HTML/Tailwind/CSS `.bl` document sheets inside a modal and invokes `window.print()`, where `@media print` in `src/index.css` hides the app shell and prints `.print-dialog` exclusively.
+  - **Views (`src/views/`):** Each view receives `db`, `user`, `selectedBranch` (most views), and `onSaveDb(newDb)` (plus view-specific callbacks like `onPrintBooking`, `onPrintVgm`, `onPrintBl`, `onPrintInvoice`, `onPrintBill`, `onPrintManifest`, `onPrintStatement`, `onUseForBooking`, `onNavigateToFee`, `onNotify`).
+  - **Pure Utilities (`src/utils/calculations.ts` & `src/utils/docxHelper.ts`):** Stateless minor-unit integer arithmetic (`toMinor`/`fromMinor`), tariff/charter freight, TEU calculation, VAT totals, spot and date-by-date FX conversion (`getRateOfForDate`), net profit waterfall, Nafeza ACID deadlines, KPI bonus evaluation, and browser-based `.docx` OOXML generation & parsing via `jszip`.
+  - **Print Subsystem (`src/components/PrintModal.tsx` & `src/components/documents/`):** Renders standardized HTML/Tailwind/CSS `.bl` document sheets (B/L, Invoice, Booking Advice, VGM Certificate, Vendor Bill, Manifest, Statement, Tax & Financial Reports) inside a modal and invokes `window.print()`, where `@media print` in `src/index.css` hides the app shell and prints `.print-dialog` exclusively.
 
 ---
 
@@ -56,8 +59,8 @@ flowchart TB
 - **Database Architecture (`src/services/db.ts`):**
   - Acts as a singleton document-store adapter over `localStorage` under key `shiperp.v1`.
   - Maintains a module-level `cachedDb: ShipERPDatabase | null` cache and a `Set<() => void>` listener registry (`subscribeToDb` / `notifyDbChanged`).
-  - On first launch (or if `shiperp.v1` is missing/invalid/wrong `schema_version`), `createInitialDatabase()` seeds a complete relational-style JSON document containing branches (`ALY`, `DAM`), default admin user, ports, vessels, containers, tariffs, exchange rates, service items, storage locations, DG goods, sample customers/agents/vendors, 3 financial accounts, fee tariff, company branding, invoice template, and 1 complete end-to-end sample shipment (`REF`, `UCR`, `BKG`, `INV`, `BL`, `ContainerMove`).
-  - Document serial numbers are generated deterministically via `seq(db, prefix, branchCode)` formatted as `{CODE}-{BRANCH}-{YYYY}-{00001}`.
+  - On first launch (or if `shiperp.v1` is missing/invalid/wrong `schema_version`), `createInitialDatabase()` seeds a complete relational-style JSON document containing branches (`ALY`, `DAM`), default admin user, ports, vessels, containers, tariffs, exchange rates & dated FX history (`rate_history`), service items, storage locations, DG goods, sample customers/agents/vendors, Chart of Accounts covering all 6 account types (`bank_boxes`, `accounts_receivable`, `accounts_payable`, `expenses`, `fixed_assets`, `equities`), a sample `VendorBill`, fee tariff, company branding, invoice template, and 1 complete end-to-end sample shipment (`REF`, `UCR`, `BKG`, `INV`, `BL`, `ContainerMove`). `loadDatabase()` also backfills `bills`, `rate_history`, and `shipping_instructions` when loading older persisted snapshots.
+  - Document serial numbers are generated deterministically via `seq(db, prefix, branchCode)` formatted as `{CODE}-{BRANCH}-{YYYY}-{00001}` (`BKG`, `BL`, `INV`, `BILL`, `SI`, `SD`, `JV`, `PV`, `REF`, `UCR`, `EMP`).
 
 ---
 

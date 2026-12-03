@@ -16,6 +16,8 @@ import {
   FeeTariff,
   Employee,
   ExchangeRate,
+  ExchangeRateHistoryEntry,
+  VendorBill,
 } from '../types/erp';
 import { calculateLinerFreight, calculateCharterFreight } from '../utils/calculations';
 
@@ -255,12 +257,22 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     created_at: nowIso(),
   }));
 
+  const todayStr = nowIso().slice(0, 10);
+  const yesterdayStr = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
   const defaultRates: ExchangeRate[] = [
-    { code: 'EGP', name: 'Egyptian pound', rate: '1', date: nowIso().slice(0, 10) },
-    { code: 'USD', name: 'US dollar', rate: '48.50', date: nowIso().slice(0, 10) },
-    { code: 'EUR', name: 'Euro', rate: '52.20', date: nowIso().slice(0, 10) },
-    { code: 'SAR', name: 'Saudi riyal', rate: '12.92', date: nowIso().slice(0, 10) },
-    { code: 'GBP', name: 'Pound sterling', rate: '61.80', date: nowIso().slice(0, 10) },
+    { code: 'EGP', name: 'Egyptian pound', symbol: 'E£', rate: '1', date: todayStr, active: true, is_base: true },
+    { code: 'USD', name: 'US dollar', symbol: '$', rate: '48.50', date: todayStr, active: true },
+    { code: 'EUR', name: 'Euro', symbol: '€', rate: '52.20', date: todayStr, active: true },
+    { code: 'SAR', name: 'Saudi riyal', symbol: 'SAR', rate: '12.92', date: todayStr, active: true },
+    { code: 'GBP', name: 'Pound sterling', symbol: '£', rate: '61.80', date: todayStr, active: true },
+  ];
+  const defaultRateHistory: ExchangeRateHistoryEntry[] = [
+    { id: uid(), code: 'USD', date: yesterdayStr, rate: '48.40', note: 'Previous CBE closing rate', updated_by: 'system' },
+    { id: uid(), code: 'USD', date: todayStr, rate: '48.50', note: 'Daily spot rate', updated_by: 'system' },
+    { id: uid(), code: 'EUR', date: yesterdayStr, rate: '52.05', note: 'Previous CBE closing rate', updated_by: 'system' },
+    { id: uid(), code: 'EUR', date: todayStr, rate: '52.20', note: 'Daily spot rate', updated_by: 'system' },
+    { id: uid(), code: 'SAR', date: todayStr, rate: '12.92', note: 'Daily spot rate', updated_by: 'system' },
+    { id: uid(), code: 'GBP', date: todayStr, rate: '61.80', note: 'Daily spot rate', updated_by: 'system' },
   ];
 
   const defaultServiceItems = [
@@ -374,20 +386,24 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
 
   const cashAccount: AccountItem = {
     id: uid(),
+    code: '1010',
     name: 'Alexandria HQ Cash Box',
-    type: 'cash',
+    type: 'bank_boxes',
     currency: 'EGP',
     opening: '50000.00',
+    description: 'Main cash box at Alexandria HQ',
     branch_id: b1.id,
     created_at: nowIso(),
   };
 
   const bankAccount: AccountItem = {
     id: uid(),
+    code: '1020',
     name: 'CIB Marine Operations USD',
-    type: 'bank',
+    type: 'bank_boxes',
     currency: 'USD',
     opening: '18500.00',
+    description: 'Commercial International Bank USD operating account',
     stm_date: nowIso().slice(0, 10),
     stm_bal: '18500.00',
     branch_id: b1.id,
@@ -396,10 +412,72 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
 
   const custodyAccount: AccountItem = {
     id: uid(),
+    code: '1030',
     name: 'Port Captain Petty Custody',
-    type: 'custody',
+    type: 'bank_boxes',
     currency: 'EGP',
     opening: '10000.00',
+    description: 'Port operations petty cash custody box',
+    branch_id: b1.id,
+    created_at: nowIso(),
+  };
+
+  const arAccount: AccountItem = {
+    id: uid(),
+    code: '1200',
+    name: 'Trade Accounts Receivable',
+    type: 'accounts_receivable',
+    currency: 'EGP',
+    opening: '0.00',
+    description: 'Client and shipping agent receivables control',
+    branch_id: b1.id,
+    created_at: nowIso(),
+  };
+
+  const fixedAssetAccount: AccountItem = {
+    id: uid(),
+    code: '1500',
+    name: 'Container Fleet & Yard Equipment',
+    type: 'fixed_assets',
+    currency: 'EGP',
+    opening: '1250000.00',
+    description: 'Owned containers, chassis and terminal handling assets',
+    branch_id: b1.id,
+    created_at: nowIso(),
+  };
+
+  const apAccount: AccountItem = {
+    id: uid(),
+    code: '2010',
+    name: 'Trade Accounts Payable',
+    type: 'accounts_payable',
+    currency: 'EGP',
+    opening: '0.00',
+    description: 'Terminal, haulage and vendor payables control',
+    branch_id: b1.id,
+    created_at: nowIso(),
+  };
+
+  const equityAccount: AccountItem = {
+    id: uid(),
+    code: '3010',
+    name: 'Paid-In Share Capital',
+    type: 'equities',
+    currency: 'EGP',
+    opening: '2197250.00',
+    description: 'Shareholders equity capital',
+    branch_id: b1.id,
+    created_at: nowIso(),
+  };
+
+  const expenseAccount: AccountItem = {
+    id: uid(),
+    code: '5010',
+    name: 'Port Handling & Stevedoring Expenses',
+    type: 'expenses',
+    currency: 'EGP',
+    opening: '0.00',
+    description: 'Direct terminal, crane, pilotage and customs expenses',
     branch_id: b1.id,
     created_at: nowIso(),
   };
@@ -422,11 +500,21 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     bookings: [],
     bls: [],
     invoices: [],
+    bills: [],
     costs: [],
     refs: [],
     ucrs: [],
     acids: [],
-    acct: [cashAccount, bankAccount, custodyAccount],
+    acct: [
+      cashAccount,
+      bankAccount,
+      custodyAccount,
+      arAccount,
+      fixedAssetAccount,
+      apAccount,
+      equityAccount,
+      expenseAccount,
+    ],
     txns: [],
     recs: [],
     cmoves: [],
@@ -441,6 +529,8 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
       target: '3',
     },
     rates: defaultRates,
+    rate_history: defaultRateHistory,
+    shipping_instructions: [],
     brand: {
       name: 'ShipERP',
       tag: 'Shipping line & liner operations suite',
@@ -666,6 +756,41 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     },
   ];
 
+  // Sample Vendor Bill
+  const billNo = seq(db, 'BILL', b1.code);
+  const sampleBill: VendorBill = {
+    id: uid(),
+    no: billNo,
+    vendor: vendors[0].name,
+    vendor_id: vendors[0].id,
+    bill_date: todayStr,
+    due_date: todayStr,
+    ref_id: ref.id,
+    account_id: expenseAccount.id,
+    currency: 'EGP',
+    rate: '1',
+    taxable: true,
+    tax_rate: 14,
+    lines: [
+      {
+        desc: `Terminal Handling & Crane Lift (${bkgNo})`,
+        category: 'Stevedoring & Crane Handling',
+        qty: 2,
+        unit: '4200.00',
+        tx: true,
+      },
+    ],
+    subtotal: '8400.00',
+    tax: '1176.00',
+    amount: '9576.00',
+    status: 'unpaid',
+    notes: 'Terminal handling bill for Alexandria port call',
+    branch_id: b1.id,
+    created_at: nowIso(),
+    created_by: adminUser.email,
+  };
+  db.bills = [sampleBill];
+
   logAudit(db, 'system.init', 'ShipERP initialized with sample data', adminUser.email);
 
   return db;
@@ -679,8 +804,22 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
+      const parsed = JSON.parse(raw) as ShipERPDatabase;
       if (parsed && parsed.schema_version === 1 && parsed.branches && parsed.users) {
+        if (!parsed.bills) parsed.bills = [];
+        if (!parsed.rate_history) {
+          parsed.rate_history = (parsed.rates || [])
+            .filter((r) => r.code !== 'EGP')
+            .map((r) => ({
+              id: uid(),
+              code: r.code,
+              date: r.date || nowIso().slice(0, 10),
+              rate: r.rate,
+              note: 'Imported spot rate',
+              updated_by: 'system',
+            }));
+        }
+        if (!parsed.shipping_instructions) parsed.shipping_instructions = [];
         cachedDb = parsed;
         return parsed;
       }

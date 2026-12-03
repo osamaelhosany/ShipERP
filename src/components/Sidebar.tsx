@@ -10,11 +10,8 @@ import {
   Boxes,
   Percent,
   Receipt,
-  FileCheck2,
-  Users2,
   DollarSign,
   Landmark,
-  TrendingUp,
   Coins,
   Palette,
   Users,
@@ -29,10 +26,14 @@ import {
   ChevronDown,
   ChevronRight,
   Ship,
+  Scale,
+  BarChart3,
+  FilePlus2,
 } from 'lucide-react';
 
 export type ViewKey =
   | 'dashboard'
+  | 'shipping_inst'
   | 'bookings'
   | 'bls'
   | 'manifest'
@@ -42,12 +43,15 @@ export type ViewKey =
   | 'storage'
   | 'fees'
   | 'invoices'
+  | 'bills'
   | 'stmt'
   | 'agstmt'
   | 'costs'
   | 'accounting'
   | 'refreport'
   | 'rates'
+  | 'taxreports'
+  | 'finreports'
   | 'invlayout'
   | 'clients'
   | 'vendors'
@@ -112,9 +116,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Keep active department open automatically
   useEffect(() => {
-    const opsKeys = ['bookings', 'bls', 'manifest', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['invoices', 'stmt', 'agstmt', 'costs', 'accounting', 'refreport', 'rates', 'invlayout'];
-    const admKeys = ['clients', 'vendors', 'hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
+    const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'acid', 'ucr', 'refs', 'storage', 'fees'];
+    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
+    const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
       setOpenDepts((prev) => ({ ...prev, Operations: true }));
@@ -134,6 +138,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Operations',
       icon: '🚢',
       items: [
+        { key: 'shipping_inst', label: 'Shipping instructions', icon: <FilePlus2 className="w-4 h-4" /> },
         { key: 'bookings', label: 'Bookings', icon: <Package className="w-4 h-4" />, badge: badgeCounts.bookings },
         { key: 'bls', label: 'Bills of lading', icon: <FileText className="w-4 h-4" />, badge: badgeCounts.bls },
         { key: 'manifest', label: 'Manifest', icon: <FileSpreadsheet className="w-4 h-4" /> },
@@ -148,13 +153,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Accounting',
       icon: '💰',
       items: [
-        { key: 'invoices', label: 'Invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
-        { key: 'stmt', label: 'Client statements', icon: <FileCheck2 className="w-4 h-4" /> },
-        { key: 'agstmt', label: 'Agent statements', icon: <Users2 className="w-4 h-4" /> },
-        { key: 'costs', label: 'Costs', icon: <DollarSign className="w-4 h-4" /> },
-        { key: 'accounting', label: 'Accounting', icon: <Landmark className="w-4 h-4" /> },
-        { key: 'refreport', label: 'Reference report', icon: <TrendingUp className="w-4 h-4" /> },
-        { key: 'rates', label: 'Exchange rates', icon: <Coins className="w-4 h-4" /> },
+        { key: 'vendors', label: '1. Vendors', icon: <Truck className="w-4 h-4" /> },
+        { key: 'clients', label: '2. Clients & agents', icon: <Users className="w-4 h-4" /> },
+        { key: 'accounting', label: '3. Chart of accounts', icon: <Landmark className="w-4 h-4" /> },
+        { key: 'invoices', label: '4. Create & list invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
+        { key: 'bills', label: '5. Create & list bills', icon: <DollarSign className="w-4 h-4" /> },
+        { key: 'rates', label: '6. Currencies & FX rates', icon: <Coins className="w-4 h-4" /> },
+        { key: 'taxreports', label: '7. Taxes reports', icon: <Scale className="w-4 h-4" /> },
+        { key: 'finreports', label: '8. Financial reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'invlayout', label: 'Invoice layout', icon: <Palette className="w-4 h-4" /> },
       ],
     },
@@ -162,8 +168,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Admin',
       icon: '🏢',
       items: [
-        { key: 'clients', label: 'Clients', icon: <Users className="w-4 h-4" /> },
-        { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" /> },
         { key: 'hr', label: 'HR', icon: <Briefcase className="w-4 h-4" />, hrOnly: true },
         { key: 'masters', label: 'All categories', icon: <Layers className="w-4 h-4" /> },
         { key: 'appearance', label: 'Appearance', icon: <Paintbrush className="w-4 h-4" /> },

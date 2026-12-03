@@ -8,7 +8,7 @@ ShipERP is currently a **100% client-side Single-Page Application (SPA)**. An in
 - **Backend Server:** None running. Although `express` (`^4.21.2`) and `dotenv` (`^17.2.3`) are listed in `package.json`, no server entry point exists.
 - **AI Endpoints:** None implemented. `@google/genai` (`^2.4.0`) is installed and `metadata.json` declares `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`, but no client or server code invokes it.
 
-All data persistence, sequential numbering, business calculations, and state synchronization operate through **internal TypeScript service APIs** (`src/services/db.ts` and `src/utils/calculations.ts`) backed by Browser Web APIs (`localStorage`, Web Crypto API, Clipboard API, Print API).
+All data persistence, sequential numbering, business calculations, `.docx` file processing, and state synchronization operate through **internal TypeScript service APIs** (`src/services/db.ts`, `src/utils/calculations.ts`, and `src/utils/docxHelper.ts`) backed by Browser Web APIs (`localStorage`, Web Crypto API, DOMParser/Blob, Clipboard API, Print API).
 
 ---
 
@@ -29,7 +29,7 @@ All data persistence, sequential numbering, business calculations, and state syn
 ### 2.2 Lifecycle & Persistence Functions
 
 #### `loadDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
+- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
 - **Errors:** Logs `console.warn` on `JSON.parse` failure and falls back to re-seeding.
 
 #### `saveDatabase(db: ShipERPDatabase): void`
@@ -38,10 +38,10 @@ All data persistence, sequential numbering, business calculations, and state syn
 - **Errors:** Catches `localStorage` errors (e.g., `QuotaExceededError`) and logs via `console.error`, still notifying subscribers in memory.
 
 #### `resetDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Removes `'shiperp.v1'` from `localStorage`, calls `createInitialDatabase()`, persists the fresh seed via `saveDatabase()`, and returns it. (Note: Does not clear `cachedDb` prior to `createInitialDatabase()`, though `saveDatabase` overwrites it.)
+- **Behavior:** Removes `'shiperp.v1'` from `localStorage`, calls `createInitialDatabase()`, persists the fresh seed via `saveDatabase()`, and returns it.
 
 #### `createInitialDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), 1 default admin user (`admin@shiperp.local` / `Admin@123` hashed with SHA-256), 5 FX rates, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 3 accounts (cash, bank, custody), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
+- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), 1 default admin user (`admin@shiperp.local` / `Admin@123` hashed with SHA-256), 5 FX rates + dated `rate_history`, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 8 Chart of Accounts entries across all 6 account types, 1 sample vendor bill (`BILL-...`), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
 
 ---
 
@@ -66,7 +66,7 @@ All data persistence, sequential numbering, business calculations, and state syn
 | `logAudit(db: ShipERPDatabase, action: string, detail: string, currentUserEmail = 'system'): void` | Audit trail recorder | Unshifts `AuditEntry` onto `db.audit` and caps array length at **200** entries. |
 | `getBranchCode(db: ShipERPDatabase, branchId?: string): string` | Branch code resolver | Looks up `branch.code` in `db.branches`; defaults to `'HQ'`. |
 | `createNewReference(db, name, customer, type, branchId, userEmail = 'system'): ReferenceItem` | Shipment file factory | Generates `REF-...` sequence, pushes onto `db.refs`, returns created `ReferenceItem`. |
-| `createNewUcr(db, booking, userEmail = 'system'): UcrItem` | WCO UCR factory | Generates `UCR-...` sequence linked to `booking.ref_id`, pushes onto `db.ucrs`, returns `UcrItem`. |
+| `createNewUcr(db, booking, userEmail = 'system'): UcrItem` | WCO UCR factory | Generates `UCR-...` sequence linked to `booking.ref_id`, pushes onto `db.ucrs`, returns created `UcrItem`. |
 
 ---
 
@@ -97,6 +97,7 @@ All monetary calculations use integer **minor units** (cents / piastres = `Math.
 | Function | Parameters | Return | Business Rule |
 |---|---|---|---|
 | `getRateOf` | `(code: string, rates: Array<{code: string; rate: string}>)` | `number` | Returns `1` for `'EGP'`; case-insensitive lookup in `rates`; `0` if missing. |
+| `getRateOfForDate` | `(code: string, date: string, rates=[], rateHistory=[])` | `number` | Returns `1` for `'EGP'`; searches `rateHistory` for most recent entry with `h.code === code && h.date <= date`; falls back to `getRateOf(code, rates)`. |
 | `convertToEgp` | `(amount, currencyCode, rateOverride?, rates=[])` | `number` | Returns `toMinor(amount)` for `'EGP'`; otherwise multiplies `toMinor(amount)` by `rateOverride` (if `> 0`) or `getRateOf(currencyCode, rates)` (minor EGP units). |
 | `calculateNetProfit` | `(revEgpMinor, directCostEgpMinor, overheadPct=0, extraExpenseEgpMinor=0, taxPct=0)` | `{ gross, oh, ex, preTax, tx, net }` | `gross = rev - directCost`; `oh = round(rev * overheadPct / 100)`; `preTax = gross - oh - ex`; `tx = preTax > 0 ? round(preTax * taxPct / 100) : 0`; `net = preTax - tx`. |
 | `calculateAcidDeadline` | `(etaIsoString?, vtype='other', status?, nowMs=Date.now())` | `{ text, overdue, hours, badgeClass } \| null` | Returns `null` if `!etaIsoString`, invalid date, or status in `['manifest_submitted', 'accepted', 'cleared']`. Short-sea lead time = `48h`, standard = `72h` before ETA. |
@@ -104,26 +105,39 @@ All monetary calculations use integer **minor units** (cents / piastres = `Math.
 
 ---
 
-## 4. Browser Web APIs Used
+## 4. Word `.docx` Document Engine (`src/utils/docxHelper.ts`)
+
+| Function | Parameters | Return | Purpose |
+|---|---|---|---|
+| `generateShippingDocxBlob` | `(data: Partial<ShippingInstructionDoc>, companyName?: string)` | `Promise<Blob>` | Builds an OOXML `.docx` ZIP package (`[Content_Types].xml`, `_rels/.rels`, `word/document.xml`) with two-column structured Shipping Instruction / Declaration tables via `JSZip`. |
+| `downloadShippingDocx` | `(data: Partial<ShippingInstructionDoc>, companyName?: string, filename?: string)` | `Promise<void>` | Triggers browser download of the generated `.docx` file. |
+| `parseShippingDocx` | `(file: File)` | `Promise<ParsedShippingDocxResult>` | Reads `word/document.xml` from uploaded `.docx`, extracts `<w:tr>` label/value cells and `<w:p>` `Key: Value` lines via `DOMParser`, maps aliases onto `ShippingInstructionDoc` fields, and returns `{ docType, fields, matchedKeys, rawText }`. |
+
+---
+
+## 5. Browser Web APIs Used
 
 | Browser API | Call Sites | Purpose |
 |---|---|---|
 | `window.localStorage` | `src/services/db.ts`, `src/App.tsx`, `src/components/Sidebar.tsx`, `src/views/AdminViews.tsx` | Persists `shiperp.v1`, `shiperp.theme`, `shiperp.font`, and `shiperp.dopen`. |
 | `crypto.subtle.digest` & `crypto.randomUUID` | `src/services/db.ts` | SHA-256 password hashing and RFC-4122 UUID generation. |
+| `DOMParser`, `File.arrayBuffer`, `Blob`, `URL.createObjectURL` | `src/utils/docxHelper.ts` | Client-side `.docx` Word document generation and parsing without a backend. |
 | `navigator.clipboard.writeText` | `src/views/AcidView.tsx` | Copies 19-digit ACID numbers to OS clipboard. |
-| `window.print` | `src/components/PrintModal.tsx` | Triggers browser print / Save-as-PDF dialog for maritime documents. |
-| `window.alert` / `window.confirm` | `BookingsView.tsx`, `BlsView.tsx`, `AccountingView.tsx`, `OperationsViews.tsx` | Credit risk confirmation and destructive-action prompts (see `PROJECT-ASSESSMENT.md` regarding iframe constraints). |
+| `window.print` | `src/components/PrintModal.tsx` | Triggers browser print / Save-as-PDF dialog for maritime & accounting documents. |
+| `window.alert` / `window.confirm` | `BookingsView.tsx`, `BlsView.tsx`, `AccountingView.tsx`, `OperationsViews.tsx`, `BillsView.tsx`, `InvoicesView.tsx`, `ShippingInstructionView.tsx` | Credit risk confirmation, form validation, and destructive-action prompts. |
 
 ---
 
-## 5. Planned / Missing API Endpoints for Future Backend Migration
+## 6. Planned / Missing API Endpoints for Future Backend Migration
 
 To transition ShipERP from a single-browser prototype to a multi-user production system, a REST/JSON backend (e.g., mounted via Express in `server.ts`) would need endpoints corresponding to these domains:
 - `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`
-- `GET/POST/PATCH /api/bookings`, `POST /api/bookings/:id/confirm`, `POST /api/bookings/:id/cancel`
+- `GET/POST/PATCH /api/shipping-instructions`, `POST /api/bookings`, `POST /api/bookings/:id/confirm`, `POST /api/bookings/:id/cancel`, `POST /api/bookings/:id/vgm`
 - `GET/POST/PATCH /api/bls`, `POST /api/bls/:id/approve`, `POST /api/bls/:id/issue`, `POST /api/bls/:id/release`
 - `GET/POST/PATCH /api/acids` & Nafeza customs gateway webhook/polling
-- `GET/POST/PATCH /api/invoices`, `POST /api/invoices/:id/pay`
-- `GET/POST /api/accounts`, `GET/POST /api/transactions`, `POST /api/reconciliations`
+- `GET/POST/PATCH /api/invoices`, `POST /api/invoices/:id/pay`, `GET/POST/PATCH /api/bills`, `POST /api/bills/:id/pay`
+- `GET/POST/PATCH/DELETE /api/accounts`, `GET/POST /api/transactions`, `POST /api/reconciliations`
+- `GET/POST /api/rates`, `GET/POST /api/rate-history`, `GET /api/reports/taxes`, `GET /api/reports/financial`
 - `GET/POST /api/references`, `GET/POST /api/ucrs`, `GET/POST /api/container-moves`, `GET/POST /api/fees`, `GET/POST /api/costs`
-- `GET/POST/PATCH /api/admin/{company,branches,users,rates,templates}`, `GET /api/audit`
+- `GET/POST/PATCH /api/admin/{company,branches,users,templates}`, `GET /api/audit`
+

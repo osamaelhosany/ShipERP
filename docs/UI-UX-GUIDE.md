@@ -57,63 +57,62 @@ Theme selection writes `localStorage['shiperp.theme']` (`'ocean'` or `'harbor'`)
 
 ---
 
-## 4. Known Styling Defect: Missing Legacy Utility Classes
+## 4. Styling Architecture & Remaining Legacy Views
 
-Several views ported from the legacy prototype (`OperationsViews.tsx`, `FinanceExtraViews.tsx`, `EntityViews.tsx`, `AdminViews.tsx`, `AccountingView.tsx`, and the `#toast` banner in `App.tsx`) still reference CSS classes from `/public/assets/aistudio/ShipERP_4_66db9365.html` that **do not exist in `src/index.css`**:
+`AccountingView.tsx`, `EntityViews.tsx`, `FinanceExtraViews.tsx`, `ShippingInstructionView.tsx`, `BillsView.tsx`, and `FinancialReportsView.tsx` have been migrated to full Tailwind CSS utility classes using the `--bg`, `--sf`, `--ink`, `--mut`, `--ln`, `--ac`, `--ac2`, `--ok`, and `--rd` theme variables.
 
-- `.card` (container card padding, border, surface background, radius)
-- `.b` (primary accent submit buttons)
-- `.tw` (horizontal scroll table wrapper & cell borders)
-- `.tag`, `.t-ok`, `.t-w`, `.t-r` (status pills / badges)
-- `#toast` (fixed bottom/top floating positioning for toast notifications)
-
-In contrast, views built directly with Tailwind utilities (`LoginScreen.tsx`, `DashboardView.tsx`, `BookingsView.tsx`, `BlsView.tsx`, `ManifestView.tsx`, `AcidView.tsx`, `InvoicesView.tsx`, `StatementsView.tsx`) render their full styling reliably. Restoring `.card`, `.b`, `.tw`, `.tag*`, and `#toast` rules to `src/index.css` (or migrating those views to Tailwind utilities) is an immediate high-priority visual fix.
+Two remaining legacy view modules (`OperationsViews.tsx` and `AdminViews.tsx`) plus the `#toast` banner in `src/App.tsx` still reference legacy prototype classes (`.card`, `.b`, `.tw`, `.tag`, `.t-ok`, `.t-w`, `.t-r`, and `#toast`) from `/public/assets/aistudio/ShipERP_4_66db9365.html` that are not defined in `src/index.css`. Migrating `OperationsViews.tsx`, `AdminViews.tsx`, and `#toast` to Tailwind utilities will eliminate the remaining unstyled legacy surfaces.
 
 ---
 
 ## 5. Print Stylesheet & Document Rendering (`src/index.css`)
 
-- Printable documents (`BillOfLadingDoc`, `InvoiceDoc`, `BookingConfirmationDoc`, `ManifestDoc`, `StatementDoc`) share `.bl*` classes in `src/index.css`:
+- Printable documents (`BillOfLadingDoc`, `InvoiceDoc`, `BookingConfirmationDoc`, `VgmCertificateDoc`, `ManifestDoc`, `StatementDoc`, Vendor Bill slip, Tax & Financial Reports) share `.bl*` classes in `src/index.css`:
   - Always forced to high-contrast black-on-white (`background: #ffffff !important; color: #000000 !important`) regardless of Harbor Dark mode.
   - Classic maritime typography (`Georgia, serif` body with uppercase `system-ui` box labels `.bl small`).
   - `.bl .wm` renders diagonal watermarks (`DRAFT`, `NON-NEGOTIABLE COPY`, `VOID / CANCELLED`).
   - `.bl.inv` exposes `--ic` accent color variable and table styles (`.ts-striped`, `.ts-plain`, default bordered lines).
-- **Print Viewport Caveat:** In `PrintModal.tsx:47`, `.print-dialog` sits inside a container with `max-h-[92vh] overflow-hidden` (`PrintModal.tsx:21`), and `dark:bg-zinc-900` uses Tailwind's default media/class dark selector rather than `[data-theme="harbor"]`. Long multi-page manifests or multi-copy B/Ls should be tested carefully across browsers when printing to PDF.
+- **Print Viewport Caveat:** In `PrintModal.tsx:47`, `.print-dialog` sits inside a container with `max-h-[92vh] overflow-hidden`, and `dark:bg-zinc-900` uses Tailwind's default media/class dark selector rather than `[data-theme="harbor"]`. Long multi-page manifests or multi-copy B/Ls should be tested carefully across browsers when printing to PDF.
 
 ---
 
-## 6. Screen Inventory (28 Screens & Modals)
+## 6. Screen Inventory (33 Screens & Modals)
 
 | # | Screen / Modal | Component / ViewKey | Access / Scope | Primary UI Purpose |
 |---|---|---|---|---|
 | 1 | Login & Password Reset | `LoginScreen.tsx` | Unauthenticated | Email/password auth, first-login reset, pre-login theme toggle |
-| 2 | Print Preview Modal | `PrintModal.tsx` | Global modal | Preview & print B/L, Invoice, Booking Advice, Manifest, Statement |
-| 3 | Operations Control Center | `DashboardView` (`dashboard`) | All | Branch KPIs, pending alerts, quick navigation |
-| 4 | Bookings Workspace | `BookingsView` (`bookings`) | All (write: `admin`, `ops`) | Liner/charter booking CRUD, confirm/invoice trigger, credit check |
-| 5 | Bills of Lading & Release | `BlsView` (`bls`) | All (write: `admin`, `ops`) | B/L lifecycle (`draft` -> `approved` -> `issued` -> `released`), copies |
-| 6 | Sea Cargo & DG Manifest | `ManifestView` (`manifest`) | All | Voyage grouping, editable voyage metadata, cargo & DG manifests |
-| 7 | Nafeza ACID Tracking | `AcidView` (`acid`) | All (write: `admin`, `ops`) | 19-digit ACID validation, 48h/72h deadline alerts, 8-stage pipeline |
-| 8 | UCR Tracking | `UcrView` (`ucr`) | All | Filter active/closed WCO UCR records and toggle status |
-| 9 | Operational References | `ReferencesView` (`refs`) | All | Create/list `REF-...` shipment files & link to profitability |
-| 10 | Container Storage & Yard | `StorageView` (`storage`) | All | Record gate-in/out/vessel/repair moves & view history |
-| 11 | Amend & Cancel Fees | `FeesView` (`fees`) | All | Log operational fees & cancel bookings (purging unpaid invoices) |
-| 12 | Tax Invoices & Receivables | `InvoicesView` (`invoices`) | All (write: `admin`, `finance`) | Create itemized VAT invoices, settle payments, print invoices |
-| 13 | Client Statements | `StatementsView` (`stmt`) | All | Customer aging & ledger balance preview/print |
-| 14 | Agent Statements | `StatementsView` (`agstmt`) | All | Agent-scoped aging & ledger statement preview/print |
-| 15 | Direct Operational Costs | `CostsView` (`costs`) | All | Record vendor costs linked to bookings/references |
-| 16 | Accounting & Reconciliation | `AccountingView` (`accounting`) | All | Accounts summary, Cash/Bank journal vouchers, bank rec, aging tab |
-| 17 | Reference Profitability | `RefReportView` (`refreport`) | All | Multi-currency EGP net profit matrix per reference file |
-| 18 | Exchange Rates & FX Calc | `RatesView` (`rates`) | All | Maintain FX rates vs EGP + live conversion calculator |
-| 19 | Invoice Layout Customizer | `InvLayoutView` (`invlayout`) | All | Edit tax invoice branding, accent colors, stamps, paper size |
-| 20 | Commercial Clients | `ClientsView` (`clients`) | All | Add & list shippers/customers with booking counts |
-| 21 | Maritime Vendors | `VendorsView` (`vendors`) | All | Add & list port/haulage/depot vendors & incurred costs |
-| 22 | HR Roster & KPI Bonuses | `HrView` (`hr`) | `admin`, `hr` | Employee onboarding, doc expiry alerts (`<=30d`), KPI display |
-| 23 | Master Data Catalogs | `MastersView` (`masters`) | All | Tabbed read-only reference lists for Ports, Vessels, IMDG classes |
-| 24 | Appearance & Themes | `AppearanceView` (`appearance`) | All | Switch Ocean Light / Harbor Dark & interface typography font |
-| 25 | Company Profile | `CompanyView` (`company`) | `admin` | Edit legal carrier name, address, phone, email, tax number |
-| 26 | Branches Management | `BranchesView` (`branches`) | `admin` | Add & list operational branches with UN/LOCODE |
-| 27 | Users & RBAC | `UsersView` (`users`) | `admin` | Create users, assign roles, reset passwords to `Admin@123` |
-| 28 | Immutable Audit Log | `AuditView` (`audit`) | `admin` | View latest 200 chronological system/user audit events |
+| 2 | Print Preview Modal | `PrintModal.tsx` | Global modal | Preview & print B/L, Invoice, Bill, Booking Advice, VGM Cert, Manifest, Statement, Reports |
+| 3 | Client VGM Data Modal | `BookingsView.tsx` | `ops`, `admin` | Collect SOLAS VGM weighing method, container weights/seals & signatory post-submission |
+| 4 | Operations Control Center | `DashboardView` (`dashboard`) | All | Branch KPIs, pending alerts, quick navigation |
+| 5 | Shipping Instructions & Declarations | `ShippingInstructionView` (`shipping_inst`) | All (write: `admin`, `ops`) | Pre-booking SI/Declaration form, `.docx` export, saved drafts, transfer to Bookings |
+| 6 | Bookings Workspace | `BookingsView` (`bookings`) | All (write: `admin`, `ops`) | Liner/charter CRUD, `.docx` SI upload/auto-fill, Submit vs Submit & Approve, VGM trigger |
+| 7 | Bills of Lading & Release | `BlsView` (`bls`) | All (write: `admin`, `ops`) | B/L lifecycle (`draft` -> `approved` -> `issued` -> `released`), copies |
+| 8 | Sea Cargo & DG Manifest | `ManifestView` (`manifest`) | All | Voyage grouping, editable voyage metadata, cargo & DG manifests |
+| 9 | Nafeza ACID Tracking | `AcidView` (`acid`) | All (write: `admin`, `ops`) | 19-digit ACID validation, 48h/72h deadline alerts, 8-stage pipeline |
+| 10 | UCR Tracking | `UcrView` (`ucr`) | All | Filter active/closed WCO UCR records and toggle status |
+| 11 | Operational References | `ReferencesView` (`refs`) | All | Create/list `REF-...` shipment files & link to profitability |
+| 12 | Container Storage & Yard | `StorageView` (`storage`) | All | Record gate-in/out/vessel/repair moves & view history |
+| 13 | Amend & Cancel Fees | `FeesView` (`fees`) | All | Log operational fees & cancel bookings (purging unpaid invoices) |
+| 14 | 1. Vendors Management | `VendorsView` (`vendors`) | All (write: `admin`, `finance`, `ops`) | Vendors List, Create/Edit/Delete Vendor, Vendors Spend & Payables Reports |
+| 15 | 2. Clients & Agents | `ClientsView` (`clients`) | All (write: `admin`, `finance`, `ops`) | Clients & Agents List, Create/Edit/Delete, Clients/Agents Reports & Statement |
+| 16 | 3. Chart of Accounts | `AccountingView` (`accounting`) | All (write: `admin`, `finance`) | COA CRUD + 6 Account Types, Daily Journal, Bank & Boxes Reconciliation, Aging |
+| 17 | 4. Invoices & Receivables | `InvoicesView` (`invoices`) | All (write: `admin`, `finance`) | Create itemized VAT invoices with dated FX rate, settle payments, print invoices |
+| 18 | 5. Vendor Bills & Payables | `BillsView` (`bills`) | All (write: `admin`, `finance`) | Create/edit/delete Vendor Bills, Pay Bill modal (`PV-*`), Direct Costs tab |
+| 19 | 6. Currencies & FX Rates | `RatesView` (`rates`) | All (write: `admin`, `finance`) | Currencies List + Date-by-Date Exchange Rate history + Dated FX Calculator |
+| 20 | 7. Taxes Reports | `TaxesReportView` (`taxreports`) | All | Output VAT, creditable Input VAT, Net VAT Payable/Credit, Corp Tax summary |
+| 21 | 8. Financial Reports | `FinancialReportsView` (`finreports`) | All | Income Statement (P&L), Balance Sheet, Trial Balance, Reference Profitability |
+| 22 | Invoice Layout Customizer | `InvLayoutView` (`invlayout`) | All | Edit tax invoice branding, accent colors, stamps, paper size |
+| 23 | Client Statements (Route) | `StatementsView` (`stmt`) | All | Standalone customer aging & ledger balance preview/print |
+| 24 | Agent Statements (Route) | `StatementsView` (`agstmt`) | All | Standalone agent-scoped aging & ledger statement preview/print |
+| 25 | Direct Operational Costs (Route) | `CostsView` (`costs`) | All | Standalone vendor cost entry & consolidated EGP list |
+| 26 | Reference Profitability (Route) | `RefReportView` (`refreport`) | All | Standalone multi-currency EGP net profit matrix per reference file |
+| 27 | HR Roster & KPI Bonuses | `HrView` (`hr`) | `admin`, `hr` | Employee onboarding, doc expiry alerts (`<=30d`), KPI display |
+| 28 | Master Data Catalogs | `MastersView` (`masters`) | All | Tabbed read-only reference lists for Ports, Vessels, IMDG classes |
+| 29 | Appearance & Themes | `AppearanceView` (`appearance`) | All | Switch Ocean Light / Harbor Dark & interface typography font |
+| 30 | Company Profile | `CompanyView` (`company`) | `admin` | Edit legal carrier name, address, phone, email, tax number |
+| 31 | Branches Management | `BranchesView` (`branches`) | `admin` | Add & list operational branches with UN/LOCODE |
+| 32 | Users & RBAC | `UsersView` (`users`) | `admin` | Create users, assign roles, reset passwords to `Admin@123` |
+| 33 | Immutable Audit Log | `AuditView` (`audit`) | `admin` | View latest 200 chronological system/user audit events |
 
 ---
 
