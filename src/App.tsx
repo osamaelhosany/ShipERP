@@ -207,8 +207,6 @@ export default function App() {
       <LoginScreen
         users={db.users}
         brand={db.brand}
-        currentTheme={currentTheme}
-        onThemeChange={handleThemeChange}
         onLoginSuccess={(user) => {
           setCurrentUser(user);
          //notify(`Welcome back, ${user.name}!`);

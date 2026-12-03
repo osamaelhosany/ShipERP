@@ -1,14 +1,11 @@
 import React, { useState } from 'react';
 import { User, CompanyBrand } from '../types/erp';
 import { hashPassword } from '../services/db';
-import { Ship, Lock, Mail, Palette } from 'lucide-react';
-import { THEME_OPTIONS } from './Header';
+import { Ship, Lock, Mail } from 'lucide-react';
 
 interface LoginScreenProps {
   users: User[];
   brand?: Partial<CompanyBrand>;
-  currentTheme: string;
-  onThemeChange: (theme: string) => void;
   onLoginSuccess: (user: User) => void;
   onUpdateUserPassword: (userId: string, newHash: string) => void;
 }
@@ -16,8 +13,6 @@ interface LoginScreenProps {
 export const LoginScreen: React.FC<LoginScreenProps> = ({
   users,
   brand,
-  currentTheme,
-  onThemeChange,
   onLoginSuccess,
   onUpdateUserPassword,
 }) => {
@@ -164,24 +159,6 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
                   autoComplete="current-password"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-[var(--mut)] mb-1">
-                <Palette className="w-3.5 h-3.5" />
-                <span>Theme</span>
-              </label>
-              <select
-                value={currentTheme}
-                onChange={(e) => onThemeChange(e.target.value)}
-                className="w-full px-3 py-2 text-xs rounded-xl border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--ac)]"
-              >
-                {THEME_OPTIONS.map((t) => (
-                  <option key={t.key} value={t.key}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
             </div>
 
             {error && (
