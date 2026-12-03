@@ -1,0 +1,458 @@
+export type UserRole = 'admin' | 'ops' | 'finance' | 'hr' | 'viewer';
+
+export interface BaseEntity {
+  id: string;
+  created_at: string;
+  created_by?: string;
+  branch_id?: string;
+}
+
+export interface User extends BaseEntity {
+  name: string;
+  email: string;
+  pass: string; // SHA-256 hash
+  role: UserRole;
+  branches: string[];
+  active: boolean;
+  must_change?: boolean;
+  prefs?: {
+    theme?: string;
+    font?: string;
+    size?: number;
+    hg?: number;
+  };
+}
+
+export interface Branch extends BaseEntity {
+  code: string;
+  name: string;
+  city: string;
+  locode?: string;
+  currency: string;
+  active: boolean;
+}
+
+export interface Booking extends BaseEntity {
+  no: string;
+  service: 'liner' | 'charter';
+  status: 'requested' | 'confirmed' | 'cancelled';
+  customer: string;
+  consignee: string;
+  shipper_name?: string;
+  requestor?: string;
+  service_contract?: string;
+  edi_ref?: string;
+  freight_terms: 'prepaid' | 'collect';
+  payable_at?: string;
+  customer_ref?: string;
+  po_no?: string;
+  gate_in?: string;
+  gate_contact?: string;
+  place_origin?: string;
+  haulage_pol?: string;
+  pol: string;
+  pod: string;
+  vessel: string;
+  voyage_no: string;
+  eta_pol?: string;
+  etd_pol?: string;
+  tr1?: string;
+  cv1?: string;
+  tr2?: string;
+  terminal_pod?: string;
+  final_dest?: string;
+  eta_pod?: string;
+  cargo_mode: 'fcl' | 'lcl';
+  container_type?: string;
+  qty: number;
+  cbm: number;
+  charter_type?: 'voyage' | 'time';
+  daily_rate?: string;
+  days: number;
+  imo_haz?: number;
+  imo_class?: string;
+  reefer?: number;
+  soc?: number;
+  first_receiving?: string;
+  cutoff_dry?: string;
+  cutoff_reefer?: string;
+  si_cutoff?: string;
+  haz_cutoff?: string;
+  vgm_cutoff?: string;
+  ref_id?: string;
+  ref_none?: boolean;
+  ucr_id?: string;
+  ucr_none?: boolean;
+  agent_id?: string;
+  cancelled_on?: string;
+}
+
+export interface BillOfLading extends BaseEntity {
+  no: string;
+  booking_id: string | null;
+  status: 'draft' | 'approved' | 'issued' | 'released';
+  bl_type: 'original' | 'telex_release' | 'seaway_bill' | null;
+  doc_kind?: 'draft' | 'proforma';
+  shipper: string;
+  consignee: string;
+  notify?: string;
+  pol: string;
+  pod: string;
+  vessel: string;
+  voyage_no: string;
+  cargo: string;
+  booking_no?: string;
+  ref_id?: string;
+  ucr_id?: string;
+  place_receipt?: string;
+  place_delivery?: string;
+  delivery_status?: string;
+  container_no?: string;
+  container_type?: string;
+  seal_no?: string;
+  tare_weight?: string;
+  packages?: string | number;
+  hs_code?: string;
+  importer_tax?: string;
+  exporter_vat?: string;
+  exporter_cc?: string;
+  acid_no?: string;
+  freight_terms: 'prepaid' | 'collect';
+  on_board_date?: string;
+  mbl_no?: string;
+  movement?: 'import' | 'transit' | 'transhipment';
+  dg?: 'no' | 'yes';
+  psn?: string;
+  imo_class?: string;
+  un_no?: string;
+  packing_group?: string;
+  flash_point?: string;
+  marine_pollutant?: 'no' | 'yes';
+  stowage?: string;
+  carrier_name?: string;
+  precarried?: string;
+  onward?: string;
+  export_refs?: string;
+  fwd_refs?: string;
+  origin?: string;
+  also_notify?: string;
+  marks?: string;
+  declared_value?: string;
+  charges?: string;
+  prepaid?: string;
+  collect?: string;
+  rate_exchange?: string;
+  total?: string;
+  payable_at?: string;
+  originals?: string;
+  gross_weight?: string | number;
+  net_weight?: string | number;
+  cbm?: string | number;
+  confirmed_by?: string;
+  confirmed_on?: string;
+  copies?: Array<{
+    no: number;
+    at: string;
+    by: string;
+  }>;
+}
+
+export interface InvoiceLine {
+  item?: string;
+  desc: string;
+  qty: string | number;
+  unit: string;
+  tx?: boolean;
+}
+
+export interface Invoice extends BaseEntity {
+  no: string;
+  booking_id: string | null;
+  customer: string;
+  currency: string;
+  amount: string;
+  status: 'unpaid' | 'paid';
+  paid_on?: string;
+  ref_id?: string;
+  ucr_id?: string;
+  agent_id?: string;
+  fee_type?: 'amendment' | 'cancellation';
+  rate?: string;
+  taxable?: boolean;
+  tax_rate?: string | number;
+  lines?: InvoiceLine[];
+  subtotal?: string;
+  tax?: string;
+}
+
+export interface CostRecord extends BaseEntity {
+  booking_id?: string;
+  ref_id?: string;
+  category: string;
+  vendor: string;
+  description: string;
+  amount: string;
+  currency: string;
+  date: string;
+}
+
+export interface ReferenceItem extends BaseEntity {
+  no: string;
+  name: string;
+  customer: string;
+  type: 'liner' | 'charter' | 'nvocc' | 'other';
+  status: 'open' | 'closed';
+  extra?: string; // extra other expenses in EGP
+}
+
+export interface UcrItem extends BaseEntity {
+  no: string;
+  ref_id?: string;
+  desc?: string;
+  shipper?: string;
+  consignee?: string;
+  notes?: string;
+  closed?: boolean;
+}
+
+export interface AcidRecord extends BaseEntity {
+  bl_id: string;
+  acid: string;
+  importer_tax?: string;
+  exporter_vat?: string;
+  exporter_cc?: string;
+  exporter_name?: string;
+  requested_on?: string;
+  issued_on?: string;
+  verified_on?: string;
+  vtype?: 'short' | 'other';
+  eta?: string;
+  status: 'requested' | 'issued' | 'verified' | 'on_bl' | 'manifest_submitted' | 'accepted' | 'correction' | 'cleared';
+  manifest_ref?: string;
+  manifest_on?: string;
+  notes?: string;
+  ref_id?: string;
+  hist?: Array<{
+    at: string;
+    user: string;
+    s: string;
+  }>;
+}
+
+export interface AccountItem extends BaseEntity {
+  name: string;
+  type: 'cash' | 'bank' | 'custody';
+  currency: string;
+  opening: string;
+  stm_date?: string;
+  stm_bal?: string;
+}
+
+export interface JournalTransaction extends BaseEntity {
+  vno?: string;
+  acct: string;
+  date: string;
+  dir: 'in' | 'out'; // in = debit, out = credit
+  amount: string;
+  cat?: string;
+  desc?: string;
+  ref_id?: string;
+  invoice_id?: string;
+  cleared?: boolean;
+  rec?: string; // reconciliation ID
+  rec_on?: string;
+}
+
+export interface ReconciliationHistory {
+  id: string;
+  acct: string;
+  date: string;
+  balance: string;
+  at: string;
+  n: number;
+}
+
+export interface ContainerMove extends BaseEntity {
+  cno: string;
+  ctype?: string;
+  event: 'gate_in' | 'transfer' | 'discharge_vessel' | 'repair' | 'survey' | 'gate_out' | 'load_vessel';
+  loc?: string;
+  date: string;
+  booking_id?: string;
+  ref_id?: string;
+  seal?: string;
+  cond?: 'sound' | 'damaged' | 'needs repair';
+  note?: string;
+  by?: string;
+}
+
+export interface ContainerAuditRecord extends BaseEntity {
+  loc: string;
+  date: string;
+  counted: string[];
+  expected: string[];
+  missing: string[];
+  extra: string[];
+  by: string;
+}
+
+export interface FeeTariff {
+  cur: string;
+  amend_booking: string;
+  amend_bl: string;
+  amend_manifest: string;
+  cancel_booking: string;
+  taxable: 'yes' | 'no';
+  tax_rate: string;
+}
+
+export interface FeeLogItem extends BaseEntity {
+  type: 'booking' | 'bl' | 'manifest' | 'cancel';
+  target: string;
+  reason?: string;
+  fee: string;
+  currency: string;
+  waived: boolean;
+  invoice?: string;
+  removed?: string;
+  by: string;
+}
+
+export interface EmployeeDoc extends BaseEntity {
+  emp_id: string;
+  type: string;
+  title: string;
+  expiry?: string;
+  fname?: string;
+  mime?: string;
+  size?: number;
+  data?: string;
+}
+
+export interface Employee extends BaseEntity {
+  no: string;
+  name: string;
+  national_id?: string;
+  dob?: string;
+  gender?: string;
+  nationality?: string;
+  marital?: string;
+  mobile?: string;
+  phone?: string;
+  email?: string;
+  emergency_name?: string;
+  emergency_phone?: string;
+  title?: string;
+  dept?: string;
+  manager?: string;
+  hire_date?: string;
+  emp_type?: string;
+  status?: string;
+  salary?: string;
+  currency?: string;
+  ins_no?: string;
+  tax_no?: string;
+  bank_details?: string;
+  user_id?: string;
+  address?: string;
+  notes?: string;
+}
+
+export interface KpiSettings {
+  rate: string;
+  min_pct: string;
+  target: string;
+}
+
+export interface AuditEntry {
+  at: string;
+  user: string;
+  action: string;
+  detail: string;
+}
+
+export interface CompanyBrand {
+  name: string;
+  tag: string;
+  logo?: string;
+  address?: string;
+  tax_no?: string;
+  phone?: string;
+  email?: string;
+  logo_h?: number;
+  show_doc_logo?: boolean;
+}
+
+export interface InvoiceLayoutTpl {
+  logo?: string;
+  company: string;
+  title: string;
+  tax_no: string;
+  color: string;
+  address: string;
+  stamp_text?: string;
+  stamp_img?: string;
+  stamp_pos: 'left' | 'right';
+  stamp_color: string;
+  paid_stamp: boolean;
+  logo_pos?: 'left' | 'center' | 'right';
+  paper?: 'A4' | 'Letter';
+  tstyle?: 'lines' | 'striped' | 'plain';
+  fsize?: number;
+  footer?: string;
+  show_tax?: boolean;
+  show_egp?: boolean;
+  notes: string;
+  bank: string;
+  L: Record<string, string>;
+  cols: {
+    qty: boolean;
+    unit: boolean;
+  };
+}
+
+export interface ExchangeRate {
+  code: string;
+  name: string;
+  rate: string;
+  date?: string;
+}
+
+export interface MasterGenericItem extends BaseEntity {
+  [key: string]: any;
+}
+
+export interface ShipERPDatabase {
+  schema_version: number;
+  seq: Record<string, number>;
+  branches: Branch[];
+  users: User[];
+  bookings: Booking[];
+  bls: BillOfLading[];
+  invoices: Invoice[];
+  costs?: CostRecord[];
+  refs?: ReferenceItem[];
+  ucrs?: UcrItem[];
+  acids?: AcidRecord[];
+  acct?: AccountItem[];
+  txns?: JournalTransaction[];
+  recs?: ReconciliationHistory[];
+  cmoves?: ContainerMove[];
+  audits?: ContainerAuditRecord[];
+  feelog?: FeeLogItem[];
+  fees?: Partial<FeeTariff>;
+  emps?: Employee[];
+  empdocs?: EmployeeDoc[];
+  kpi?: Partial<KpiSettings>;
+  rates?: ExchangeRate[];
+  brand?: Partial<CompanyBrand>;
+  tpl?: Partial<InvoiceLayoutTpl>;
+  rpt?: {
+    oh?: string | number;
+    tax?: string | number;
+  };
+  voy?: Record<string, any>;
+  m: Record<string, MasterGenericItem[]>;
+  audit: AuditEntry[];
+  seeded_items?: number;
+}

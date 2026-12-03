@@ -1,0 +1,585 @@
+import React, { useState } from 'react';
+import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
+import { hashPassword, logAudit, uid, nowIso } from '../services/db';
+import { THEME_OPTIONS } from '../components/Header';
+import { 
+  Building2, GitBranch, ShieldCheck, History, Palette, 
+  Plus, KeyRound, Check, RefreshCw
+} from 'lucide-react';
+
+interface AdminViewProps {
+  db: ShipERPDatabase;
+  user: User;
+  onSaveDb: (newDb: ShipERPDatabase) => void;
+  onNotify?: (msg: string) => void;
+  onThemeChange?: (theme: string) => void;
+}
+
+/* ----------------------------------------------------
+   1. COMPANY PROFILE VIEW
+---------------------------------------------------- */
+export const CompanyView: React.FC<AdminViewProps> = ({
+  db,
+  user,
+  onSaveDb,
+  onNotify,
+}) => {
+  const brand = db.brand || {
+    name: 'ShipERP Maritime Shipping Line',
+    tag: 'Liner and charter operations, documents and finance in one place.',
+    address: '14 Al-Horeya Avenue, Port of Alexandria, Egypt',
+    phone: '+20 3 481 9283',
+    email: 'operations@shiperp.local',
+    tax_no: '200-482-192',
+  };
+
+  const [name, setName] = useState(brand.name || '');
+  const [tag, setTag] = useState(brand.tag || '');
+  const [address, setAddress] = useState(brand.address || '');
+  const [phone, setPhone] = useState(brand.phone || '');
+  const [email, setEmail] = useState(brand.email || '');
+  const [taxNo, setTaxNo] = useState(brand.tax_no || '');
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    const nextBrand: CompanyBrand = {
+      name,
+      tag,
+      address,
+      phone,
+      email,
+      tax_no: taxNo,
+    };
+
+    logAudit(db, 'company.updated', `Company profile updated: ${name}`, user.email);
+    onSaveDb({ ...db, brand: nextBrand });
+    if (onNotify) onNotify('Company profile updated successfully!');
+  };
+
+  return (
+    <div className="card">
+      <h3 className="text-base font-bold text-[var(--ink)] mb-2 flex items-center gap-2">
+        <Building2 className="w-5 h-5 text-[var(--ac)]" /> Shipping Line Carrier Profile
+      </h3>
+      <p className="text-xs text-[var(--mut)] mb-4">
+        Carrier legal identity appearing on Bills of Lading, Freight Invoices, and Port Manifests.
+      </p>
+
+      <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Legal Company Name
+          <input
+            type="text"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-bold"
+            required
+          />
+        </label>
+
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Tagline / Slogan
+          <input
+            type="text"
+            value={tag}
+            onChange={e => setTag(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+          />
+        </label>
+
+        <label className="text-xs font-semibold text-[var(--mut)] sm:col-span-2">
+          Headquarters Registered Maritime Address
+          <input
+            type="text"
+            value={address}
+            onChange={e => setAddress(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+            required
+          />
+        </label>
+
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Operations Telephone
+          <input
+            type="text"
+            value={phone}
+            onChange={e => setPhone(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+          />
+        </label>
+
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Corporate Invoicing Email
+          <input
+            type="email"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+          />
+        </label>
+
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Egyptian Tax Registration Number
+          <input
+            type="text"
+            value={taxNo}
+            onChange={e => setTaxNo(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono"
+          />
+        </label>
+
+        <div className="sm:col-span-2 pt-2">
+          <button type="submit" className="b px-6 py-2 text-sm">
+            Save Company Profile
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};
+
+/* ----------------------------------------------------
+   2. BRANCHES VIEW
+---------------------------------------------------- */
+export const BranchesView: React.FC<AdminViewProps> = ({
+  db,
+  user,
+  onSaveDb,
+  onNotify,
+}) => {
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
+  const [city, setCity] = useState('');
+  const [locode, setLocode] = useState('EGPSD');
+  const [currency, setCurrency] = useState('EGP');
+
+  const branches = db.branches;
+
+  const handleAddBranch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const newBr: Branch = {
+      id: uid(),
+      code: code.trim().toUpperCase(),
+      name: name.trim(),
+      city: city.trim(),
+      locode: locode.trim().toUpperCase(),
+      currency,
+      active: true,
+      created_at: nowIso(),
+      created_by: user.email,
+    };
+
+    const nextBranches = [...branches, newBr];
+    logAudit(db, 'branch.added', `${newBr.name} (${newBr.code})`, user.email);
+    onSaveDb({ ...db, branches: nextBranches });
+    if (onNotify) onNotify(`Branch ${newBr.name} added!`);
+    setCode('');
+    setName('');
+    setCity('');
+  };
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={handleAddBranch} className="card grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Branch Code
+          <input
+            type="text"
+            placeholder="e.g. PSD"
+            maxLength={4}
+            value={code}
+            onChange={e => setCode(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono uppercase"
+            required
+          />
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Branch Name
+          <input
+            type="text"
+            placeholder="e.g. Port Said Port Office"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+            required
+          />
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          City
+          <input
+            type="text"
+            placeholder="e.g. Port Said"
+            value={city}
+            onChange={e => setCity(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+            required
+          />
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Port LOCODE
+          <input
+            type="text"
+            value={locode}
+            onChange={e => setLocode(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono uppercase"
+            required
+          />
+        </label>
+        <div>
+          <button type="submit" className="b w-full py-2 text-sm flex items-center justify-center gap-2">
+            <Plus className="w-4 h-4" /> Add Branch
+          </button>
+        </div>
+      </form>
+
+      <div className="card">
+        <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
+          <GitBranch className="w-5 h-5 text-[var(--ac)]" /> Operational Maritime Branches
+        </h3>
+        <div className="tw">
+          <table className="w-full text-xs">
+            <thead>
+              <tr>
+                <th>Code</th>
+                <th>Branch Name</th>
+                <th>Port City</th>
+                <th>UN/LOCODE</th>
+                <th>Local Currency</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {branches.map(b => (
+                <tr key={b.id}>
+                  <td className="font-mono font-bold text-[var(--ac)]">{b.code}</td>
+                  <td className="font-semibold text-[var(--ink)]">{b.name}</td>
+                  <td>{b.city}</td>
+                  <td className="font-mono">{b.locode}</td>
+                  <td><span className="tag">{b.currency}</span></td>
+                  <td><span className="tag t-ok">Active</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ----------------------------------------------------
+   3. USERS & ROLES VIEW
+---------------------------------------------------- */
+export const UsersView: React.FC<AdminViewProps> = ({
+  db,
+  user: currentUser,
+  onSaveDb,
+  onNotify,
+}) => {
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState<User['role']>('ops');
+  const [password, setPassword] = useState('User@123');
+
+  const users = db.users;
+
+  const handleAddUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const hashed = await hashPassword(password);
+    const newUser: User = {
+      id: uid(),
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
+      pass: hashed,
+      role,
+      branches: db.branches.map(b => b.id),
+      active: true,
+      must_change: true,
+      created_at: nowIso(),
+      created_by: currentUser.email,
+    };
+
+    const nextUsers = [...users, newUser];
+    logAudit(db, 'users.created', `${newUser.name} (${newUser.role})`, currentUser.email);
+    onSaveDb({ ...db, users: nextUsers });
+    if (onNotify) onNotify(`User ${newUser.name} registered!`);
+    setName('');
+    setEmail('');
+  };
+
+  const handleResetPass = async (targetUser: User) => {
+    const defaultHash = await hashPassword('Admin@123');
+    const nextUsers = users.map(u => {
+      if (u.id === targetUser.id) {
+        return { ...u, pass: defaultHash, must_change: true };
+      }
+      return u;
+    });
+
+    logAudit(db, 'users.pass_reset', `Reset password for ${targetUser.email}`, currentUser.email);
+    onSaveDb({ ...db, users: nextUsers });
+    if (onNotify) onNotify(`Password for ${targetUser.email} reset to "Admin@123"`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <form onSubmit={handleAddUser} className="card grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Full Name
+          <input
+            type="text"
+            placeholder="e.g. Sara Nabil"
+            value={name}
+            onChange={e => setName(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+            required
+          />
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Email Address
+          <input
+            type="email"
+            placeholder="sara@shiperp.local"
+            value={email}
+            onChange={e => setEmail(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+            required
+          />
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Security Role
+          <select
+            value={role}
+            onChange={e => setRole(e.target.value as any)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
+          >
+            <option value="admin">System Admin</option>
+            <option value="ops">Operations</option>
+            <option value="finance">Finance & Accounts</option>
+            <option value="hr">HR & Personnel</option>
+            <option value="viewer">Viewer (Read-Only)</option>
+          </select>
+        </label>
+        <label className="text-xs font-semibold text-[var(--mut)]">
+          Initial Password
+          <input
+            type="text"
+            value={password}
+            onChange={e => setPassword(e.target.value)}
+            className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono"
+            required
+          />
+        </label>
+        <div>
+          <button type="submit" className="b w-full py-2 text-sm flex items-center justify-center gap-2">
+            <Plus className="w-4 h-4" /> Create User
+          </button>
+        </div>
+      </form>
+
+      <div className="card">
+        <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
+          <ShieldCheck className="w-5 h-5 text-[var(--ac)]" /> Enterprise Access Control & Workstations
+        </h3>
+        <div className="tw">
+          <table className="w-full text-xs">
+            <thead>
+              <tr>
+                <th>User</th>
+                <th>Email</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {users.map(u => (
+                <tr key={u.id}>
+                  <td className="font-semibold text-[var(--ink)]">{u.name}</td>
+                  <td className="font-mono text-xs">{u.email}</td>
+                  <td>
+                    <span className={`tag ${u.role === 'admin' ? 't-r' : u.role === 'finance' ? 't-w' : 't-ok'}`}>
+                      {u.role.toUpperCase()}
+                    </span>
+                  </td>
+                  <td>
+                    <span className={`tag ${u.active ? 't-ok' : 't-r'}`}>
+                      {u.active ? 'Active' : 'Disabled'}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      onClick={() => handleResetPass(u)}
+                      className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)] flex items-center gap-1"
+                    >
+                      <KeyRound className="w-3 h-3 text-[var(--mut)]" /> Reset Pass
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ----------------------------------------------------
+   4. AUDIT LOG VIEW
+---------------------------------------------------- */
+export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
+  const audit = db.audit || [];
+
+  return (
+    <div className="card space-y-4">
+      <div className="flex justify-between items-center">
+        <div>
+          <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
+            <History className="w-5 h-5 text-[var(--ac)]" /> Immutable System Audit Trail
+          </h3>
+          <p className="text-xs text-[var(--mut)] m-0 mt-1">
+            Tracks all document generations, cargo releases, and financial actions.
+          </p>
+        </div>
+        <span className="tag t-ok">{audit.length} Logged Events</span>
+      </div>
+
+      <div className="tw">
+        <table className="w-full text-xs">
+          <thead>
+            <tr>
+              <th>Timestamp</th>
+              <th>Operator</th>
+              <th>Action Category</th>
+              <th>Event Parameters & Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            {audit.map((a, i) => (
+              <tr key={i}>
+                <td className="font-mono text-[var(--mut)] whitespace-nowrap">
+                  {a.at.replace('T', ' ').slice(0, 19)}
+                </td>
+                <td className="font-semibold text-[var(--ink)]">{a.user}</td>
+                <td>
+                  <span className="tag font-mono">{a.action}</span>
+                </td>
+                <td className="font-mono text-xs">{a.detail}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+/* ----------------------------------------------------
+   5. APPEARANCE & THEMES VIEW
+---------------------------------------------------- */
+export const AppearanceView: React.FC<AdminViewProps> = ({
+  user,
+  onNotify,
+  onThemeChange,
+}) => {
+  const rawTheme = localStorage.getItem('shiperp.theme') || user.prefs?.theme || 'ocean';
+  const currentTheme = rawTheme === 'harbor' ? 'harbor' : 'ocean';
+  const currentFont = localStorage.getItem('shiperp.font') || user.prefs?.font || 'system';
+
+  const fonts = [
+    { id: 'system', name: 'System Default Sans (SF / Segoe UI / Roboto)' },
+    { id: 'inter', name: 'Inter (Modern Technical Sans)' },
+    { id: 'poppins', name: 'Poppins (Geometric Modern)' },
+    { id: 'ibm', name: 'IBM Plex Sans (Industrial Maritime)' },
+    { id: 'merriweather', name: 'Merriweather (Classic Editorial Serif)' }
+  ];
+
+  const handleSelectTheme = (tid: string) => {
+    const nextTheme = tid === 'harbor' ? 'harbor' : 'ocean';
+    localStorage.setItem('shiperp.theme', nextTheme);
+    document.documentElement.setAttribute('data-theme', nextTheme);
+    if (onThemeChange) onThemeChange(nextTheme);
+    const label = THEME_OPTIONS.find((t) => t.key === nextTheme)?.name || nextTheme;
+    if (onNotify) onNotify(`Theme updated to ${label}`);
+  };
+
+  const handleSelectFont = (fid: string) => {
+    localStorage.setItem('shiperp.font', fid);
+    document.body.style.fontFamily = fid === 'system' 
+      ? 'system-ui, -apple-system, sans-serif'
+      : fid === 'inter' 
+      ? 'Inter, sans-serif' 
+      : fid === 'poppins' 
+      ? 'Poppins, sans-serif' 
+      : fid === 'ibm' 
+      ? '"IBM Plex Sans", sans-serif' 
+      : 'Merriweather, serif';
+    if (onNotify) onNotify(`Typography font changed to [${fid}]`);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="card space-y-4">
+        <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
+          <Palette className="w-5 h-5 text-[var(--ac)]" /> Color Palette & Theme Engine
+        </h3>
+        <p className="text-xs text-[var(--mut)]">
+          Choose between Ocean Light for daytime terminal operations or Harbor Dark for low-light bridge monitoring.
+        </p>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {THEME_OPTIONS.map(t => (
+            <button
+              key={t.key}
+              onClick={() => handleSelectTheme(t.key)}
+              className={`p-4 rounded-xl border text-left transition flex flex-col justify-between h-24 relative overflow-hidden cursor-pointer ${
+                currentTheme === t.key
+                  ? 'border-[var(--ac)] ring-2 ring-[var(--ac)]/40 bg-[var(--sf)]'
+                  : 'border-[var(--ln)] bg-[var(--sf)] hover:border-[var(--mut)]'
+              }`}
+            >
+              <div className="flex justify-between items-center">
+                <span className="text-sm font-bold text-[var(--ink)]">{t.name}</span>
+                <span
+                  className="w-5 h-5 rounded-full border border-[var(--ln)]"
+                  style={{
+                    background: t.key === 'harbor' ? '#0b1520' : '#eaf1f6',
+                    boxShadow: `inset 0 0 0 4px ${t.key === 'harbor' ? '#4aa3e0' : '#0f6cbd'}`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-[var(--mut)]">
+                <span>{t.key === 'harbor' ? 'Low-light dark mode' : 'Crisp daytime light mode'}</span>
+                {currentTheme === t.key && (
+                  <span className="font-bold text-[var(--ac)] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Active
+                  </span>
+                )}
+              </div>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="card space-y-4">
+        <h3 className="text-base font-bold text-[var(--ink)] m-0">Typography & Interface Font</h3>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {fonts.map(f => (
+            <button
+              key={f.id}
+              onClick={() => handleSelectFont(f.id)}
+              className={`p-3 rounded-xl border text-left text-xs transition ${
+                currentFont === f.id
+                  ? 'border-[var(--ac)] ring-2 ring-[var(--ac)]/40 bg-[var(--sf)] font-bold text-[var(--ink)]'
+                  : 'border-[var(--ln)] bg-[var(--sf)] text-[var(--mut)] hover:border-[var(--mut)]'
+              }`}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -1,0 +1,231 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="ocean"] {
+  --bg: #eaf1f6;
+  --sf: #ffffff;
+  --ink: #10263a;
+  --mut: #5a7083;
+  --ln: #d5e0e9;
+  --ac: #0f6cbd;
+  --ac2: #f08a24;
+  --ok: #1f8a5b;
+  --rd: #c0392b;
+  --nav: #0b2a45;
+  --nav2: #0f4c75;
+  --navt: #cfe3f2;
+  --onac: #ffffff;
+  color-scheme: light;
+}
+
+:root[data-theme="harbor"] {
+  --bg: #0b1520;
+  --sf: #13232f;
+  --ink: #e8f0f6;
+  --mut: #8fa6b6;
+  --ln: #223a4c;
+  --ac: #4aa3e0;
+  --ac2: #f5a04a;
+  --ok: #4cc38a;
+  --rd: #f1766b;
+  --nav: #07111a;
+  --nav2: #0c2234;
+  --navt: #b8cddc;
+  --onac: #ffffff;
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh;
+}
+
+/* Maritime bill of lading and document styles */
+.bl {
+  background: #ffffff !important;
+  color: #000000 !important;
+  padding: 20px;
+  position: relative;
+  font-family: Georgia, serif;
+  font-size: 12px;
+  line-height: 1.35;
+  border: 2px solid #000000;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  margin-bottom: 24px;
+}
+
+.bl table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bl td,
+.bl th {
+  border: 1px solid #000000;
+  padding: 5px 7px;
+  vertical-align: top;
+  color: #000000;
+}
+
+.bl small {
+  display: block;
+  font-family: system-ui, sans-serif;
+  font-size: 9px;
+  text-transform: uppercase;
+  color: #333333;
+  margin-bottom: 2px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.bl .bx {
+  border: 1px solid #000000;
+  margin: 0 -1px -1px 0;
+  padding: 5px 7px;
+  min-height: 38px;
+  color: #000000;
+  font-size: 11px;
+}
+
+.bl .g12 {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+}
+
+.bl .two {
+  display: grid;
+  grid-template-columns: 7fr 5fr;
+}
+
+.bl .hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 10px;
+}
+
+.bl .lg {
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 22px;
+  color: #c8102e;
+}
+
+.bl .tt {
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  text-align: right;
+  line-height: 1.1;
+  color: #000000;
+}
+
+.bl .ct {
+  text-align: center;
+  font-family: system-ui, sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  padding: 4px;
+  border: 1px solid #000000;
+  margin-right: -1px;
+  background: #f4f4f4;
+  color: #000000;
+}
+
+.bl .fn {
+  font-size: 9.5px;
+  margin: 8px 0;
+  color: #333333;
+  line-height: 1.3;
+}
+
+.bl .pb {
+  page-break-before: always;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 2px dashed #666;
+}
+
+.bl .sg {
+  min-height: 64px;
+}
+
+.bl .stp {
+  border: 3px double;
+  padding: 6px 12px;
+  font-family: system-ui, sans-serif;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  transform: rotate(-6deg);
+  text-align: center;
+  background: #ffffff;
+  display: inline-block;
+}
+
+.bl .wm {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, sans-serif;
+  font-weight: 900;
+  font-size: 64px;
+  color: #b91c1c;
+  opacity: 0.12;
+  transform: rotate(-25deg);
+  pointer-events: none;
+  text-align: center;
+  user-select: none;
+}
+
+.bl.inv .mt th {
+  background: var(--ic, #1d5c8a);
+  color: #ffffff;
+  font-weight: 600;
+  font-size: 11px;
+}
+
+.bl.inv .ts-striped tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.bl.inv .ts-plain th {
+  background: none !important;
+  color: #000000 !important;
+  border-bottom: 2px solid var(--ic, #1d5c8a);
+}
+
+.bl.inv .ts-plain td,
+.bl.inv .ts-plain th {
+  border-left: 0;
+  border-right: 0;
+}
+
+@media print {
+  body > * {
+    visibility: hidden;
+  }
+  .print-dialog,
+  .print-dialog * {
+    visibility: visible;
+  }
+  .print-dialog {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent !important;
+  }
+  .noprint {
+    display: none !important;
+  }
+}

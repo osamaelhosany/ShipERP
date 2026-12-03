@@ -1,0 +1,8 @@
+{
+  "name": "Remix ShipERP - Shipping Line Suite",
+  "description": "Liner and charter operations, bill of lading documentation, customs ACID tracking, container storage, finance, and accounting in one place.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
