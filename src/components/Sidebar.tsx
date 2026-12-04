@@ -84,6 +84,8 @@ interface NavItem {
   adminOnly?: boolean;
   hrOnly?: boolean;
   badge?: number;
+  /** Sub-heading shown above this item (starts a new group inside the department). */
+  section?: string;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -155,14 +157,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Accounting',
       icon: '💰',
       items: [
-        { key: 'vendors', label: '1. Vendors', icon: <Truck className="w-4 h-4" /> },
-        { key: 'clients', label: '2. Clients & agents', icon: <Users className="w-4 h-4" /> },
-        { key: 'accounting', label: '3. Chart of accounts', icon: <Landmark className="w-4 h-4" /> },
-        { key: 'invoices', label: '4. Create & list invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
-        { key: 'bills', label: '5. Create & list bills', icon: <DollarSign className="w-4 h-4" /> },
-        { key: 'rates', label: '6. Currencies & FX rates', icon: <Coins className="w-4 h-4" /> },
-        { key: 'taxreports', label: '7. Taxes reports', icon: <Scale className="w-4 h-4" /> },
-        { key: 'finreports', label: '8. Financial reports', icon: <BarChart3 className="w-4 h-4" /> },
+        { key: 'accounting', label: 'Chart of accounts', icon: <Landmark className="w-4 h-4" />, section: 'General ledger' },
+        { key: 'clients', label: 'Clients & agents', icon: <Users className="w-4 h-4" />, section: 'Clients & agents' },
+        { key: 'invoices', label: 'Invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
+        { key: 'stmt', label: 'Client statements', icon: <FileText className="w-4 h-4" /> },
+        { key: 'agstmt', label: 'Agent statements', icon: <FileText className="w-4 h-4" /> },
+        { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" />, section: 'Vendors' },
+        { key: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
+        { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" />, section: 'Settings & reports' },
+        { key: 'taxreports', label: 'Tax reports', icon: <Scale className="w-4 h-4" /> },
+        { key: 'finreports', label: 'Financial reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'invlayout', label: 'Invoice layout', icon: <Palette className="w-4 h-4" /> },
       ],
     },
@@ -255,8 +259,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {visibleItems.map((item) => {
                     const isActive = currentView === item.key;
                     return (
+                      <React.Fragment key={item.key}>
+                      {item.section && (
+                        <div className="mt-2 first:mt-0 px-3 pt-1 pb-0.5 text-[9px] font-bold uppercase tracking-widest text-white/35 border-t border-white/10 first:border-t-0">
+                          {item.section}
+                        </div>
+                      )}
                       <button
-                        key={item.key}
                         onClick={() => onSelectView(item.key)}
                         className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium transition-all ${
                           isActive
@@ -280,6 +289,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           </span>
                         )}
                       </button>
+                      </React.Fragment>
                     );
                   })}
                 </div>

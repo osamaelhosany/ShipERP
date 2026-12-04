@@ -492,7 +492,7 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
 
   // Balance Sheet Components (EGP minor)
   const bankAndBoxesEgp = accountRows
-    .filter((r) => r.normType === 'bank_boxes')
+    .filter((r) => r.normType === 'bank' || r.normType === 'cash' || r.normType === 'custody')
     .reduce((s, r) => s + r.closingEgp, 0);
   const arControlEgp = accountRows
     .filter((r) => r.normType === 'accounts_receivable')
