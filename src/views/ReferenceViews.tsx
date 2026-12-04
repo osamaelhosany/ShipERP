@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { incomeTaxRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, ReferenceItem, RefCommission } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { fromMinor, toMinor, getRateOfForDate } from '../utils/calculations';
@@ -620,7 +621,7 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
   const [statusF, setStatusF] = useState<'all' | 'open' | 'closed'>('all');
   const [cur, setCur] = useState<'EGP' | 'USD'>('EGP');
   const [overheadPct, setOverheadPct] = useState<number>(db.rpt?.oh != null && db.rpt.oh !== '' ? Number(db.rpt.oh) : 5);
-  const [taxPct, setTaxPct] = useState<number>(db.rpt?.tax != null && db.rpt.tax !== '' ? Number(db.rpt.tax) : 22.5);
+  const [taxPct, setTaxPct] = useState<number>(() => incomeTaxRateOn(db, new Date().toISOString().slice(0, 10)));
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
 
   const branches = allowedBranchesOf(db, user);

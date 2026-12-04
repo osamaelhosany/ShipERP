@@ -1,7 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import { InvoiceLine, ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { BASE_CCY, LedgerError, fmtMoney, fxRate, isMoneyAccount } from '../utils/ledger';
+import { ArNoteDoc, ReceiptVoucherDoc } from '../components/documents/FinanceDocs';
 import {
   AGING_BUCKETS,
   ArParty,
@@ -63,7 +65,7 @@ const findParty = (db: ShipERPDatabase, key: string): ArParty | undefined => arP
 
 /* ===================================================================== Receipt form */
 
-export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; initialDocId?: string; onDone?: () => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, initialParty, initialDocId, onDone }) => {
+export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; initialDocId?: string; onDone?: () => void; onPosted?: (id: string) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, initialParty, initialDocId, onDone, onPosted }) => {
   const money = (db.acct || []).filter((a) => isMoneyAccount(a) && !a.is_group && a.active !== false);
   const [partyK, setPartyK] = useState(initialParty || '');
   const [date, setDate] = useState(today());
@@ -126,6 +128,7 @@ export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; i
       setAlloc({});
       setAmount('');
       setNotes('');
+      onPosted?.(receipt.id);
       onDone?.();
     } catch (err) {
       setError(err instanceof LedgerError ? err.message : String(err));
@@ -215,14 +218,14 @@ export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; i
 
 /* ===================================================================== Note form */
 
-const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone: () => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, kind, onDone }) => {
+const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone?: () => void; onPosted?: (id: string) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, kind, onDone, onPosted }) => {
   const [partyK, setPartyK] = useState('');
   const [date, setDate] = useState(today());
   const [invoiceId, setInvoiceId] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('');
   const [taxable, setTaxable] = useState(false);
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, today()));
   const [reason, setReason] = useState('');
   const [refId, setRefId] = useState('');
   const [lines, setLines] = useState<InvoiceLine[]>([{ desc: '', qty: 1, unit: '', tx: false }]);
@@ -236,7 +239,7 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone: 
     if (inv) {
       setCurrency(inv.currency);
       setTaxable(!!inv.taxable);
-      setTaxRate(String(inv.tax_rate ?? 14));
+      setTaxRate(String(inv.tax_rate ?? vatRateOn(db, date)));
       setRefId(inv.ref_id || '');
     }
   }, [invoiceId]);
@@ -265,7 +268,8 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone: 
       );
       onSaveDb(next);
       onNotify?.(`${kind === 'credit' ? 'Credit' : 'Debit'} note ${note.no} issued to ${party.name}.`);
-      onDone();
+      onPosted?.(note.id);
+      onDone?.();
     } catch (err) {
       setError(err instanceof LedgerError ? err.message : String(err));
     }
@@ -274,8 +278,8 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone: 
   return (
     <form onSubmit={submit} className={`${cardCls} space-y-3`}>
       <div className="flex items-center justify-between">
-        <h3 className="text-base font-bold text-[var(--ink)] m-0">New {kind} note</h3>
-        <button type="button" onClick={onDone} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>
+        <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">{kind === 'credit' ? <FileMinus className="w-4 h-4 text-[var(--ac)]" /> : <FilePlus className="w-4 h-4 text-[var(--ac)]" />} Create {kind} note</h3>
+        {onDone && <button type="button" onClick={onDone} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>}
       </div>
       <p className="text-[11px] text-[var(--mut)] m-0">
         {kind === 'credit'
@@ -345,15 +349,20 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone: 
 
 /* ===================================================================== Receipts & notes view */
 
-export const ReceivablesView: React.FC<LedgerPanelProps> = (props) => {
-  const { db, user, selectedBranch, onSaveDb, onNotify } = props;
+export const ReceivablesView: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = (props) => {
+  const { db, user, selectedBranch, onSaveDb, onNotify, onPrint } = props;
   const canWrite = canWriteFinance(user);
   const [tab, setTab] = useState<'receipts' | 'debit' | 'credit'>('receipts');
-  const [showForm, setShowForm] = useState(false);
+  const [formKey, setFormKey] = useState(0);
+  const [posted, setPosted] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [status, setStatus] = useState<'all' | 'posted' | 'void'>('all');
   const [voidId, setVoidId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
   const accById = new Map((db.acct || []).map((a) => [a.id, a]));
   const inBranch = (b?: string) => selectedBranch === 'all' || !b || b === selectedBranch;
+  const term = q.trim().toLowerCase();
+  const match = (...xs: Array<string | undefined>) => !term || xs.some((x) => (x || '').toLowerCase().includes(term));
 
   const doVoid = (fn: () => ShipERPDatabase, label: string) => {
     try {
@@ -366,91 +375,136 @@ export const ReceivablesView: React.FC<LedgerPanelProps> = (props) => {
     }
   };
 
-  const VoidCell: React.FC<{ id: string; status: string; onVoid: () => void }> = ({ id, status, onVoid }) =>
-    status !== 'posted' ? (
-      <span className="text-[10px] font-bold text-red-400">VOID</span>
-    ) : !canWrite ? null : voidId === id ? (
+  const printReceipt = (id: string, d = db) => {
+    const r = (d.receipts || []).find((x) => x.id === id);
+    if (r && onPrint) onPrint(<ReceiptVoucherDoc db={d} receipt={r} brand={d.brand} tpl={d.tpl} />);
+  };
+  const printNote = (id: string, d = db) => {
+    const n = (d.arnotes || []).find((x) => x.id === id);
+    if (n && onPrint) onPrint(<ArNoteDoc db={d} note={n} brand={d.brand} tpl={d.tpl} />);
+  };
+
+  const voidCell = (id: string, status: string, onVoid: () => void) =>
+    status !== 'posted' ? null : !canWrite ? null : voidId === id ? (
       <span className="inline-flex items-center gap-1">
         <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" className="px-2 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[11px] w-28" />
         <button onClick={onVoid} className="px-2 py-1 rounded bg-red-500 text-white text-[10px] font-bold cursor-pointer">Void</button>
         <button onClick={() => setVoidId(null)} className="p-1 cursor-pointer text-[var(--mut)]"><X className="w-3.5 h-3.5" /></button>
       </span>
     ) : (
-      <button onClick={() => setVoidId(id)} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>
+      <button onClick={() => setVoidId(id)} className="p-1 rounded-lg border border-[var(--ln)] text-red-400 hover:bg-red-500/20 cursor-pointer" title="Void"><Ban className="w-3.5 h-3.5" /></button>
     );
+  const PrintBtn: React.FC<{ onClick: () => void }> = ({ onClick }) =>
+    onPrint ? (
+      <button onClick={onClick} className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-xs font-semibold text-[var(--ink)] cursor-pointer">
+        <Printer className="w-3.5 h-3.5" /> <span>Print</span>
+      </button>
+    ) : null;
+  const StatusPill: React.FC<{ s: string }> = ({ s }) => (
+    <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${s === 'void' ? 'bg-red-500/15 text-red-400 border-red-500/30' : 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30'}`}>{s}</span>
+  );
 
-  const receipts = (db.receipts || []).filter((r) => inBranch(r.branch_id));
-  const notes = (db.arnotes || []).filter((n) => inBranch(n.branch_id) && n.kind === (tab === 'credit' ? 'credit' : 'debit'));
+  const receipts = (db.receipts || []).filter((r) => inBranch(r.branch_id) && (status === 'all' || r.status === status) && match(r.no, r.party_name, r.notes));
+  const kindNow = tab === 'credit' ? 'credit' : 'debit';
+  const notes = (db.arnotes || []).filter((n) => inBranch(n.branch_id) && n.kind === kindNow && (status === 'all' || n.status === status) && match(n.no, n.party_name, n.reason));
   const docNo = (id: string) => (db.invoices || []).find((i) => i.id === id)?.no || (db.arnotes || []).find((n) => n.id === id)?.no || id;
+  const sumBy = (rows: Array<{ currency: string; amount: string; status: string }>) =>
+    rows.filter((r) => r.status === 'posted').reduce<Record<string, number>>((m, r) => ({ ...m, [r.currency]: (m[r.currency] || 0) + toMinor(r.amount) }), {});
+  const totals = tab === 'receipts' ? sumBy(receipts) : sumBy(notes);
+  const label = tab === 'receipts' ? 'Receipts' : tab === 'debit' ? 'Debit notes' : 'Credit notes';
+  const postedNo = posted ? (tab === 'receipts' ? (db.receipts || []).find((r) => r.id === posted)?.no : (db.arnotes || []).find((n) => n.id === posted)?.no) : undefined;
+  const onPosted = (id: string) => {
+    setPosted(id);
+    setFormKey((k) => k + 1);
+  };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <TabBar
         active={tab}
-        onChange={(k) => { setTab(k as typeof tab); setShowForm(false); }}
+        onChange={(k) => { setTab(k as typeof tab); setPosted(null); setVoidId(null); }}
         tabs={[
           { key: 'receipts', label: `Receipts (${(db.receipts || []).length})`, icon: <Wallet className="w-4 h-4" /> },
           { key: 'debit', label: `Debit notes (${(db.arnotes || []).filter((n) => n.kind === 'debit').length})`, icon: <FilePlus className="w-4 h-4" /> },
           { key: 'credit', label: `Credit notes (${(db.arnotes || []).filter((n) => n.kind === 'credit').length})`, icon: <FileMinus className="w-4 h-4" /> },
         ]}
       />
-      {canWrite && !showForm && (
-        <button onClick={() => setShowForm(true)} className={btnPrimary}>
-          <Plus className="w-3.5 h-3.5 inline -mt-0.5" /> {tab === 'receipts' ? 'Receive payment' : tab === 'debit' ? 'New debit note' : 'New credit note'}
-        </button>
-      )}
-      {canWrite && showForm && tab === 'receipts' && <ReceiptForm {...props} onDone={() => setShowForm(false)} />}
-      {canWrite && showForm && tab !== 'receipts' && <NoteForm {...props} kind={tab === 'credit' ? 'credit' : 'debit'} onDone={() => setShowForm(false)} />}
 
-      {tab === 'receipts' ? (
-        <div className={cardCls}>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                <th className={thCls}>No.</th><th className={thCls}>Date</th><th className={thCls}>From</th><th className={thCls}>Into</th><th className={thCls}>Settles</th><th className={`${thCls} text-right`}>Amount</th><th className={`${thCls} text-right`}>Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ln)]">
-              {receipts.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-[var(--mut)] italic">No receipts yet.</td></tr>}
-              {receipts.map((r) => (
-                <tr key={r.id} className={r.status === 'void' ? 'opacity-50' : ''}>
-                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{r.no}</td>
-                  <td className="py-2.5 px-3">{fmtDate(r.date)}</td>
-                  <td className="py-2.5 px-3 font-semibold">{r.party_name}<div className="text-[10px] text-[var(--mut)] capitalize">{r.party_kind} · {r.method || 'transfer'}</div></td>
-                  <td className="py-2.5 px-3">{accountLabel(accById.get(r.acct))}</td>
-                  <td className="py-2.5 px-3 text-[11px]">{r.allocations.map((a) => `${docNo(a.doc_id)} (${a.amount})`).join(', ') || <span className="text-[var(--mut)]">Advance</span>}</td>
-                  <td className="py-2.5 px-3 text-right font-mono font-bold">{r.currency} {fmtMoney(toMinor(r.amount))}</td>
-                  <td className="py-2.5 px-3 text-right"><VoidCell id={r.id} status={r.status} onVoid={() => doVoid(() => voidReceipt(db, r.id, reason, user.email), r.no)} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className={cardCls}>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                <th className={thCls}>No.</th><th className={thCls}>Date</th><th className={thCls}>Client / agent</th><th className={thCls}>Invoice</th><th className={thCls}>Reason</th><th className={`${thCls} text-right`}>Total</th><th className={`${thCls} text-right`}>Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ln)]">
-              {notes.length === 0 && <tr><td colSpan={7} className="py-6 text-center text-[var(--mut)] italic">No {tab} notes yet.</td></tr>}
-              {notes.map((n) => (
-                <tr key={n.id} className={n.status === 'void' ? 'opacity-50' : ''}>
-                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{n.no}</td>
-                  <td className="py-2.5 px-3">{fmtDate(n.date)}</td>
-                  <td className="py-2.5 px-3 font-semibold">{n.party_name}</td>
-                  <td className="py-2.5 px-3 font-mono">{n.invoice_id ? docNo(n.invoice_id) : '—'}</td>
-                  <td className="py-2.5 px-3">{n.reason}</td>
-                  <td className="py-2.5 px-3 text-right font-mono font-bold">{n.currency} {fmtMoney(toMinor(n.amount))}<div className="text-[9px] text-[var(--mut)]">VAT {n.tax}</div></td>
-                  <td className="py-2.5 px-3 text-right"><VoidCell id={n.id} status={n.status} onVoid={() => doVoid(() => voidNote(db, n.id, reason, user.email), n.no)} /></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {canWrite && (tab === 'receipts' ? <ReceiptForm key={`r${formKey}`} {...props} onPosted={onPosted} /> : <NoteForm key={`${tab}${formKey}`} {...props} kind={kindNow} onPosted={onPosted} />)}
+
+      {posted && postedNo && (
+        <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs">
+          <span className="font-semibold text-[var(--ink)]">{postedNo} posted.</span>
+          {onPrint && <button onClick={() => (tab === 'receipts' ? printReceipt(posted) : printNote(posted))} className={btnPrimary}><Printer className="w-3.5 h-3.5 inline -mt-0.5" /> Print {tab === 'receipts' ? 'receipt voucher' : `${kindNow} note`}</button>}
+          <button onClick={() => setPosted(null)} className="ml-auto p-1 text-[var(--mut)] cursor-pointer"><X className="w-3.5 h-3.5" /></button>
         </div>
       )}
+
+      <div className={cardCls}>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h3 className="text-base font-bold text-[var(--ink)] m-0">
+            {label} ({tab === 'receipts' ? receipts.length : notes.length})
+            {Object.keys(totals).length > 0 && <span className="ml-2 text-xs font-mono text-[var(--mut)]">{Object.entries(totals).map(([c, v]) => `${c} ${fmtMoney(v)}`).join(' · ')}</span>}
+          </h3>
+          <div className="flex gap-2">
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search no., name, notes" className={`${inputCls} !w-56`} />
+            <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={`${inputCls} !w-auto`}>
+              <option value="all">All</option>
+              <option value="posted">Posted</option>
+              <option value="void">Void</option>
+            </select>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          {tab === 'receipts' ? (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                  <th className={thCls}>Receipt no.</th><th className={thCls}>Client / agent</th><th className={thCls}>Received into</th><th className={thCls}>Settles</th><th className={`${thCls} text-right`}>Amount</th><th className={`${thCls} text-center`}>Status</th><th className={thCls}>Date</th><th className={`${thCls} text-right`}>Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--ln)]">
+                {receipts.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-[var(--mut)] italic">No receipts.</td></tr>}
+                {receipts.map((r) => (
+                  <tr key={r.id} className={`hover:bg-[var(--ln)]/15 ${r.status === 'void' ? 'opacity-60' : ''}`}>
+                    <td className="py-3 px-3 font-mono font-bold text-[var(--ink)]">{r.no}</td>
+                    <td className="py-3 px-3"><div className="font-semibold text-[var(--ink)]">{r.party_name}</div><div className="text-[10px] text-[var(--mut)] capitalize">{r.party_kind} · {r.method || 'transfer'}</div></td>
+                    <td className="py-3 px-3">{accountLabel(accById.get(r.acct))}</td>
+                    <td className="py-3 px-3 text-[11px]">{r.allocations.map((a) => `${docNo(a.doc_id)} (${a.amount})`).join(', ') || <span className="text-[var(--mut)]">Advance</span>}</td>
+                    <td className="py-3 px-3 text-right font-mono font-bold">{r.currency} {fmtMoney(toMinor(r.amount))}</td>
+                    <td className="py-3 px-3 text-center"><StatusPill s={r.status} />{r.void_reason && <div className="text-[9px] text-[var(--mut)]">{r.void_reason}</div>}</td>
+                    <td className="py-3 px-3 font-mono text-[var(--mut)]">{fmtDate(r.date)}</td>
+                    <td className="py-3 px-3 text-right"><div className="flex items-center justify-end gap-1.5"><PrintBtn onClick={() => printReceipt(r.id)} />{voidCell(r.id, r.status, () => doVoid(() => voidReceipt(db, r.id, reason, user.email), r.no))}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                  <th className={thCls}>Note no.</th><th className={thCls}>Client / agent</th><th className={thCls}>Invoice</th><th className={thCls}>Reason</th><th className={`${thCls} text-right`}>Total</th><th className={`${thCls} text-center`}>Status</th><th className={thCls}>Date</th><th className={`${thCls} text-right`}>Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--ln)]">
+                {notes.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-[var(--mut)] italic">No {kindNow} notes.</td></tr>}
+                {notes.map((n) => (
+                  <tr key={n.id} className={`hover:bg-[var(--ln)]/15 ${n.status === 'void' ? 'opacity-60' : ''}`}>
+                    <td className="py-3 px-3 font-mono font-bold text-[var(--ink)]">{n.no}</td>
+                    <td className="py-3 px-3"><div className="font-semibold text-[var(--ink)]">{n.party_name}</div><div className="text-[10px] text-[var(--mut)] capitalize">{n.party_kind}</div></td>
+                    <td className="py-3 px-3 font-mono">{n.invoice_id ? docNo(n.invoice_id) : '—'}</td>
+                    <td className="py-3 px-3">{n.reason}</td>
+                    <td className="py-3 px-3 text-right font-mono font-bold">{n.currency} {fmtMoney(toMinor(n.amount))}{toMinor(n.tax) > 0 && <div className="text-[9px] text-[var(--mut)]">VAT {n.tax}</div>}</td>
+                    <td className="py-3 px-3 text-center"><StatusPill s={n.status} />{n.void_reason && <div className="text-[9px] text-[var(--mut)]">{n.void_reason}</div>}</td>
+                    <td className="py-3 px-3 font-mono text-[var(--mut)]">{fmtDate(n.date)}</td>
+                    <td className="py-3 px-3 text-right"><div className="flex items-center justify-end gap-1.5"><PrintBtn onClick={() => printNote(n.id)} />{voidCell(n.id, n.status, () => doVoid(() => voidNote(db, n.id, reason, user.email), n.no))}</div></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
     </div>
   );
 };

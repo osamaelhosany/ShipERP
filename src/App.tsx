@@ -46,6 +46,7 @@ import { ApReportsView } from './views/PayablesView';
 import { CustodyView, TreasuryView } from './views/TreasuryViews';
 import { BankingView, BankTab } from './views/BankingView';
 import { AccountingView } from './views/AccountingView';
+import { TaxRatesView } from './views/TaxRatesView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
   ReferencesView, RefReportView, StorageView, FeesView 
@@ -93,6 +94,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   bills: 'ACCOUNTING — BILLS & PAYMENTS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
   taxreports: 'ACCOUNTING — TAX REPORTS',
+  taxrates: 'ACCOUNTING — TAX RATES',
   finreports: 'ACCOUNTING — FINANCIAL REPORTS',
   invlayout: 'INVOICE LAYOUT CUSTOMIZER',
   stmt: 'ACCOUNTING — CLIENT STATEMENTS',
@@ -233,7 +235,7 @@ export default function App() {
     if (!db) return;
     const booking = db.bookings.find((b) => b.id === inv.booking_id);
     setPrintDoc({
-      title: `Commercial Tax Invoice — ${inv.no}`,
+      title: `${inv.doc_title === 'statement' ? 'Statement' : 'Commercial Tax Invoice'} — ${inv.no}`,
       content: (
         <InvoiceDoc
           invoice={inv}
@@ -525,7 +527,7 @@ export default function App() {
           )}
 
           {currentView === 'receipts' && (
-            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
           )}
 
           {(['banks', 'bankrec', 'cheques', 'banktx', 'bankstmt'] as ViewKey[]).includes(currentView) && (
@@ -616,6 +618,10 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
             />
+          )}
+
+          {currentView === 'taxrates' && (
+            <TaxRatesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
           )}
 
           {currentView === 'taxreports' && (

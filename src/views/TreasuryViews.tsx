@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { AccountItem } from '../types/erp';
 import { toMinor } from '../utils/calculations';
 import { ACCOUNT_TYPES, LedgerError, accountBalance, descendantIds, fmtMoney, fxRate, isDebitNormal, isMoneyAccount, normalizeAccountType, postEntry, postings } from '../utils/ledger';
-import { custodyByEmployee, custodyOpen, isCustodyDue, issueCustody, settleCustody, voidCustody, voidSettlement } from '../utils/custody';
+import { custodyByEmployee, custodyOpen, isCustodyDue, issueCustody, settleCustodyFull, voidCustody, voidSettlement } from '../utils/custody';
 import { LedgerPanelProps, SOURCE_LABELS, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls, thCls } from './LedgerPanels';
 import { TabBar } from './ReceivablesView';
 import { Plus, Printer, X, Ban, AlertTriangle } from 'lucide-react';
@@ -35,7 +35,8 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
   const [showForm, setShowForm] = useState(false);
   const [f, setF] = useState({ emp_id: '', date: today(), purpose: '', acct: money[0]?.id || '', amount: '', due_date: '', ref_id: '' });
   const [settleId, setSettleId] = useState<string | null>(null);
-  const [s, setS] = useState({ kind: 'expense' as 'expense' | 'return', date: today(), acct: expenseAccts[0]?.id || '', amount: '', tax: '', desc: '', receipt_no: '' });
+  const blankLine = () => ({ acct: expenseAccts.find((a) => normalizeAccountType(a.type, a) === 'expenses')?.id || expenseAccts[0]?.id || '', amount: '', tax: '', desc: '', receipt_no: '' });
+  const [s, setS] = useState({ date: today(), lines: [blankLine()], close: true, money_acct: '' });
   const [error, setError] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const asOf = today();
@@ -67,9 +68,23 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
     e.preventDefault();
     if (!settleId) return;
     run(() => {
-      onSaveDb(settleCustody(db, settleId, { ...s, tax: s.tax || undefined, receipt_no: s.receipt_no || undefined }, user.email));
-      onNotify?.(s.kind === 'expense' ? 'Custody expense recorded.' : 'Returned cash recorded.');
-      setS({ ...s, amount: '', tax: '', desc: '', receipt_no: '' });
+      const r = settleCustodyFull(
+        db,
+        settleId,
+        { date: s.date, close: s.close, money_acct: s.money_acct || undefined, expenses: s.lines.map((l) => ({ ...l, tax: l.tax || undefined, receipt_no: l.receipt_no || undefined })) },
+        user.email
+      );
+      onSaveDb(r.db);
+      const c = (r.db.custodies || []).find((x) => x.id === settleId);
+      onNotify?.(
+        [
+          'Custody settlement posted.',
+          r.excess ? `Excess ${c?.currency} ${fmtMoney(r.excess)} paid to the employee.` : '',
+          r.returned ? `${c?.currency} ${fmtMoney(r.returned)} returned.` : '',
+        ].filter(Boolean).join(' ')
+      );
+      setS({ date: today(), lines: [blankLine()], close: true, money_acct: '' });
+      if (c && custodyOpen(c) <= 0) setSettleId(null);
     });
   };
 
@@ -111,25 +126,72 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
         </form>
       )}
 
-      {settling && canWrite && (
-        <form onSubmit={settle} className={`${cardCls} space-y-3 border-[var(--ac)]`}>
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-[var(--ink)] m-0">Settle {settling.no} · {settling.emp_name} · open {settling.currency} {fmtMoney(custodyOpen(settling))}</h3>
-            <button type="button" onClick={() => setSettleId(null)} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
-            <label className={labelCls}>Type<select value={s.kind} onChange={(e) => { const k = e.target.value as 'expense' | 'return'; setS({ ...s, kind: k, acct: k === 'expense' ? expenseAccts[0]?.id || '' : money.find((a) => a.currency === settling.currency)?.id || '' }); }} className={inputCls}><option value="expense">Expense receipt</option><option value="return">Cash returned</option></select></label>
-            <label className={`${labelCls} sm:col-span-2`}>{s.kind === 'expense' ? 'Expense account' : 'Returned into'}<select value={s.acct} onChange={(e) => setS({ ...s, acct: e.target.value })} className={inputCls}>{s.kind === 'expense' ? <AccountOptions accounts={expenseAccts} /> : money.filter((a) => a.currency === settling.currency).map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
-            <label className={labelCls}>Date<DateInput value={s.date} onChange={(e) => setS({ ...s, date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Amount (net)<input type="number" step="0.01" value={s.amount} onChange={(e) => setS({ ...s, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
-            {s.kind === 'expense' && <label className={labelCls}>VAT<input type="number" step="0.01" value={s.tax} onChange={(e) => setS({ ...s, tax: e.target.value })} className={`${inputCls} font-mono`} /></label>}
-            {s.kind === 'expense' && <label className={`${labelCls} sm:col-span-3`}>Description<input value={s.desc} onChange={(e) => setS({ ...s, desc: e.target.value })} className={inputCls} /></label>}
-            {s.kind === 'expense' && <label className={labelCls}>Receipt / invoice no.<input value={s.receipt_no} onChange={(e) => setS({ ...s, receipt_no: e.target.value })} className={inputCls} /></label>}
-            <div className="flex items-end"><button type="submit" className={`${btnPrimary} w-full py-2.5`}>Post</button></div>
-          </div>
-          {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
-        </form>
-      )}
+      {settling && canWrite && (() => {
+        const openAmt = custodyOpen(settling);
+        const spent = s.lines.reduce((t, l) => t + toMinor(l.amount || 0) + toMinor(l.tax || 0), 0);
+        const excess = Math.max(0, spent - openAmt);
+        const rest = Math.max(0, openAmt - spent);
+        const needMoney = excess > 0 || (s.close && rest > 0);
+        const cash = money.filter((a) => normalizeAccountType(a.type, a) === 'cash');
+        const banks = money.filter((a) => normalizeAccountType(a.type, a) !== 'cash');
+        const setLine = (i: number, patch: Partial<ReturnType<typeof blankLine>>) => setS({ ...s, lines: s.lines.map((l, j) => (j === i ? { ...l, ...patch } : l)) });
+        return (
+          <form onSubmit={settle} className={`${cardCls} space-y-3 border-[var(--ac)]`}>
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[var(--ink)] m-0">Settle {settling.no} · {settling.emp_name}</h3>
+              <button type="button" onClick={() => setSettleId(null)} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div><div className={labelCls}>Custody amount</div><div className="font-mono font-bold">{settling.currency} {fmtMoney(toMinor(settling.amount))}</div></div>
+              <div><div className={labelCls}>Open to settle</div><div className="font-mono font-bold">{settling.currency} {fmtMoney(openAmt)}</div></div>
+              <label className={labelCls}>Settlement date<DateInput value={s.date} onChange={(e) => setS({ ...s, date: e.target.value })} className={inputCls} /></label>
+            </div>
+            <table className="w-full text-xs">
+              <thead><tr className="text-[var(--mut)] text-left border-b border-[var(--ln)]"><th className={thCls}>Expense account</th><th className={thCls}>Description</th><th className={thCls}>Receipt no.</th><th className={`${thCls} text-right`}>Amount (net)</th><th className={`${thCls} text-right`}>VAT</th><th /></tr></thead>
+              <tbody>
+                {s.lines.map((l, i) => (
+                  <tr key={i}>
+                    <td className="py-1 pr-2"><select value={l.acct} onChange={(e) => setLine(i, { acct: e.target.value })} className={inputCls}><AccountOptions accounts={expenseAccts} /></select></td>
+                    <td className="py-1 pr-2"><input value={l.desc} onChange={(e) => setLine(i, { desc: e.target.value })} className={inputCls} placeholder="e.g. Port dues, customs stamps" /></td>
+                    <td className="py-1 pr-2 w-32"><input value={l.receipt_no} onChange={(e) => setLine(i, { receipt_no: e.target.value })} className={inputCls} /></td>
+                    <td className="py-1 pr-2 w-32"><input type="number" step="0.01" min="0" value={l.amount} onChange={(e) => setLine(i, { amount: e.target.value })} className={`${inputCls} font-mono text-right`} /></td>
+                    <td className="py-1 pr-2 w-28"><input type="number" step="0.01" min="0" value={l.tax} onChange={(e) => setLine(i, { tax: e.target.value })} className={`${inputCls} font-mono text-right`} /></td>
+                    <td className="py-1 w-8">{s.lines.length > 1 && <button type="button" onClick={() => setS({ ...s, lines: s.lines.filter((_, j) => j !== i) })} className="text-red-400 cursor-pointer"><X className="w-3.5 h-3.5" /></button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr><td colSpan={3}><button type="button" onClick={() => setS({ ...s, lines: [...s.lines, blankLine()] })} className={`${btnGhost} mt-1`}><Plus className="w-3 h-3 inline" /> Add receipt</button></td><td className="py-2 pr-2 text-right font-mono font-bold" colSpan={2}>Spent {settling.currency} {fmtMoney(spent)}</td><td /></tr>
+              </tfoot>
+            </table>
+            <div className={`rounded-xl p-3 text-xs border ${excess ? 'border-amber-500/40 bg-amber-500/5' : 'border-[var(--ln)] bg-[var(--ln)]/10'}`}>
+              {excess > 0 ? (
+                <p className="m-0 font-semibold text-[var(--ink)]">The employee spent {settling.currency} {fmtMoney(excess)} more than the custody. Pay the difference to the employee from a cash box or bank:</p>
+              ) : rest > 0 ? (
+                <label className="flex items-center gap-2 font-semibold text-[var(--ink)]">
+                  <input type="checkbox" checked={s.close} onChange={(e) => setS({ ...s, close: e.target.checked })} />
+                  Close the custody: the employee returns the rest, {settling.currency} {fmtMoney(rest)}, into a cash box or bank
+                </label>
+              ) : (
+                <p className="m-0 font-semibold text-[var(--ok)]">{spent ? 'The receipts settle the custody exactly.' : 'Add the expense receipts.'}</p>
+              )}
+              {!excess && rest > 0 && !s.close && <p className="m-0 mt-1 text-[var(--mut)]">Leave unticked for a partial settlement; {settling.currency} {fmtMoney(rest)} stays open with the employee.</p>}
+              {needMoney && (
+                <label className={`${labelCls} block mt-2 max-w-md`}>
+                  {excess ? 'Pay the difference from *' : 'Return the rest into *'}
+                  <select value={s.money_acct} onChange={(e) => setS({ ...s, money_acct: e.target.value })} className={inputCls}>
+                    <option value="">Choose treasury or bank…</option>
+                    {cash.length > 0 && <optgroup label="Treasury (cash boxes)">{cash.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</optgroup>}
+                    {banks.length > 0 && <optgroup label="Banks">{banks.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</optgroup>}
+                  </select>
+                </label>
+              )}
+            </div>
+            <div className="flex justify-end"><button type="submit" className={btnPrimary}>Post settlement</button></div>
+            {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
+          </form>
+        );
+      })()}
 
       {tab === 'employees' ? (
         <div className={cardCls}>
@@ -174,7 +236,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
                             {c.settlements.length === 0 && <tr><td colSpan={7} className="py-2 px-2 text-[var(--mut)] italic">No settlements yet. Paid from {accountLabel(accById.get(c.acct))}.</td></tr>}
                             {c.settlements.map((x) => (
                               <tr key={x.id} className={x.void ? 'line-through opacity-50' : ''}>
-                                <td className="py-1 px-2">{fmtDate(x.date)}</td><td className="py-1 px-2 capitalize">{x.kind}</td><td className="py-1 px-2">{accountLabel(accById.get(x.acct))}</td><td className="py-1 px-2">{x.desc}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</td><td className="py-1 px-2 text-right font-mono">{x.amount}</td><td className="py-1 px-2 text-right font-mono">{x.tax || ''}</td>
+                                <td className="py-1 px-2">{fmtDate(x.date)}</td><td className="py-1 px-2">{x.kind === 'expense' ? 'Expense' : x.kind === 'excess' ? 'Excess paid to employee' : 'Rest returned'}</td><td className="py-1 px-2">{accountLabel(accById.get(x.acct))}</td><td className="py-1 px-2">{x.desc}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</td><td className="py-1 px-2 text-right font-mono">{x.amount}</td><td className="py-1 px-2 text-right font-mono">{x.tax || ''}</td>
                                 <td className="py-1 px-2 text-right">{canWrite && !x.void && <button onClick={() => run(() => onSaveDb(voidSettlement(db, c.id, x.id, 'Voided', user.email)))} className="text-red-400 text-[10px] font-bold cursor-pointer">Void</button>}</td>
                               </tr>
                             ))}
@@ -187,7 +249,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
               })}
             </tbody>
           </table>
-          <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">Issuing posts Dr Employee custodies / Cr the paying bank or cash box. Expense receipts post Dr the expense (and VAT input) / Cr custodies; returned cash posts Dr the cash box / Cr custodies. A custody is due once its settle-by date passes with money still open.</p>
+          <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">Issuing posts Dr Employee custodies / Cr the paying bank or cash box. Settling posts the receipts Dr the expense (and VAT input) / Cr custodies. If the employee spent more, the difference is paid from the chosen cash box or bank; if less, the rest is returned into it. A custody is due once its settle-by date passes with money still open.</p>
         </div>
       )}
     </div>

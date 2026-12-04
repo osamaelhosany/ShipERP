@@ -80,3 +80,12 @@ Every document posts a balanced double-entry journal (`src/utils/ledger.ts`) in 
 | Bank transaction | Deposits, withdrawals, transfers (with FX), charges, interest |
 
 System control accounts (`sys` key) are created on load and cannot be deleted. Documents created before the ledger existed are flagged `legacy_gl` and posted with "Post them to the ledger" on the client & agent and vendor reports pages. Corrections are made by reversing entries, never by deleting them.
+
+## Round 2 additions
+
+- **Fixed assets & depreciation** (Chart of accounts › Fixed assets & depreciation): asset register (FA-YYYY-0001), straight-line or double declining balance, monthly run posting one entry at month end (Dr 6200 Depreciation expense / Cr 1690 Accumulated depreciation), per-asset schedule, disposal with gain or loss to 4910.
+- **Custody settlement**: one settlement holds several expense receipts. If the employee spent more than the custody, the excess is paid from a chosen cash box or bank; if less and the custody is closed, the rest is returned into a chosen cash box or bank. Voiding any line reverses the whole settlement.
+- **Cheques, simplified**: one register for received and issued cheques with the essential fields only. Received: In hand → Collected (into a chosen bank) or Bounced. Issued: Issued → Paid by bank or Cancelled. Purposes: pay a vendor, cash withdrawal for the line (Dr cash box / Cr cheques payable), other payee. Cheque books per bank account give issued cheques their next serial; spoiled leaves and cancelled cheques stay in the register. Optional allocation to the oldest open invoices or bills. Printable cheque voucher with amount in words.
+- **Printing**: invoices, receipt vouchers, debit / credit notes and cheque vouchers print on true A4 (210 × 297 mm, no browser margins). Invoices can print as "Invoice" (tax invoice title) or "Statement".
+- **Receipts, debit & credit notes** follow the Invoices layout: form on top, searchable list with Print and Void.
+- New documents show dates as dd/mm/yyyy.

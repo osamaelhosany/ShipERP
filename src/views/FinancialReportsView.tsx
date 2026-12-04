@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { incomeTaxRateOn } from '../utils/taxRates';
 import { RefReportView } from './ReferenceViews';
 import { ShipERPDatabase, User } from '../types/erp';
 import {
@@ -51,7 +52,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
       : db.branches.filter((b) => b.active && user.branches.includes(b.id));
 
   const rates = db.rates || [];
-  const corpTaxPct = Number(db.rpt?.tax ?? 22.5);
+  const corpTaxPct = incomeTaxRateOn(db, toDate);
 
   const branchOk = (branchId?: string) => {
     if (selectedBranch === 'all') {
@@ -406,7 +407,7 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState(new Date().toISOString().slice(0, 10));
   const [overheadPct, setOverheadPct] = useState<number>(Number(db.rpt?.oh) || 5);
-  const [taxPct, setTaxPct] = useState<number>(Number(db.rpt?.tax) || 22.5);
+  const [taxPct, setTaxPct] = useState<number>(() => incomeTaxRateOn(db, new Date().toISOString().slice(0, 10)));
 
   const allowedBranches =
     user.role === 'admin'
