@@ -441,6 +441,33 @@ export interface Custody extends BaseEntity {
   void_reason?: string;
 }
 
+/** Cheque received from a client / agent or issued to a vendor. */
+export interface Cheque extends BaseEntity {
+  /** Internal register number. */
+  no: string;
+  kind: 'received' | 'issued';
+  cheque_no: string;
+  /** Drawee bank (received) or our bank account name (issued). */
+  bank_name: string;
+  party_kind: 'client' | 'agent' | 'vendor';
+  party_id: string;
+  party_name: string;
+  currency: string;
+  amount: string;
+  issue_date: string;
+  due_date: string;
+  /** Receipt (received) or bill payment (issued) that recorded the cheque. */
+  receipt_id?: string;
+  payment_id?: string;
+  /** Bank account it was deposited to / drawn on. */
+  bank_acct?: string;
+  status: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'issued' | 'presented' | 'cancelled';
+  cleared_on?: string;
+  clear_journal_id?: string;
+  hist?: Array<{ at: string; user: string; status: string; note?: string }>;
+  notes?: string;
+}
+
 /** Debit or credit note issued to a client or agent. */
 export interface ArNote extends BaseEntity {
   no: string;
@@ -1057,6 +1084,7 @@ export interface ShipERPDatabase {
   arnotes?: ArNote[];
   billpays?: BillPayment[];
   custodies?: Custody[];
+  cheques?: Cheque[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];

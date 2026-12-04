@@ -124,6 +124,8 @@ export interface PaymentInput {
   allocations: Array<{ doc_id: string; amount: string }>;
   notes?: string;
   branch_id?: string;
+  /** Currency paid when it differs from the account (e.g. cheques payable). */
+  currency?: string;
 }
 
 /** Pays vendor bills. Unallocated money is an advance to the vendor (debit on AP). */
@@ -132,8 +134,9 @@ export function recordBillPayment(db: ShipERPDatabase, input: PaymentInput, user
   if (!acc) throw new LedgerError('Choose the bank or cash account paying the money.');
   const amt = toMinor(input.amount);
   if (amt <= 0) throw new LedgerError('Payment amount must be greater than zero.');
-  const rate = parseFloat(input.rate || '') || fxRate(db, acc.currency, input.date);
-  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${acc.currency} on ${input.date}.`);
+  const ccy = input.currency || acc.currency;
+  const rate = parseFloat(input.rate || '') || fxRate(db, ccy, input.date);
+  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${input.date}.`);
   const ap = apAccount(db);
   const p = { party_kind: 'vendor' as const, party_id: input.vendor.id, party_name: input.vendor.name };
   const allocs = input.allocations.filter((a) => toMinor(a.amount) > 0);
@@ -147,12 +150,12 @@ export function recordBillPayment(db: ShipERPDatabase, input: PaymentInput, user
     if (toMinor(a.amount) > open) throw new LedgerError(`Payment to ${b.no} is more than its open balance ${fromMinor(open)} ${b.currency}.`);
     const bRate = parseFloat(b.rate || '') || fxRate(db, b.currency, b.bill_date) || 1;
     lines.push({ acct: ap.id, amount: a.amount, currency: b.currency, rate: bRate, side: 'debit', ...p, memo: `Pays ${b.no}` });
-    used += b.currency === acc.currency ? toMinor(a.amount) : Math.round(baseMinor(a.amount, fxRate(db, b.currency, input.date) || bRate) / rate);
+    used += b.currency === ccy ? toMinor(a.amount) : Math.round(baseMinor(a.amount, fxRate(db, b.currency, input.date) || bRate) / rate);
   }
   const rest = amt - used;
-  if (rest < -1) throw new LedgerError(`Allocations exceed the amount paid by ${fromMinor(-rest)} ${acc.currency}.`);
-  if (rest > 1) lines.push({ acct: ap.id, amount: fromMinor(rest), currency: acc.currency, rate, side: 'debit', ...p, memo: 'Advance to vendor' });
-  lines.push({ acct: acc.id, amount: input.amount, rate, side: 'credit', memo: `Payment ${input.vendor.name}` });
+  if (rest < -1) throw new LedgerError(`Allocations exceed the amount paid by ${fromMinor(-rest)} ${ccy}.`);
+  if (rest > 1) lines.push({ acct: ap.id, amount: fromMinor(rest), currency: ccy, rate, side: 'debit', ...p, memo: 'Advance to vendor' });
+  lines.push({ acct: acc.id, amount: input.amount, currency: ccy, rate, side: 'credit', memo: `Payment ${input.vendor.name}` });
   const id = newId();
   const { db: next, entry } = postEntry(db, { date: input.date, memo: `Payment to ${input.vendor.name}`, source: 'bill_payment', source_id: id, branch_id: input.branch_id, lines }, user);
   const payment: BillPayment = {
@@ -162,7 +165,7 @@ export function recordBillPayment(db: ShipERPDatabase, input: PaymentInput, user
     vendor_id: input.vendor.id,
     vendor_name: input.vendor.name,
     acct: acc.id,
-    currency: acc.currency,
+    currency: ccy,
     amount: fromMinor(amt),
     rate: String(rate),
     method: input.method,

@@ -44,6 +44,7 @@ import { syncInvoices } from './utils/receivables';
 import { syncBills } from './utils/payables';
 import { ApReportsView } from './views/PayablesView';
 import { CustodyView, TreasuryView } from './views/TreasuryViews';
+import { BankingView, BankTab } from './views/BankingView';
 import { AccountingView } from './views/AccountingView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
@@ -83,6 +84,11 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   apreports: 'ACCOUNTING — VENDOR REPORTS',
   custody: 'ACCOUNTING — EMPLOYEE CUSTODIES',
   treasury: 'ACCOUNTING — TREASURY GENERAL LEDGER',
+  banks: 'ACCOUNTING — BANKS',
+  bankrec: 'ACCOUNTING — BANK RECONCILIATION',
+  cheques: 'ACCOUNTING — CHEQUES',
+  banktx: 'ACCOUNTING — DEPOSITS & WITHDRAWALS',
+  bankstmt: 'ACCOUNTING — BANK STATEMENTS',
   bills: 'ACCOUNTING — BILLS & PAYMENTS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
   taxreports: 'ACCOUNTING — TAX REPORTS',
@@ -519,6 +525,19 @@ export default function App() {
 
           {currentView === 'receipts' && (
             <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {(['banks', 'bankrec', 'cheques', 'banktx', 'bankstmt'] as ViewKey[]).includes(currentView) && (
+            <BankingView
+              key={currentView}
+              initialTab={({ banks: 'banks', bankrec: 'reconciliation', cheques: 'cheques', banktx: 'transactions', bankstmt: 'statements' } as Record<string, BankTab>)[currentView]}
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
+              onPrint={handlePrintStatement}
+            />
           )}
 
           {currentView === 'custody' && (

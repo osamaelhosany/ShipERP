@@ -277,6 +277,8 @@ export interface ReceiptInput {
   notes?: string;
   branch_id?: string;
   no?: string;
+  /** Currency of the money received when it differs from the account (e.g. cheques under collection). */
+  currency?: string;
 }
 
 function docRate(db: ShipERPDatabase, a: { doc_id: string; doc_kind: string }): { currency: string; rate: number; no: string } {
@@ -300,13 +302,14 @@ export function recordReceipt(db: ShipERPDatabase, input: ReceiptInput, user: st
   if (!acc) throw new LedgerError('Choose the bank or cash account receiving the money.');
   const amt = toMinor(input.amount);
   if (amt <= 0) throw new LedgerError('Receipt amount must be greater than zero.');
-  const rate = parseFloat(input.rate || '') || fxRate(db, acc.currency, input.date);
-  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${acc.currency} on ${input.date}.`);
+  const ccy = input.currency || acc.currency;
+  const rate = parseFloat(input.rate || '') || fxRate(db, ccy, input.date);
+  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${input.date}.`);
   const ar = arAccount(db, input.party.kind);
   const p = { party_kind: input.party.kind, party_id: input.party.id, party_name: input.party.name };
 
   const allocs = input.allocations.filter((a) => toMinor(a.amount) > 0);
-  const lines: LineInput[] = [{ acct: acc.id, amount: input.amount, side: 'debit', rate, memo: `Receipt ${input.party.name}` }];
+  const lines: LineInput[] = [{ acct: acc.id, amount: input.amount, currency: ccy, side: 'debit', rate, memo: `Receipt ${input.party.name}` }];
   let allocatedRcptCcy = 0;
   for (const a of allocs) {
     const d = docRate(db, a);
@@ -317,13 +320,13 @@ export function recordReceipt(db: ShipERPDatabase, input: ReceiptInput, user: st
     if (toMinor(a.amount) > open) throw new LedgerError(`Allocation to ${d.no} is more than its open balance ${fromMinor(open)} ${d.currency}.`);
     lines.push({ acct: ar.id, amount: a.amount, currency: d.currency, rate: d.rate, side: 'credit', ...p, memo: `Settles ${d.no}` });
     // Value of the allocation in the receipt currency at today's rates.
-    if (d.currency === acc.currency) allocatedRcptCcy += toMinor(a.amount);
+    if (d.currency === ccy) allocatedRcptCcy += toMinor(a.amount);
     else allocatedRcptCcy += Math.round(baseMinor(a.amount, fxRate(db, d.currency, input.date) || d.rate) / rate);
   }
   const unallocated = amt - allocatedRcptCcy;
-  if (unallocated < -1) throw new LedgerError(`Allocations exceed the amount received by ${fromMinor(-unallocated)} ${acc.currency}.`);
+  if (unallocated < -1) throw new LedgerError(`Allocations exceed the amount received by ${fromMinor(-unallocated)} ${ccy}.`);
   if (unallocated > 1) {
-    lines.push({ acct: ar.id, amount: fromMinor(unallocated), currency: acc.currency, rate, side: 'credit', ...p, memo: 'On account / advance' });
+    lines.push({ acct: ar.id, amount: fromMinor(unallocated), currency: ccy, rate, side: 'credit', ...p, memo: 'On account / advance' });
   }
   const id = newId();
   const { db: next, entry } = postEntry(
@@ -347,7 +350,7 @@ export function recordReceipt(db: ShipERPDatabase, input: ReceiptInput, user: st
     party_id: input.party.id,
     party_name: input.party.name,
     acct: acc.id,
-    currency: acc.currency,
+    currency: ccy,
     amount: fromMinor(amt),
     rate: String(rate),
     method: input.method,
