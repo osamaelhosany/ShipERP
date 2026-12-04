@@ -31,6 +31,8 @@ import { ShippingInstructionView } from './views/ShippingInstructionView';
 import { BookingsView } from './views/BookingsView';
 import { BlsView } from './views/BlsView';
 import { ManifestView } from './views/ManifestView';
+import { ManifestReportsView } from './views/ManifestReportsView';
+import { manifestBls } from './utils/manifest';
 import { AcidView } from './views/AcidView';
 import { InvoicesView } from './views/InvoicesView';
 import { BillsView } from './views/BillsView';
@@ -56,6 +58,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   bookings: 'BOOKINGS',
   bls: 'BILLS OF LADING',
   manifest: 'SEA CARGO MANIFEST',
+  manifestreports: 'MANIFEST REPORTS — VOYAGE CARGO ANALYSIS',
   acid: 'NAFEZA ACID TRACKING',
   ucr: 'UCR TRACKING',
   refs: 'OPERATIONAL REFERENCES',
@@ -211,13 +214,8 @@ export default function App() {
 
   const handlePrintManifest = (voyageKey: string, isDg: boolean) => {
     if (!db) return;
-    const [vessel, voyNo] = voyageKey.split(' / ');
-    const voyageBls = db.bls.filter(
-      (b) =>
-        b.vessel === vessel &&
-        b.voyage_no === voyNo &&
-        (b.status === 'issued' || b.status === 'released')
-    );
+    // Only the shipments selected on (or frozen into) this voyage's manifest
+    const voyageBls = manifestBls(db, voyageKey);
     const pol = voyageBls[0]?.pol || 'EGALY Alexandria';
     const pod = voyageBls[0]?.pod || 'ITGOA Genoa';
 
@@ -444,6 +442,17 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onPrintManifest={handlePrintManifest}
               onNavigateToFee={handleNavigateToFee}
+              onOpenReports={() => setCurrentView('manifestreports')}
+            />
+          )}
+
+          {currentView === 'manifestreports' && (
+            <ManifestReportsView
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onPrintReport={handlePrintStatement}
+              onOpenManifest={() => setCurrentView('manifest')}
             />
           )}
 

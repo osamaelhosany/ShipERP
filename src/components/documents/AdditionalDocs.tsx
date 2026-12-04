@@ -203,7 +203,7 @@ export const ManifestDoc: React.FC<{
   voyData?: Record<string, any>;
   brand?: Partial<CompanyBrand>;
 }> = ({ voyageKey, bls, isDgOnly, voyData = {}, brand }) => {
-  const [vesselName, voyageNo] = voyageKey.split(/\s+\/\s+|\s+/);
+  const [vesselName, voyageNo] = voyageKey.split(/\s+\/\s+/);
   const totalContainers = new Set(bls.map((b) => b.container_no).filter(Boolean)).size;
   const totalPkgs = bls.reduce((s, b) => s + (parseInt(String(b.packages)) || 0), 0);
   const totalWeight = bls.reduce((s, b) => s + (parseFloat(String(b.gross_weight)) || 0), 0);
