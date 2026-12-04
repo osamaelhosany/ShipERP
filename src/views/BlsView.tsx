@@ -41,7 +41,6 @@ export const BlsView: React.FC<BlsViewProps> = ({
   const [deleteArmId, setDeleteArmId] = useState<string | null>(null);
 
   // Quick inputs per BL row
-  const [clientConfirmBy, setClientConfirmBy] = useState<Record<string, string>>({});
   const [docKindSelect, setDocKindSelect] = useState<Record<string, 'draft' | 'proforma'>>({});
   const [issueTypeSelect, setIssueTypeSelect] = useState<Record<string, 'original' | 'telex_release' | 'seaway_bill'>>({});
 
@@ -246,11 +245,9 @@ export const BlsView: React.FC<BlsViewProps> = ({
   };
 
   const handleClientConfirm = (bl: BillOfLading) => {
-    const confirmer = (clientConfirmBy[bl.id] || bl.consignee || '').trim();
-    if (!confirmer) {
-      alert('Please enter who at the client confirmed the draft BL.');
-      return;
-    }
+    // Confirmation party is taken from the B/L's client automatically (booking customer, else shipper/consignee).
+    const booking = bl.booking_id ? db.bookings.find((b) => b.id === bl.booking_id) : undefined;
+    const confirmer = (booking?.customer || bl.shipper || bl.consignee || '').trim();
     const kind = docKindSelect[bl.id] || bl.doc_kind || 'draft';
     const newDb = { ...db };
     const target = newDb.bls.find((b) => b.id === bl.id);
@@ -258,7 +255,7 @@ export const BlsView: React.FC<BlsViewProps> = ({
 
     target.status = 'approved';
     target.doc_kind = kind;
-    target.confirmed_by = confirmer;
+    if (confirmer) target.confirmed_by = confirmer;
     target.confirmed_on = nowIso().slice(0, 10);
     logAudit(newDb, 'bl.client_confirmed', target.no, user.email);
     onSaveDb(newDb);
@@ -671,16 +668,6 @@ export const BlsView: React.FC<BlsViewProps> = ({
                               <option value="draft">Draft BL</option>
                               <option value="proforma">Proforma BL</option>
                             </select>
-
-                            <input
-                              type="text"
-                              placeholder="Client confirmed by"
-                              value={clientConfirmBy[bl.id] ?? bl.consignee}
-                              onChange={(e) =>
-                                setClientConfirmBy({ ...clientConfirmBy, [bl.id]: e.target.value })
-                              }
-                              className="w-32 px-2 py-1 text-[11px] rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                            />
 
                             <button
                               onClick={() => handleClientConfirm(bl)}
