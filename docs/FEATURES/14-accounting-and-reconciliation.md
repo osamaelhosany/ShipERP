@@ -48,3 +48,35 @@
 ## Developer Notes
 - **Aging Currency Precision:** In the `aging` tab (`AccountingView.tsx:1077-1097`), bracket buckets sum `toMinor(inv.amount)` directly without converting non-USD invoices via `convertToEgp()`, and render values prefixed with `$`.
 - **Reconciliation Dropdown:** Although `reconAcctId` defaults to the first `bank_boxes` account (`bankBoxesAccounts`), the account `<select>` (`AccountingView.tsx:908`) renders all `accounts` rather than restricting strictly to `bankBoxesAccounts`.
+
+---
+
+## Accounting department structure (December 2026)
+
+The sidebar groups the Accounting department as follows (labels carry no numbers):
+
+| Group | Screens |
+|---|---|
+| General ledger | Chart of accounts (accounts, journal entries, trial balance) |
+| Clients & agents | Clients & agents, Invoices, Receipts / debit / credit notes, Client statements, Agent statements, Client & agent reports |
+| Vendors | Vendors, Bills & payments, Vendor reports |
+| Custodies | Employee custodies |
+| Treasury | Treasury general ledger |
+| Banks | Banks, Bank reconciliation, Cheques, Deposits & withdrawals, Bank statements |
+| Settings & reports | Currencies & FX rates, Tax reports, Financial reports, Invoice layout |
+
+Every document posts a balanced double-entry journal (`src/utils/ledger.ts`) in EGP with the original currency and rate kept per line:
+
+| Document | Journal |
+|---|---|
+| Invoice | Dr receivables (client or agent) / Cr revenue (service item GL or 4110) / Cr VAT output |
+| Receipt | Dr bank or cash / Cr receivables at the invoice rate, FX difference to 4900 |
+| Credit / debit note | Reverse / repeat the invoice pattern |
+| Vendor bill | Dr expense or direct cost / Dr VAT input / Cr payables (vendor) |
+| Bill payment | Dr payables at the bill rate / Cr bank or cash, FX difference to 4900 |
+| Custody | Issue Dr custodies / Cr bank; settle Dr expense (+VAT) or cash / Cr custodies |
+| Cheque received | Dr cheques under collection / Cr receivables; cleared Dr bank / Cr cheques under collection |
+| Cheque issued | Dr payables / Cr cheques payable; presented Dr cheques payable / Cr bank |
+| Bank transaction | Deposits, withdrawals, transfers (with FX), charges, interest |
+
+System control accounts (`sys` key) are created on load and cannot be deleted. Documents created before the ledger existed are flagged `legacy_gl` and posted with "Post them to the ledger" on the client & agent and vendor reports pages. Corrections are made by reversing entries, never by deleting them.

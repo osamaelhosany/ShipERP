@@ -387,6 +387,87 @@ export interface Receipt extends BaseEntity {
   void_reason?: string;
 }
 
+/** Payment to a vendor from a bank account or cash box. */
+export interface BillPayment extends BaseEntity {
+  no: string;
+  date: string;
+  vendor_id: string;
+  vendor_name: string;
+  acct: string;
+  currency: string;
+  amount: string;
+  rate: string;
+  method?: 'cash' | 'transfer' | 'cheque';
+  cheque_id?: string;
+  allocations: Allocation[];
+  notes?: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
+}
+
+export interface CustodySettlement {
+  id: string;
+  date: string;
+  kind: 'expense' | 'return';
+  /** Expense account (kind expense) or bank / cash account (kind return). */
+  acct: string;
+  amount: string;
+  tax?: string;
+  desc: string;
+  receipt_no?: string;
+  journal_id?: string;
+  by?: string;
+  void?: boolean;
+}
+
+/** Cash advance (custody) given to an employee, settled by expense receipts or returned cash. */
+export interface Custody extends BaseEntity {
+  no: string;
+  date: string;
+  emp_id: string;
+  emp_name: string;
+  purpose: string;
+  ref_id?: string;
+  /** Bank / cash account the advance was paid from. */
+  acct: string;
+  currency: string;
+  amount: string;
+  rate: string;
+  due_date?: string;
+  settlements: CustodySettlement[];
+  journal_id?: string;
+  status: 'open' | 'settled' | 'void';
+  void_reason?: string;
+}
+
+/** Cheque received from a client / agent or issued to a vendor. */
+export interface Cheque extends BaseEntity {
+  /** Internal register number. */
+  no: string;
+  kind: 'received' | 'issued';
+  cheque_no: string;
+  /** Drawee bank (received) or our bank account name (issued). */
+  bank_name: string;
+  party_kind: 'client' | 'agent' | 'vendor';
+  party_id: string;
+  party_name: string;
+  currency: string;
+  amount: string;
+  issue_date: string;
+  due_date: string;
+  /** Receipt (received) or bill payment (issued) that recorded the cheque. */
+  receipt_id?: string;
+  payment_id?: string;
+  /** Bank account it was deposited to / drawn on. */
+  bank_acct?: string;
+  status: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'issued' | 'presented' | 'cancelled';
+  cleared_on?: string;
+  clear_journal_id?: string;
+  hist?: Array<{ at: string; user: string; status: string; note?: string }>;
+  notes?: string;
+}
+
 /** Debit or credit note issued to a client or agent. */
 export interface ArNote extends BaseEntity {
   no: string;
@@ -1001,6 +1082,9 @@ export interface ShipERPDatabase {
   journals?: JournalEntry[];
   receipts?: Receipt[];
   arnotes?: ArNote[];
+  billpays?: BillPayment[];
+  custodies?: Custody[];
+  cheques?: Cheque[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];

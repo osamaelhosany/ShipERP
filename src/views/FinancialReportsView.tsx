@@ -497,7 +497,7 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
     .reduce((s, r) => s + r.closingEgp, 0);
   const unpaidReceivablesEgp = db.invoices
     // Invoices posted to the ledger are already in the receivables control accounts.
-    .filter((i) => branchOk(i.branch_id) && i.status === 'unpaid' && i.legacy_gl !== false && !!i.legacy_gl)
+    .filter((i) => branchOk(i.branch_id) && i.status === 'unpaid' && !!i.legacy_gl)
     .reduce((s, i) => s + convertToEgp(i.amount, i.currency, i.rate, rates), 0);
   const totalArEgp = arControlEgp + unpaidReceivablesEgp;
   const fixedAssetsEgp = accountRows
@@ -509,7 +509,8 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
     .filter((r) => r.normType === 'accounts_payable')
     .reduce((s, r) => s + r.closingEgp, 0);
   const unpaidPayablesEgp = (db.bills || [])
-    .filter((b) => branchOk(b.branch_id) && b.status === 'unpaid')
+    // Bills posted to the ledger are already in the payables control account.
+    .filter((b) => branchOk(b.branch_id) && b.status === 'unpaid' && !!b.legacy_gl)
     .reduce((s, b) => s + convertToEgp(b.amount, b.currency, b.rate, rates), 0);
   const totalApEgp = apControlEgp + unpaidPayablesEgp;
 

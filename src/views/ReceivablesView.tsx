@@ -527,7 +527,7 @@ export const ArReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
         <div className="text-right">
           <div className="text-lg font-bold">STATEMENT OF ACCOUNT</div>
           <div>{party.name} ({party.kind})</div>
-          <div>{from || 'Beginning'} to {asOf} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div>
+          <div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div>
         </div>
       </div>
       <table className="w-full border-collapse">
