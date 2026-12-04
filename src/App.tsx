@@ -43,6 +43,7 @@ import { ReceivablesView, ArReportsView } from './views/ReceivablesView';
 import { syncInvoices } from './utils/receivables';
 import { syncBills } from './utils/payables';
 import { ApReportsView } from './views/PayablesView';
+import { CustodyView, TreasuryView } from './views/TreasuryViews';
 import { AccountingView } from './views/AccountingView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
@@ -80,6 +81,8 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   receipts: 'ACCOUNTING — RECEIPTS, DEBIT & CREDIT NOTES',
   arreports: 'ACCOUNTING — CLIENT & AGENT REPORTS',
   apreports: 'ACCOUNTING — VENDOR REPORTS',
+  custody: 'ACCOUNTING — EMPLOYEE CUSTODIES',
+  treasury: 'ACCOUNTING — TREASURY GENERAL LEDGER',
   bills: 'ACCOUNTING — BILLS & PAYMENTS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
   taxreports: 'ACCOUNTING — TAX REPORTS',
@@ -516,6 +519,14 @@ export default function App() {
 
           {currentView === 'receipts' && (
             <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {currentView === 'custody' && (
+            <CustodyView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {currentView === 'treasury' && (
+            <TreasuryView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
           )}
 
           {currentView === 'apreports' && (

@@ -47,6 +47,8 @@ export type ViewKey =
   | 'receipts'
   | 'arreports'
   | 'apreports'
+  | 'custody'
+  | 'treasury'
   | 'bills'
   | 'stmt'
   | 'agstmt'
@@ -123,7 +125,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Keep active department open automatically
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
+    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
@@ -170,6 +172,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" />, section: 'Vendors' },
         { key: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
         { key: 'apreports', label: 'Vendor reports', icon: <BarChart3 className="w-4 h-4" /> },
+        { key: 'custody', label: 'Employee custodies', icon: <Briefcase className="w-4 h-4" />, section: 'Custodies' },
+        { key: 'treasury', label: 'Treasury general ledger', icon: <Scale className="w-4 h-4" />, section: 'Treasury' },
         { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" />, section: 'Settings & reports' },
         { key: 'taxreports', label: 'Tax reports', icon: <Scale className="w-4 h-4" /> },
         { key: 'finreports', label: 'Financial reports', icon: <BarChart3 className="w-4 h-4" /> },

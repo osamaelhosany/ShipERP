@@ -406,6 +406,41 @@ export interface BillPayment extends BaseEntity {
   void_reason?: string;
 }
 
+export interface CustodySettlement {
+  id: string;
+  date: string;
+  kind: 'expense' | 'return';
+  /** Expense account (kind expense) or bank / cash account (kind return). */
+  acct: string;
+  amount: string;
+  tax?: string;
+  desc: string;
+  receipt_no?: string;
+  journal_id?: string;
+  by?: string;
+  void?: boolean;
+}
+
+/** Cash advance (custody) given to an employee, settled by expense receipts or returned cash. */
+export interface Custody extends BaseEntity {
+  no: string;
+  date: string;
+  emp_id: string;
+  emp_name: string;
+  purpose: string;
+  ref_id?: string;
+  /** Bank / cash account the advance was paid from. */
+  acct: string;
+  currency: string;
+  amount: string;
+  rate: string;
+  due_date?: string;
+  settlements: CustodySettlement[];
+  journal_id?: string;
+  status: 'open' | 'settled' | 'void';
+  void_reason?: string;
+}
+
 /** Debit or credit note issued to a client or agent. */
 export interface ArNote extends BaseEntity {
   no: string;
@@ -1021,6 +1056,7 @@ export interface ShipERPDatabase {
   receipts?: Receipt[];
   arnotes?: ArNote[];
   billpays?: BillPayment[];
+  custodies?: Custody[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];
