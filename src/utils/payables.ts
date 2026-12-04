@@ -44,8 +44,23 @@ export function billExpenseAccount(db: ShipERPDatabase, b: VendorBill): string {
   return fallback.id;
 }
 
-export const billSig = (b: VendorBill) =>
-  [b.no, b.vendor, b.vendor_id || '', b.bill_date, b.currency, b.rate || '', b.subtotal, b.tax, b.amount, b.account_id || '', b.ref_id || '', b.branch_id || ''].join('|');
+/** Cost account of a service item (its cost GL code), when it is a cost-type account. */
+export function serviceCostAccount(db: ShipERPDatabase, itemId?: string): string | undefined {
+  if (!itemId) return undefined;
+  const item = (db.m.service_items || []).find((s) => s.id === itemId);
+  const code = String(item?.cost_account || '').trim();
+  if (!code) return undefined;
+  const acc = (db.acct || []).find((a) => a.code === code && !a.is_group);
+  return acc && COST_TYPES.includes(normalizeAccountType(acc.type, acc)) ? acc.id : undefined;
+}
+
+const billItemSig = (b: VendorBill) => (b.lines || []).filter((l) => l.item).map((l) => `${l.item}:${l.qty}:${l.unit}`).join(',');
+
+export const billSig = (b: VendorBill) => {
+  const base = [b.no, b.vendor, b.vendor_id || '', b.bill_date, b.currency, b.rate || '', b.subtotal, b.tax, b.amount, b.account_id || '', b.ref_id || '', b.branch_id || ''].join('|');
+  const items = billItemSig(b);
+  return items ? `${base}|${items}` : base;
+};
 
 export function billAllocated(db: ShipERPDatabase, billId: string): number {
   let n = 0;
@@ -68,7 +83,22 @@ function billLines(db: ShipERPDatabase, b: VendorBill): LineInput[] {
   const memo = `Bill ${b.no}`;
   const tax = toMinor(b.tax || 0);
   const net = toMinor(b.amount) - tax;
-  const out: LineInput[] = [{ acct: billExpenseAccount(db, b), amount: fromMinor(net), currency: ccy, rate, side: 'debit', memo }];
+  // Cost split by service item cost account; other lines go to the bill's account. Scaled to the bill's net total.
+  const fallback = billExpenseAccount(db, b);
+  const byAcct = new Map<string, number>();
+  const priced = (b.lines || []).filter((l) => toMinor(l.unit) !== 0);
+  if (priced.some((l) => serviceCostAccount(db, l.item))) {
+    for (const l of priced) {
+      const a = serviceCostAccount(db, l.item) || fallback;
+      byAcct.set(a, (byAcct.get(a) || 0) + Math.round(toMinor(l.unit) * (parseFloat(String(l.qty)) || 0)));
+    }
+    const sum = [...byAcct.values()].reduce((x, n) => x + n, 0);
+    if (sum !== net) {
+      const first = byAcct.keys().next().value as string;
+      byAcct.set(first, (byAcct.get(first) || 0) + net - sum);
+    }
+  } else byAcct.set(fallback, net);
+  const out: LineInput[] = [...byAcct].filter(([, amt]) => amt !== 0).map(([acct, amt]) => ({ acct, amount: fromMinor(amt), currency: ccy, rate, side: 'debit' as const, memo }));
   if (tax) {
     const vat = sysAccount(db, 'vat_in');
     if (!vat) throw new LedgerError('VAT input account is missing.');

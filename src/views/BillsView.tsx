@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import {
   ShipERPDatabase,
   User,
@@ -15,8 +16,10 @@ import {
   fromMinor,
   calculateInvoiceTotals,
   getRateOfForDate,
+  getRateOf,
   convertToEgp,
 } from '../utils/calculations';
+import { serviceItemsFor } from '../utils/masterData';
 import { normalizeAccountType, isMoneyAccount } from '../utils/ledger';
 import { billAllocated, billVendor } from '../utils/payables';
 import { BillPaymentForm, BillPaymentsList } from './PayablesView';
@@ -85,7 +88,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
   const [currency, setCurrency] = useState('EGP');
   const [rate, setRate] = useState('1');
   const [taxable, setTaxable] = useState(true);
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<VendorBillLine[]>([
     {
@@ -111,6 +114,11 @@ export const BillsView: React.FC<BillsViewProps> = ({
       setRate(matchedRate > 0 ? String(matchedRate) : '1');
     }
   }, [currency, billDate, rates, rateHistory, editingId]);
+
+  // New bills take the VAT rate in force on the bill date (Accounting › Tax rates).
+  useEffect(() => {
+    if (!editingId) setTaxRate(vatRateOn(db, billDate));
+  }, [billDate, db.taxrates, editingId]);
 
   const handleVendorSelect = (id: string, created?: MasterGenericItem) => {
     setVendorId(id);
@@ -149,7 +157,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
     setCurrency(b.currency);
     setRate(b.rate || '1');
     setTaxable(!!b.taxable);
-    setTaxRate(String(b.tax_rate ?? 14));
+    setTaxRate(String(b.tax_rate ?? vatRateOn(db, b.bill_date)));
     setNotes(b.notes || '');
     setLines(b.lines || []);
     setActiveTab('bills');
@@ -170,6 +178,32 @@ export const BillsView: React.FC<BillsViewProps> = ({
 
   const removeLine = (idx: number) => {
     setLines(lines.filter((_, i) => i !== idx));
+  };
+
+  /** Fill a bill line from a service item: name, default cost (converted to the bill currency), VAT, category. */
+  const handlePickServiceItem = (index: number, itemId: string, created?: MasterGenericItem) => {
+    const next = [...lines];
+    if (!itemId) {
+      next[index] = { ...next[index], item: undefined };
+      return setLines(next);
+    }
+    const item = created || db.m.service_items?.find((x) => x.id === itemId);
+    if (!item) return;
+    let cost = parseFloat(item.cost) || 0;
+    if (cost && item.currency && item.currency !== currency) {
+      const itemRate = getRateOf(item.currency, db.rates || []);
+      const curRate = getRateOf(currency, db.rates || []);
+      if (itemRate > 0 && curRate > 0) cost = (cost * itemRate) / curRate;
+    }
+    next[index] = {
+      ...next[index],
+      item: item.id,
+      desc: item.name,
+      category: item.category || next[index].category,
+      unit: cost > 0 ? cost.toFixed(2) : next[index].unit,
+      tx: taxable && item.taxable !== 'no',
+    };
+    setLines(next);
   };
 
   const updateLine = (idx: number, field: keyof VendorBillLine, val: any) => {
@@ -590,20 +624,18 @@ export const BillsView: React.FC<BillsViewProps> = ({
                     className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl border border-[var(--ln)]/60 bg-[var(--bg)]/50 text-xs"
                   >
                     <div className="col-span-3">
-                      <select
-                        value={line.category || 'Stevedoring & Crane Handling'}
-                        onChange={(e) => updateLine(idx, 'category', e.target.value)}
+                      <MasterSelect
+                        db={db}
+                        user={user}
+                        onSaveDb={onSaveDb}
+                        category="service_items"
+                        value={line.item || ''}
+                        options={serviceItemsFor(db, 'purchases', line.item)}
+                        onChange={(v, created) => handlePickServiceItem(idx, v, created)}
+                        emptyLabel="Service item..."
                         className="w-full px-2 py-1.5 rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                      >
-                        <option>Stevedoring & Crane Handling</option>
-                        <option>Port Dues & Pilotage</option>
-                        <option>Trucking & Inland Haulage</option>
-                        <option>Container Storage & Depot</option>
-                        <option>Equipment Lease</option>
-                        <option>Customs & Inspection</option>
-                        <option>Bunkers & Fuel</option>
-                        <option>Agency & General Expense</option>
-                      </select>
+                      />
+                      {line.item && line.category && <div className="text-[9px] text-[var(--mut)] mt-0.5 truncate">{line.category}</div>}
                     </div>
                     <div className="col-span-4">
                       <input

@@ -10,6 +10,7 @@ import {
 } from '../../types/erp';
 import { fromMinor, toMinor } from '../../utils/calculations';
 import { fmtDate, fmtDateOr } from '../../utils/dates';
+import { A4Sheet } from './A4Sheet';
 
 interface DocHeaderProps {
   brand?: Partial<CompanyBrand>;
@@ -381,6 +382,7 @@ export const InvoiceDoc: React.FC<{
     },
   ];
 
+  const isStatement = invoice.doc_title === 'statement';
   const colQty = tpl?.cols?.qty !== false;
   const colUnit = tpl?.cols?.unit !== false;
   const subtotal = lines.reduce(
@@ -389,11 +391,12 @@ export const InvoiceDoc: React.FC<{
   );
 
   return (
+    <A4Sheet>
     <div
-      className="bl inv max-w-[800px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal relative shadow-xl"
+      className="bl inv bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal relative"
       style={{ '--ic': tColor } as any}
     >
-      <DocHeader brand={brand} title={tpl?.title || 'TAX INVOICE'} color={tColor} />
+      <DocHeader brand={brand} title={isStatement ? 'STATEMENT' : tpl?.title || 'TAX INVOICE'} color={tColor} />
 
       <div className="mb-3 text-[11px] leading-tight">
         <div className="font-bold">{companyName}</div>
@@ -407,7 +410,7 @@ export const InvoiceDoc: React.FC<{
           <div className="font-bold text-sm">{invoice.customer}</div>
         </div>
         <div className="col-span-3 bx p-2 border-r border-black">
-          <small>Invoice No.</small>
+          <small>{isStatement ? 'Statement No.' : 'Invoice No.'}</small>
           <div className="font-mono font-bold">{invoice.no}</div>
         </div>
         <div className="col-span-3 bx p-2">
@@ -526,5 +529,6 @@ export const InvoiceDoc: React.FC<{
         )}
       </div>
     </div>
+    </A4Sheet>
   );
 };

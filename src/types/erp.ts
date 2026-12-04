@@ -355,6 +355,8 @@ export interface Invoice extends BaseEntity {
   tax?: string;
   /** Created before the general ledger existed: not posted until backfilled. */
   legacy_gl?: boolean;
+  /** Printed title: tax invoice (default) or statement. */
+  doc_title?: 'invoice' | 'statement';
 }
 
 /** A receipt or payment allocation against an open document. */
@@ -409,8 +411,9 @@ export interface BillPayment extends BaseEntity {
 export interface CustodySettlement {
   id: string;
   date: string;
-  kind: 'expense' | 'return';
-  /** Expense account (kind expense) or bank / cash account (kind return). */
+  /** expense = receipt charged to an account; return = unspent cash returned; excess = extra spent, paid to the employee. */
+  kind: 'expense' | 'return' | 'excess';
+  /** Expense account (kind expense) or bank / cash account (return, excess). */
   acct: string;
   amount: string;
   tax?: string;
@@ -446,10 +449,18 @@ export interface Cheque extends BaseEntity {
   /** Internal register number. */
   no: string;
   kind: 'received' | 'issued';
+  /** Issued cheques: pay vendor bills, withdraw cash for the line, or pay another payee. */
+  purpose?: 'vendor' | 'withdrawal' | 'other';
+  /** Name written on the cheque (issued). */
+  payee?: string;
+  /** Cheque book the serial came from (issued). */
+  book_id?: string;
+  /** Withdrawal: cash box receiving the cash. Other: account charged. */
+  counter_acct?: string;
   cheque_no: string;
   /** Drawee bank (received) or our bank account name (issued). */
   bank_name: string;
-  party_kind: 'client' | 'agent' | 'vendor';
+  party_kind: 'client' | 'agent' | 'vendor' | 'self' | 'other';
   party_id: string;
   party_name: string;
   currency: string;
@@ -464,7 +475,71 @@ export interface Cheque extends BaseEntity {
   status: 'in_hand' | 'deposited' | 'cleared' | 'bounced' | 'issued' | 'presented' | 'cancelled';
   cleared_on?: string;
   clear_journal_id?: string;
+  /** Issue entry for withdrawal / other-payee cheques. */
+  issue_journal_id?: string;
   hist?: Array<{ at: string; user: string; status: string; note?: string }>;
+  notes?: string;
+}
+
+/** A cheque book of the line's own bank account; serials are issued in order. */
+export interface ChequeBook extends BaseEntity {
+  bank_acct: string;
+  /** Printed serial range, e.g. 100001 to 100050. */
+  first: number;
+  last: number;
+  next: number;
+  /** Serial width (zero padded), from the first serial as typed. */
+  width: number;
+  received_on?: string;
+  active: boolean;
+  notes?: string;
+}
+
+/** A tax rate the line maintains itself (VAT, income tax, withholding...), valid from a date. */
+export interface TaxRate extends BaseEntity {
+  name: string;
+  kind: 'vat' | 'income' | 'withholding' | 'stamp' | 'other';
+  /** Percent, e.g. "14". */
+  rate: string;
+  /** First day the rate applies (ISO). */
+  from: string;
+  /** Last day it applies (ISO); empty = still in force. */
+  to?: string;
+  /** Ledger account code the tax posts to (optional). */
+  acct_code?: string;
+  /** Default rate of its kind when several apply on the same date. */
+  is_default?: boolean;
+  active: boolean;
+  notes?: string;
+}
+
+export interface FixedAsset extends BaseEntity {
+  no: string;
+  name: string;
+  category?: string;
+  location?: string;
+  serial?: string;
+  acquired: string;
+  /** Date depreciation starts (default: acquisition date). */
+  dep_start?: string;
+  cost: string;
+  salvage: string;
+  life_months: number;
+  method: 'straight_line' | 'declining';
+  /** Cost account (Fixed assets type). */
+  asset_acct: string;
+  currency: string;
+  /** Last month (YYYY-MM) depreciation was posted for. */
+  dep_to?: string;
+  /** Accumulated depreciation posted (EGP). */
+  accumulated: string;
+  /** Depreciation already accumulated before the asset was registered. */
+  opening_accum?: string;
+  acquisition_journal_id?: string;
+  status: 'active' | 'disposed';
+  disposed_on?: string;
+  disposal_proceeds?: string;
+  disposal_journal_id?: string;
   notes?: string;
 }
 
@@ -690,7 +765,10 @@ export type SystemAccountKey =
   | 'cheques_payable'
   | 'fx'
   | 'bank_charges'
-  | 'opening_equity';
+  | 'opening_equity'
+  | 'accum_dep'
+  | 'depreciation'
+  | 'asset_disposal';
 
 export interface AccountItem extends BaseEntity {
   code?: string;
@@ -730,6 +808,8 @@ export type JournalSource =
   | 'treasury'
   | 'bank'
   | 'cheque'
+  | 'asset'
+  | 'depreciation'
   | 'reversal';
 
 /**
@@ -774,6 +854,8 @@ export interface JournalEntry extends BaseEntity {
 }
 
 export interface VendorBillLine {
+  /** Service item (master data) the line was picked from. */
+  item?: string;
   desc: string;
   category?: string;
   qty: string | number;
@@ -1085,6 +1167,9 @@ export interface ShipERPDatabase {
   billpays?: BillPayment[];
   custodies?: Custody[];
   cheques?: Cheque[];
+  chequebooks?: ChequeBook[];
+  taxrates?: TaxRate[];
+  assets?: FixedAsset[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];

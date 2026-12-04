@@ -5,12 +5,14 @@
  * Cheque received   Dr Cheques under collection   Cr AR (via a receipt)   -> clear: Dr bank / Cr cheques under collection
  *                   bounce: the receipt is voided, the receivable is restored
  * Cheque issued     Dr AP (via a bill payment)    Cr Cheques payable      -> presented: Dr cheques payable / Cr bank
- *                   cancel: the payment is voided, the payable is restored
+ *                   withdrawal: Dr cash box / Cr cheques payable; other payee: Dr chosen account / Cr cheques payable
+ *                   cancel: the payment or issue entry is reversed, the serial stays in the register
+ * Issued serials come from cheque books registered per bank account.
  */
-import { Cheque, ReconciliationHistory, ShipERPDatabase } from '../types/erp';
+import { Cheque, ChequeBook, PartyKind, ReconciliationHistory, ShipERPDatabase } from '../types/erp';
 import { fromMinor, toMinor } from './calculations';
-import { ArParty, recordReceipt, voidReceipt } from './receivables';
-import { recordBillPayment, voidBillPayment, Vendor } from './payables';
+import { ArParty, openDocs, recordReceipt, voidReceipt } from './receivables';
+import { openBills, recordBillPayment, voidBillPayment, Vendor } from './payables';
 import { LedgerError, Posting, accountBalance, fxRate, newId, postEntry, postings, reverseEntry, sysAccount } from './ledger';
 import { fmtDate } from './dates';
 
@@ -72,6 +74,49 @@ export function postBankTx(db: ShipERPDatabase, t: BankTxInput, user: string) {
   return postEntry(db, { date: t.date, memo, source: 'bank', branch_id: t.branch_id, lines }, user);
 }
 
+/* ------------------------------------------------------------------ cheque books */
+
+const pad = (n: number, w: number) => String(n).padStart(w, '0');
+
+/** Registers a new cheque book (serial range) for one of the line's bank accounts. */
+export function addChequeBook(db: ShipERPDatabase, input: { bank_acct: string; first: string; last: string; received_on?: string; notes?: string }, user: string): ShipERPDatabase {
+  const bank = (db.acct || []).find((a) => a.id === input.bank_acct);
+  if (!bank || bank.type !== 'bank') throw new LedgerError('Choose the bank account of the cheque book.');
+  const first = parseInt(input.first, 10);
+  const last = parseInt(input.last, 10);
+  if (!/^\d+$/.test(input.first.trim()) || !/^\d+$/.test(input.last.trim())) throw new LedgerError('Serials must be numbers.');
+  if (last < first) throw new LedgerError('The last serial must be after the first.');
+  if (last - first > 999) throw new LedgerError('A cheque book holds at most 1,000 leaves.');
+  const clash = (db.chequebooks || []).find((b) => b.bank_acct === bank.id && !(last < b.first || first > b.last));
+  if (clash) throw new LedgerError(`Serials overlap an existing book (${pad(clash.first, clash.width)} to ${pad(clash.last, clash.width)}).`);
+  const book: ChequeBook = {
+    id: newId(),
+    bank_acct: bank.id,
+    first,
+    last,
+    next: first,
+    width: Math.max(input.first.trim().length, String(last).length),
+    received_on: input.received_on,
+    active: true,
+    notes: input.notes,
+    created_at: new Date().toISOString(),
+    created_by: user,
+  };
+  return { ...db, chequebooks: [...(db.chequebooks || []), book] };
+}
+
+/** The book (oldest active with leaves left) and serial the next cheque on a bank account takes. */
+export function nextChequeSerial(db: ShipERPDatabase, bankAcct: string): { book: ChequeBook; serial: string } | null {
+  const book = (db.chequebooks || []).filter((b) => b.bank_acct === bankAcct && b.active && b.next <= b.last).sort((a, b) => a.first - b.first)[0];
+  return book ? { book, serial: pad(book.next, book.width) } : null;
+}
+
+export const leavesLeft = (b: ChequeBook) => Math.max(0, b.last - b.next + 1);
+
+export function setChequeBookActive(db: ShipERPDatabase, id: string, active: boolean): ShipERPDatabase {
+  return { ...db, chequebooks: (db.chequebooks || []).map((b) => (b.id === id ? { ...b, active } : b)) };
+}
+
 /* ------------------------------------------------------------------ cheques */
 
 const hist = (c: Cheque, status: string, user: string, note?: string) => [...(c.hist || []), { at: new Date().toISOString(), user, status, note }];
@@ -83,6 +128,29 @@ function chequeNo(db: ShipERPDatabase, kind: Cheque['kind'], date: string) {
   return `${k}-${String(db.seq[k]).padStart(5, '0')}`;
 }
 
+export const CHEQUE_STATUS_LABELS: Record<Cheque['status'], string> = {
+  in_hand: 'In hand',
+  deposited: 'Deposited',
+  cleared: 'Collected',
+  bounced: 'Bounced',
+  issued: 'Issued',
+  presented: 'Paid by bank',
+  cancelled: 'Cancelled',
+};
+
+/** Oldest-first allocation of an amount over open items in the same currency. */
+function fifo<T extends { id: string; open: number }>(items: T[], amount: string) {
+  let left = toMinor(amount);
+  const out: Array<{ item: T; amount: string }> = [];
+  for (const it of items) {
+    if (left <= 0) break;
+    const a = Math.min(left, it.open);
+    if (a > 0) out.push({ item: it, amount: fromMinor(a) });
+    left -= a;
+  }
+  return out;
+}
+
 export interface ChequeInInput {
   party: ArParty;
   cheque_no: string;
@@ -91,7 +159,9 @@ export interface ChequeInInput {
   amount: string;
   issue_date: string;
   due_date: string;
-  allocations: Array<{ doc_id: string; doc_kind: 'invoice' | 'debit_note'; amount: string }>;
+  /** Explicit allocations; when omitted and auto_allocate is set, the oldest open items are settled. */
+  allocations?: Array<{ doc_id: string; doc_kind: 'invoice' | 'debit_note'; amount: string }>;
+  auto_allocate?: boolean;
   notes?: string;
   branch_id?: string;
 }
@@ -99,11 +169,17 @@ export interface ChequeInInput {
 /** Records a cheque received (post-dated or not) into cheques under collection. */
 export function receiveCheque(db: ShipERPDatabase, input: ChequeInInput, user: string): { db: ShipERPDatabase; cheque: Cheque } {
   if (!input.cheque_no.trim()) throw new LedgerError('Enter the cheque number.');
+  if (!input.bank_name.trim()) throw new LedgerError('Enter the drawee bank.');
   const holding = sysAccount(db, 'cheques_receivable');
   if (!holding) throw new LedgerError('Cheques under collection account is missing.');
+  const allocations =
+    input.allocations ||
+    (input.auto_allocate
+      ? fifo(openDocs(db, input.party).filter((d) => d.currency === input.currency), input.amount).map((x) => ({ doc_id: x.item.id, doc_kind: x.item.kind, amount: x.amount }))
+      : []);
   const { db: next, receipt } = recordReceipt(
     db,
-    { date: input.issue_date, party: input.party, acct: holding.id, currency: input.currency, amount: input.amount, method: 'cheque', allocations: input.allocations, notes: `Cheque ${input.cheque_no} ${input.bank_name}`, branch_id: input.branch_id },
+    { date: input.issue_date, party: input.party, acct: holding.id, currency: input.currency, amount: input.amount, method: 'cheque', allocations, notes: `Cheque ${input.cheque_no} ${input.bank_name}`, branch_id: input.branch_id },
     user
   );
   const out = { ...next, seq: { ...(next.seq || {}) } };
@@ -116,6 +192,7 @@ export function receiveCheque(db: ShipERPDatabase, input: ChequeInInput, user: s
     party_kind: input.party.kind,
     party_id: input.party.id,
     party_name: input.party.name,
+    payee: input.party.name,
     currency: input.currency,
     amount: fromMinor(toMinor(input.amount)),
     issue_date: input.issue_date,
@@ -133,45 +210,113 @@ export function receiveCheque(db: ShipERPDatabase, input: ChequeInInput, user: s
 }
 
 export interface ChequeOutInput {
-  vendor: Vendor;
-  cheque_no: string;
+  /** vendor: pays vendor bills; withdrawal: cash for the line's own cash box; other: any payee / account. */
+  purpose?: 'vendor' | 'withdrawal' | 'other';
   bank_acct: string;
+  /** Leave empty to take the next serial from the bank's cheque book. */
+  cheque_no?: string;
+  vendor?: Vendor;
+  payee?: string;
+  /** Withdrawal: cash box. Other: account charged. */
+  counter_acct?: string;
   amount: string;
   issue_date: string;
   due_date: string;
-  allocations: Array<{ doc_id: string; amount: string }>;
+  allocations?: Array<{ doc_id: string; amount: string }>;
+  auto_allocate?: boolean;
+  /** Mark the cheque paid by the bank on the issue date (typical for cash withdrawals). */
+  cashed_now?: boolean;
   notes?: string;
   branch_id?: string;
 }
 
-/** Issues a cheque to a vendor: settles the bills into cheques payable until the bank pays it. */
+/** Issues a cheque on one of the line's bank accounts. The liability sits in cheques payable until the bank pays it. */
 export function issueCheque(db: ShipERPDatabase, input: ChequeOutInput, user: string): { db: ShipERPDatabase; cheque: Cheque } {
-  if (!input.cheque_no.trim()) throw new LedgerError('Enter the cheque number.');
+  const purpose = input.purpose || 'vendor';
   const bank = (db.acct || []).find((a) => a.id === input.bank_acct);
   if (!bank) throw new LedgerError('Choose the bank account the cheque is drawn on.');
+  if (toMinor(input.amount) <= 0) throw new LedgerError('Amount must be greater than zero.');
   const holding = sysAccount(db, 'cheques_payable');
   if (!holding) throw new LedgerError('Cheques payable account is missing.');
-  const { db: next, payment } = recordBillPayment(
-    db,
-    { date: input.issue_date, vendor: input.vendor, acct: holding.id, currency: bank.currency, amount: input.amount, method: 'cheque', allocations: input.allocations, notes: `Cheque ${input.cheque_no} on ${bank.name}`, branch_id: input.branch_id },
-    user
-  );
+
+  // Serial: typed, or the next leaf of the bank's cheque book.
+  let serial = (input.cheque_no || '').trim();
+  let book: ChequeBook | undefined;
+  if (!serial) {
+    const n = nextChequeSerial(db, bank.id);
+    if (!n) throw new LedgerError(`No cheque book with leaves left for ${bank.name}. Add a cheque book or type the cheque number.`);
+    serial = n.serial;
+    book = n.book;
+  }
+  if ((db.cheques || []).some((c) => c.kind === 'issued' && c.bank_acct === bank.id && c.cheque_no === serial)) throw new LedgerError(`Cheque ${serial} on ${bank.name} is already in the register.`);
+
+  let next: ShipERPDatabase;
+  let payment_id: string | undefined;
+  let issue_journal_id: string | undefined;
+  let party_kind: Cheque['party_kind'];
+  let party_id = '';
+  let party_name: string;
+  const memo = `Cheque ${serial} on ${bank.name}`;
+
+  if (purpose === 'vendor') {
+    if (!input.vendor) throw new LedgerError('Choose the vendor.');
+    const allocations =
+      input.allocations ||
+      (input.auto_allocate ? fifo(openBills(db, input.vendor.id).filter((x) => x.bill.currency === bank.currency).map((x) => ({ id: x.bill.id, open: x.open })), input.amount).map((x) => ({ doc_id: x.item.id, amount: x.amount })) : []);
+    const r = recordBillPayment(db, { date: input.issue_date, vendor: input.vendor, acct: holding.id, currency: bank.currency, amount: input.amount, method: 'cheque', allocations, notes: memo, branch_id: input.branch_id }, user);
+    next = r.db;
+    payment_id = r.payment.id;
+    party_kind = 'vendor';
+    party_id = input.vendor.id;
+    party_name = input.payee?.trim() || input.vendor.name;
+  } else {
+    const counter = (db.acct || []).find((a) => a.id === input.counter_acct);
+    if (!counter) throw new LedgerError(purpose === 'withdrawal' ? 'Choose the cash box receiving the cash.' : 'Choose the account charged.');
+    if (counter.id === bank.id || counter.id === holding.id) throw new LedgerError('Choose a different account.');
+    party_kind = purpose === 'withdrawal' ? 'self' : 'other';
+    party_name = input.payee?.trim() || (purpose === 'withdrawal' ? 'Cash' : '');
+    if (!party_name) throw new LedgerError('Enter the payee written on the cheque.');
+    const rate = fxRate(db, bank.currency, input.issue_date);
+    const r = postEntry(
+      db,
+      {
+        date: input.issue_date,
+        memo: `${purpose === 'withdrawal' ? 'Cash withdrawal by cheque' : `Cheque to ${party_name}`}: ${serial}`,
+        source: 'cheque',
+        branch_id: input.branch_id,
+        lines: [
+          { acct: counter.id, amount: counter.currency === bank.currency ? input.amount : fromMinor(Math.round((toMinor(input.amount) * rate) / (fxRate(db, counter.currency, input.issue_date) || 1))), side: 'debit', memo },
+          { acct: holding.id, amount: input.amount, currency: bank.currency, rate, side: 'credit', memo },
+        ],
+      },
+      user
+    );
+    next = r.db;
+    issue_journal_id = r.entry.id;
+  }
+
   const out = { ...next, seq: { ...(next.seq || {}) } };
+  if (book) out.chequebooks = (out.chequebooks || []).map((b) => (b.id === book!.id ? { ...b, next: b.next + 1 } : b));
   const cheque: Cheque = {
     id: newId(),
     no: chequeNo(out, 'issued', input.issue_date),
     kind: 'issued',
-    cheque_no: input.cheque_no.trim(),
+    purpose,
+    payee: party_name,
+    book_id: book?.id,
+    counter_acct: input.counter_acct,
+    cheque_no: serial,
     bank_name: bank.name,
     bank_acct: bank.id,
-    party_kind: 'vendor',
-    party_id: input.vendor.id,
-    party_name: input.vendor.name,
+    party_kind,
+    party_id,
+    party_name,
     currency: bank.currency,
     amount: fromMinor(toMinor(input.amount)),
     issue_date: input.issue_date,
     due_date: input.due_date || input.issue_date,
-    payment_id: payment.id,
+    payment_id,
+    issue_journal_id,
     status: 'issued',
     notes: input.notes,
     branch_id: input.branch_id,
@@ -179,8 +324,10 @@ export function issueCheque(db: ShipERPDatabase, input: ChequeOutInput, user: st
     created_by: user,
   };
   cheque.hist = hist(cheque, 'issued', user);
-  out.billpays = (out.billpays || []).map((p) => (p.id === payment.id ? { ...p, cheque_id: cheque.id } : p));
-  return { db: { ...out, cheques: [cheque, ...(db.cheques || [])] }, cheque };
+  if (payment_id) out.billpays = (out.billpays || []).map((p) => (p.id === payment_id ? { ...p, cheque_id: cheque.id } : p));
+  let result: ShipERPDatabase = { ...out, cheques: [cheque, ...(db.cheques || [])] };
+  if (input.cashed_now) result = clearCheque(result, cheque.id, input.issue_date, user);
+  return { db: result, cheque: (result.cheques || []).find((c) => c.id === cheque.id)! };
 }
 
 const setCheque = (db: ShipERPDatabase, c: Cheque) => ({ ...db, cheques: (db.cheques || []).map((x) => (x.id === c.id ? c : x)) });
@@ -192,12 +339,12 @@ export function depositCheque(db: ShipERPDatabase, id: string, bankAcct: string,
   return setCheque(db, { ...c, status: 'deposited', bank_acct: bankAcct, hist: hist(c, 'deposited', user) });
 }
 
-/** Cheque received has cleared: money moves from cheques under collection into the bank. */
+/** Received cheque collected into a bank, or issued cheque paid by our bank. */
 export function clearCheque(db: ShipERPDatabase, id: string, date: string, user: string, bankAcct?: string): ShipERPDatabase {
   const c = (db.cheques || []).find((x) => x.id === id);
   if (!c) throw new LedgerError('Cheque not found.');
   if (c.kind === 'received') {
-    if (!['in_hand', 'deposited'].includes(c.status)) throw new LedgerError('This cheque cannot be cleared.');
+    if (!['in_hand', 'deposited'].includes(c.status)) throw new LedgerError('This cheque cannot be collected.');
     const bankId = bankAcct || c.bank_acct;
     const bank = (db.acct || []).find((a) => a.id === bankId);
     if (!bank) throw new LedgerError('Choose the bank account.');
@@ -205,41 +352,43 @@ export function clearCheque(db: ShipERPDatabase, id: string, date: string, user:
     const r = (db.receipts || []).find((x) => x.id === c.receipt_id);
     const rate = parseFloat(r?.rate || '') || fxRate(db, c.currency, c.issue_date) || 1;
     const bankAmount = bank.currency === c.currency ? c.amount : fromMinor(Math.round((toMinor(c.amount) * fxRate(db, c.currency, date)) / (fxRate(db, bank.currency, date) || 1)));
+    const pk = c.party_kind as PartyKind;
     const { db: next, entry } = postEntry(
       db,
       {
         date,
-        memo: `Cheque ${c.cheque_no} from ${c.party_name} cleared`,
+        memo: `Cheque ${c.cheque_no} from ${c.party_name} collected`,
         source: 'cheque',
         source_id: c.id,
         source_no: c.no,
         branch_id: c.branch_id,
         lines: [
           { acct: bank.id, amount: bankAmount, side: 'debit', memo: `Cheque ${c.cheque_no}` },
-          { acct: holding.id, amount: c.amount, currency: c.currency, rate, side: 'credit', party_kind: c.party_kind, party_id: c.party_id, party_name: c.party_name, memo: `Cheque ${c.cheque_no}` },
+          { acct: holding.id, amount: c.amount, currency: c.currency, rate, side: 'credit', party_kind: pk, party_id: c.party_id, party_name: c.party_name, memo: `Cheque ${c.cheque_no}` },
         ],
       },
       user
     );
     return setCheque(next, { ...c, status: 'cleared', bank_acct: bank.id, cleared_on: date, clear_journal_id: entry.id, hist: hist(c, 'cleared', user) });
   }
-  if (c.status !== 'issued') throw new LedgerError('This cheque cannot be presented.');
+  if (c.status !== 'issued') throw new LedgerError('This cheque cannot be marked paid.');
   const bank = (db.acct || []).find((a) => a.id === c.bank_acct);
   if (!bank) throw new LedgerError('Bank account not found.');
   const holding = sysAccount(db, 'cheques_payable')!;
   const p = (db.billpays || []).find((x) => x.id === c.payment_id);
   const rate = parseFloat(p?.rate || '') || fxRate(db, c.currency, c.issue_date) || 1;
+  const party = c.party_kind === 'vendor' ? { party_kind: 'vendor' as const, party_id: c.party_id, party_name: c.party_name } : {};
   const { db: next, entry } = postEntry(
     db,
     {
       date,
-      memo: `Cheque ${c.cheque_no} to ${c.party_name} presented`,
+      memo: `Cheque ${c.cheque_no} to ${c.party_name} paid by bank`,
       source: 'cheque',
       source_id: c.id,
       source_no: c.no,
       branch_id: c.branch_id,
       lines: [
-        { acct: holding.id, amount: c.amount, currency: c.currency, rate, side: 'debit', party_kind: 'vendor', party_id: c.party_id, party_name: c.party_name, memo: `Cheque ${c.cheque_no}` },
+        { acct: holding.id, amount: c.amount, currency: c.currency, rate, side: 'debit', ...party, memo: `Cheque ${c.cheque_no}` },
         { acct: bank.id, amount: c.amount, side: 'credit', memo: `Cheque ${c.cheque_no}` },
       ],
     },
@@ -259,13 +408,51 @@ export function bounceCheque(db: ShipERPDatabase, id: string, reason: string, us
   return setCheque(next, { ...c, status: 'bounced', hist: hist(c, 'bounced', user, reason) });
 }
 
-/** Issued cheque cancelled before the bank paid it: the bill payment is voided. */
+/** Issued cheque cancelled before the bank paid it. The serial stays in the register as cancelled. */
 export function cancelCheque(db: ShipERPDatabase, id: string, reason: string, user: string): ShipERPDatabase {
   const c = (db.cheques || []).find((x) => x.id === id);
-  if (!c || c.kind !== 'issued' || c.status !== 'issued') throw new LedgerError('Only an issued, unpresented cheque can be cancelled.');
+  if (!c || c.kind !== 'issued' || c.status !== 'issued') throw new LedgerError('Only an issued, unpaid cheque can be cancelled.');
   let next = db;
-  if (c.payment_id) next = voidBillPayment(next, c.payment_id, `Cheque ${c.cheque_no} cancelled${reason ? `: ${reason}` : ''}`, user);
+  const why = `Cheque ${c.cheque_no} cancelled${reason ? `: ${reason}` : ''}`;
+  if (c.payment_id) next = voidBillPayment(next, c.payment_id, why, user);
+  if (c.issue_journal_id) next = reverseEntry(next, c.issue_journal_id, why, user).db;
   return setCheque(next, { ...c, status: 'cancelled', hist: hist(c, 'cancelled', user, reason) });
+}
+
+/** Records a spoiled / void leaf of a cheque book so the serial sequence has no gaps. */
+export function spoilChequeLeaf(db: ShipERPDatabase, bankAcct: string, reason: string, user: string, date: string): ShipERPDatabase {
+  const n = nextChequeSerial(db, bankAcct);
+  if (!n) throw new LedgerError('No cheque book with leaves left.');
+  const bank = (db.acct || []).find((a) => a.id === bankAcct)!;
+  const out = { ...db, seq: { ...(db.seq || {}) } };
+  const c: Cheque = {
+    id: newId(),
+    no: chequeNo(out, 'issued', date),
+    kind: 'issued',
+    purpose: 'other',
+    book_id: n.book.id,
+    cheque_no: n.serial,
+    bank_name: bank.name,
+    bank_acct: bank.id,
+    party_kind: 'other',
+    party_id: '',
+    party_name: 'VOID',
+    payee: 'VOID',
+    currency: bank.currency,
+    amount: '0.00',
+    issue_date: date,
+    due_date: date,
+    status: 'cancelled',
+    notes: reason || 'Spoiled leaf',
+    created_at: new Date().toISOString(),
+    created_by: user,
+  };
+  c.hist = hist(c, 'cancelled', user, reason || 'Spoiled leaf');
+  return {
+    ...out,
+    chequebooks: (out.chequebooks || []).map((b) => (b.id === n.book.id ? { ...b, next: b.next + 1 } : b)),
+    cheques: [c, ...(out.cheques || [])],
+  };
 }
 
 /* ------------------------------------------------------------------ reconciliation */

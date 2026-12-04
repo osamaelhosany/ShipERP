@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
 import { MasterSelect, QuickAddButton } from '../components/MasterForm';
 import {
@@ -20,6 +21,7 @@ import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/rec
 import { fmtMoney } from '../utils/ledger';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
+import { serviceItemsFor } from '../utils/masterData';
 import { fmtDate } from '../utils/dates';
 
 interface InvoicesViewProps {
@@ -59,7 +61,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('48.50');
   const [taxable, setTaxable] = useState(false);
-  const [taxRate, setTaxRate] = useState('14');
+  const [docTitle, setDocTitle] = useState<'invoice' | 'statement'>('invoice');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [lines, setLines] = useState<InvoiceLine[]>([
     { desc: 'Ocean Freight 1 x 40HC', qty: 1, unit: '1750.00', tx: false },
   ]);
@@ -80,6 +83,11 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     }
   }, [currency, invDate, db.rates, db.rate_history, editingId]);
 
+  // New invoices take the VAT rate in force on the invoice date (Accounting › Tax rates).
+  useEffect(() => {
+    if (!editingId) setTaxRate(vatRateOn(db, invDate));
+  }, [invDate, db.taxrates, editingId]);
+
   const resetForm = () => {
     setEditingId(null);
     setInvNo('');
@@ -95,7 +103,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setCurrency(inv.currency);
     setRate(inv.rate || String(getRateOf(inv.currency, db.rates || [])) || '1');
     setTaxable(!!inv.taxable);
-    setTaxRate(String(inv.tax_rate ?? 14));
+    setDocTitle(inv.doc_title || 'invoice');
+    setTaxRate(String(inv.tax_rate ?? vatRateOn(db, inv.created_at)));
     setLines(
       inv.lines || [
         {
@@ -195,6 +204,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           rate,
           taxable,
           tax_rate: taxRate,
+          doc_title: docTitle,
           lines: validLines,
           subtotal: fromMinor(totals.sub),
           tax: fromMinor(totals.tax),
@@ -216,6 +226,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         rate,
         taxable,
         tax_rate: taxRate,
+        doc_title: docTitle,
         lines: validLines,
         subtotal: fromMinor(totals.sub),
         tax: fromMinor(totals.tax),
@@ -361,6 +372,18 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
             </div>
 
             <div>
+              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Print as</label>
+              <select
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value as 'invoice' | 'statement')}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
+              >
+                <option value="invoice">Invoice</option>
+                <option value="statement">Statement</option>
+              </select>
+            </div>
+
+            <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Taxable Status</label>
               <select
                 value={taxable ? 'yes' : 'no'}
@@ -439,6 +462,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       {...masterProps}
                       category="service_items"
                       value={line.item || ''}
+                      options={serviceItemsFor(db, 'sales', line.item)}
                       onChange={(v, created) => handlePickServiceItem(idx, v, created)}
                       emptyLabel="Predefined service..."
                       className="w-full px-2 py-1.5 rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"

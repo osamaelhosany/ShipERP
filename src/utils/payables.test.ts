@@ -56,3 +56,13 @@ test('legacy paid bills are backfilled and their old bank movement replaced', ()
   assert.equal(r.db.bills![0].status, 'paid');
   assert.equal(accountBalance(r.db, sysAccount(r.db, 'ap')!).closingBase, 0);
 });
+
+test('bill lines picked from service items post to each item cost account', () => {
+  const db0 = mkDb([bill({ subtotal: '150.00', tax: '0.00', amount: '150.00', lines: [{ item: 's1', desc: 'Trucking', qty: 1, unit: '100' }, { desc: 'Misc', qty: 1, unit: '50' }] })]);
+  db0.acct!.push({ id: 'trk', code: '5120', name: 'Trucking cost', type: 'cogs', currency: 'EGP', opening: '0', created_at: '' } as never);
+  db0.m.service_items = [{ id: 's1', name: 'Trucking', cost_account: '5120', created_at: '' }];
+  const db = syncBills(db0, 'u').db;
+  assert.equal(accountBalance(db, db.acct!.find((a) => a.id === 'trk')!).closingBase, 500000);
+  assert.equal(accountBalance(db, sysAccount(db, 'cogs')!).closingBase, 250000);
+  assert.equal(accountBalance(db, sysAccount(db, 'ap')!).closingBase, 750000);
+});

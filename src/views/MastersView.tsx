@@ -1,4 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { createAccount } from '../utils/ledger';
+import type { ChartAccountType } from '../types/erp';
 import { Edit3, Trash2, Plus, Search, Power, X, Info } from 'lucide-react';
 import { MasterGenericItem, ShipERPDatabase, User } from '../types/erp';
 import { logAudit } from '../services/db';
@@ -195,6 +197,12 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
             draft={draft}
             onChange={(k, val) => setDraft((d) => ({ ...d, [k]: val }))}
             errors={showErrors ? v.errors : {}}
+            onCreateAccount={(input) => {
+              const r = createAccount(db, { ...input, type: input.type as ChartAccountType }, user.email);
+              onSaveDb(r.db);
+              onNotify?.(`Account ${r.acc.code} ${r.acc.name} added to the chart of accounts.`);
+              return r.acc.code!;
+            }}
           />
           <MasterWarnings warnings={v.warnings} />
           {editingItem && editingUses.length > 0 && (

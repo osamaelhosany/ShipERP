@@ -12,6 +12,7 @@
  */
 import { MasterGenericItem, ShipERPDatabase } from '../types/erp';
 import { checkContainerNo } from './siFields';
+import { normalizeAccountType } from './ledger';
 
 export type MasterGroup = 'Operations department' | 'Accounting department' | 'Admin department';
 
@@ -37,6 +38,8 @@ export interface MasterField {
   /** Show as a column in the list table. */
   col?: boolean;
   defaultValue?: string;
+  /** Chart-of-accounts picker (value = account code) of these account types, with "+ New account". */
+  accountTypes?: string[];
 }
 
 export interface MasterValidation {
@@ -109,6 +112,19 @@ export const isUnLocode = (raw: string) => /^[A-Z]{2}[A-Z2-9]{3}$/.test(s(raw).t
 
 /** UN number for dangerous goods: exactly 4 digits. */
 export const isUnNumber = (raw: string) => /^\d{4}$/.test(s(raw).replace(/^UN\s*/i, ''));
+
+/** Postable accounts of the given types, by code (service item revenue / cost accounts). */
+export const accountCodeOptions = (types: string[]) => (db: ShipERPDatabase): MasterOption[] =>
+  (db.acct || [])
+    .filter((a) => !a.is_group && (!a.sys || ['revenue', 'cogs', 'expenses'].includes(a.sys)) && a.code && types.includes(normalizeAccountType(a.type, a)))
+    .sort((a, b) => String(a.code).localeCompare(String(b.code)))
+    .map((a) => ({ value: String(a.code), label: `${a.code} ${a.name}` }));
+
+/** Service items that can be used on invoices (sales) or bills (purchases). */
+export const serviceItemsFor = (db: ShipERPDatabase, side: 'sales' | 'purchases', current?: string): MasterOption[] =>
+  ((db.m.service_items || []) as Array<{ id: string; name?: string; code?: string; use?: string; active?: boolean }>)
+    .filter((i) => i.id === current || (i.active !== false && (!i.use || i.use === 'both' || i.use === side)))
+    .map((i) => ({ value: i.id, label: `${i.code ? i.code + ' · ' : ''}${i.name || i.id}` }));
 
 export const currencyOptions = (db: ShipERPDatabase): MasterOption[] => {
   const codes = (db.rates || []).filter((r) => r.active !== false).map((r) => r.code);
@@ -635,10 +651,10 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
   /* ---------------------------------------------------------------- Accounting */
   {
     key: 'service_items',
-    label: 'Service items (for invoices)',
+    label: 'Service items (invoices & bills)',
     singular: 'service item',
     group: 'Accounting department',
-    description: 'Chargeable services offered on invoice lines and in tariffs.',
+    description: 'Services sold on invoice lines and bought on vendor bills, with their revenue and cost accounts.',
     unique: 'name',
     fields: [
       { key: 'name', label: 'Service name', required: true, col: true, wide: true },
@@ -656,17 +672,35 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
         kind: 'select',
         options: opts(['per container', 'per TEU', 'per B/L', 'per CBM', 'per ton', 'per day', 'lump sum']),
       },
-      { key: 'price', label: 'Default price', kind: 'number', mono: true, col: true },
+      { key: 'price', label: 'Default price (invoices)', kind: 'number', mono: true, col: true },
       { key: 'currency', label: 'Currency', kind: 'select', options: currencyOptions, defaultValue: 'USD', col: true },
       { key: 'taxable', label: 'VAT taxable', kind: 'yesno', options: yesNo, defaultValue: 'yes', col: true },
-      { key: 'gl_account', label: 'Revenue GL account', mono: true },
+      { key: 'use', label: 'Used on', kind: 'select', options: [{ value: 'both', label: 'Invoices and bills' }, { value: 'sales', label: 'Invoices only (sales)' }, { value: 'purchases', label: 'Bills only (purchases)' }], defaultValue: 'both', col: true },
+      { key: 'cost', label: 'Default cost (bills)', kind: 'number', mono: true },
+      { key: 'gl_account', label: 'Revenue account (invoices)', kind: 'select', options: accountCodeOptions(['revenue']), accountTypes: ['revenue'], mono: true, wide: true, hint: 'Chart of accounts: revenue' },
+      { key: 'cost_account', label: 'Cost account (bills)', kind: 'select', options: accountCodeOptions(['cogs', 'expenses']), accountTypes: ['cogs', 'expenses'], mono: true, wide: true, hint: 'Chart of accounts: cost of services or expenses' },
     ],
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      const use = s(d.use) || 'both';
+      const codes = (types: string[]) => new Set(accountCodeOptions(types)(db).map((o) => o.value));
+      if (use !== 'purchases') {
+        if (!s(d.gl_account)) errors.gl_account = 'Choose the revenue account invoices post to.';
+        else if (!codes(['revenue']).has(s(d.gl_account))) errors.gl_account = 'Not a revenue account in the chart of accounts.';
+      }
+      if (use !== 'sales') {
+        if (!s(d.cost_account)) errors.cost_account = 'Choose the cost account bills post to.';
+        else if (!codes(['cogs', 'expenses']).has(s(d.cost_account))) errors.cost_account = 'Not a cost or expense account in the chart of accounts.';
+      }
+      return { errors, warnings: [] };
+    },
     get: fromM('service_items'),
     put: toM('service_items'),
     optionValue: (i) => s(i.id),
     optionLabel: (i) => s(i.name),
     usage: (db, i) => [
       ...count('invoice', (db.invoices || []).filter((inv) => (inv.lines || []).some((l) => l.item === i.id)).length),
+      ...count('bill', (db.bills || []).filter((b) => (b.lines || []).some((l) => l.item === i.id)).length),
       ...count('tariff', fromM('tariffs')(db).filter((t) => lc(t.charge) === lc(i.name)).length),
     ],
   },

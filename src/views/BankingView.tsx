@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { AccountItem } from '../types/erp';
+import { AccountItem, Cheque } from '../types/erp';
+import { ChequeVoucherDoc } from '../components/documents/FinanceDocs';
+import { amountInWords } from '../utils/words';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { LedgerError, accountBalance, fmtMoney, isMoneyAccount, newId, nextAccountCode, normalizeAccountType, postings } from '../utils/ledger';
 import { openDocs } from '../utils/receivables';
@@ -7,11 +9,16 @@ import { openBills, vendorList } from '../utils/payables';
 import {
   BANK_TX_LABELS,
   BankTxKind,
+  CHEQUE_STATUS_LABELS,
+  addChequeBook,
+  leavesLeft,
+  nextChequeSerial,
+  setChequeBookActive,
+  spoilChequeLeaf,
   bounceCheque,
   cancelCheque,
   clearCheque,
   clearedBalance,
-  depositCheque,
   issueCheque,
   lockReconciliation,
   postBankTx,
@@ -229,15 +236,22 @@ const STATUS_STYLE: Record<string, string> = {
   bounced: 'bg-red-500/15 text-red-400',
   cancelled: 'bg-slate-500/15 text-slate-400',
 };
+const OPEN_STATUSES = ['in_hand', 'deposited', 'issued'];
+const PURPOSE_LABELS = { vendor: 'Pay a vendor', withdrawal: 'Cash withdrawal for the line', other: 'Other payee' } as const;
 
-const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
+type ChequeMode = 'received' | 'issued';
+
+const ChequesPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
   const canWrite = canWriteFinance(user);
   const banks = (db.acct || []).filter((a) => normalizeAccountType(a.type, a) === 'bank' && !a.is_group);
-  const [kind, setKind] = useState<'received' | 'issued'>('received');
-  const [show, setShow] = useState(false);
-  const [f, setF] = useState({ party: '', vendor: '', cheque_no: '', bank_name: '', bank_acct: banks[0]?.id || '', currency: 'EGP', amount: '', issue_date: today(), due_date: today(), notes: '' });
-  const [alloc, setAlloc] = useState<Record<string, string>>({});
-  const [bankFor, setBankFor] = useState<Record<string, string>>({});
+  const cashBoxes = (db.acct || []).filter((a) => normalizeAccountType(a.type, a) === 'cash' && !a.is_group);
+  const postable = (db.acct || []).filter((a) => !a.is_group && !a.sys);
+  const [view, setView] = useState<'register' | 'books'>('register');
+  const [form, setForm] = useState<ChequeMode | null>(null);
+  const [filter, setFilter] = useState<{ kind: 'all' | ChequeMode; status: 'open' | 'all'; q: string }>({ kind: 'all', status: 'all', q: '' });
+  const blank = { purpose: 'vendor' as 'vendor' | 'withdrawal' | 'other', party: '', vendor: '', payee: '', cheque_no: '', bank_name: '', bank_acct: banks[0]?.id || '', counter_acct: cashBoxes[0]?.id || '', currency: 'EGP', amount: '', issue_date: today(), due_date: today(), auto: true, cashed_now: false, notes: '' };
+  const [f, setF] = useState(blank);
+  const [act, setAct] = useState<Record<string, { bank?: string; date?: string }>>({});
   const [error, setError] = useState('');
   const partyObj = useMemo(() => {
     const [k, ...rest] = f.party.split('|');
@@ -246,9 +260,25 @@ const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, on
     const name = k === 'agent' ? String((db.m.agents || []).find((a) => a.id === id)?.name || id) : id;
     return { kind: k as 'client' | 'agent', id, name };
   }, [f.party, db.m.agents]);
-  const docs = kind === 'received' ? (partyObj ? openDocs(db, partyObj).filter((d) => d.currency === f.currency) : []) : f.vendor ? openBills(db, f.vendor).filter((x) => !x.bill.legacy_gl && x.bill.currency === (banks.find((b) => b.id === f.bank_acct)?.currency || '')) : [];
+  const bank = banks.find((b) => b.id === f.bank_acct);
+  const serial = form === 'issued' && bank ? nextChequeSerial(db, bank.id) : null;
+  const openTotal =
+    form === 'received'
+      ? partyObj ? openDocs(db, partyObj).filter((d) => d.currency === f.currency).reduce((s, d) => s + d.open, 0) : 0
+      : f.purpose === 'vendor' && f.vendor && bank ? openBills(db, f.vendor).filter((x) => x.bill.currency === bank.currency).reduce((s, x) => s + x.open, 0) : 0;
   const asOf = today();
-  const list = (db.cheques || []).filter((c) => c.kind === kind && (selectedBranch === 'all' || !c.branch_id || c.branch_id === selectedBranch));
+  const q = filter.q.trim().toLowerCase();
+  const list = (db.cheques || [])
+    .filter((c) => selectedBranch === 'all' || !c.branch_id || c.branch_id === selectedBranch)
+    .filter((c) => filter.kind === 'all' || c.kind === filter.kind)
+    .filter((c) => filter.status === 'all' || OPEN_STATUSES.includes(c.status))
+    .filter((c) => !q || [c.no, c.cheque_no, c.party_name, c.payee, c.bank_name].some((x) => (x || '').toLowerCase().includes(q)))
+    .sort((a, b) => {
+      const ao = OPEN_STATUSES.includes(a.status), bo = OPEN_STATUSES.includes(b.status);
+      if (ao !== bo) return ao ? -1 : 1;
+      return ao ? a.due_date.localeCompare(b.due_date) : b.issue_date.localeCompare(a.issue_date);
+    });
+  const sumOpen = (k: ChequeMode) => (db.cheques || []).filter((c) => c.kind === k && OPEN_STATUSES.includes(c.status)).reduce<Record<string, number>>((m, c) => ({ ...m, [c.currency]: (m[c.currency] || 0) + toMinor(c.amount) }), {});
   const run = (fn: () => void) => {
     setError('');
     try {
@@ -259,116 +289,254 @@ const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, on
       onNotify?.(m);
     }
   };
+  const print = (c: Cheque) => onPrint?.(<ChequeVoucherDoc db={db} cheque={c} brand={db.brand} tpl={db.tpl} />);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(() => {
       const branch_id = selectedBranch === 'all' ? undefined : selectedBranch;
-      const allocations = Object.entries(alloc).filter(([, v]) => toMinor(v) > 0);
-      if (kind === 'received') {
+      if (form === 'received') {
         if (!partyObj) throw new LedgerError('Choose the client or agent.');
-        const r = receiveCheque(db, { party: partyObj, cheque_no: f.cheque_no, bank_name: f.bank_name, currency: f.currency, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date, notes: f.notes || undefined, branch_id, allocations: allocations.map(([doc_id, amount]) => ({ doc_id, doc_kind: (db.arnotes || []).some((n) => n.id === doc_id) ? 'debit_note' : 'invoice', amount })) }, user.email);
+        const r = receiveCheque(db, { party: partyObj, cheque_no: f.cheque_no, bank_name: f.bank_name, currency: f.currency, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date, auto_allocate: f.auto, notes: f.notes || undefined, branch_id }, user.email);
         onSaveDb(r.db);
-        onNotify?.(`Cheque ${r.cheque.cheque_no} received (${r.cheque.no}).`);
+        onNotify?.(`Cheque ${r.cheque.cheque_no} received from ${r.cheque.party_name} (${r.cheque.no}).`);
       } else {
-        const v = vendorList(db).find((x) => x.id === f.vendor);
-        if (!v) throw new LedgerError('Choose the vendor.');
-        const r = issueCheque(db, { vendor: v, cheque_no: f.cheque_no, bank_acct: f.bank_acct, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date, notes: f.notes || undefined, branch_id, allocations: allocations.map(([doc_id, amount]) => ({ doc_id, amount })) }, user.email);
+        const v = f.purpose === 'vendor' ? vendorList(db).find((x) => x.id === f.vendor) : undefined;
+        if (f.purpose === 'vendor' && !v) throw new LedgerError('Choose the vendor.');
+        const r = issueCheque(
+          db,
+          { purpose: f.purpose, bank_acct: f.bank_acct, cheque_no: f.cheque_no, vendor: v, payee: f.payee, counter_acct: f.purpose === 'vendor' ? undefined : f.counter_acct, amount: f.amount, issue_date: f.issue_date, due_date: f.due_date, auto_allocate: f.auto, cashed_now: f.cashed_now, notes: f.notes || undefined, branch_id },
+          user.email
+        );
         onSaveDb(r.db);
-        onNotify?.(`Cheque ${r.cheque.cheque_no} issued to ${v.name}.`);
+        onNotify?.(`Cheque ${r.cheque.cheque_no} written to ${r.cheque.party_name}${r.cheque.status === 'presented' ? ' and cashed' : ''}.`);
       }
-      setShow(false);
-      setAlloc({});
-      setF({ ...f, cheque_no: '', amount: '', notes: '' });
+      setForm(null);
+      setF({ ...blank, bank_acct: f.bank_acct });
     });
   };
-  const allocTotal = Object.values(alloc).reduce((s, v) => s + toMinor(v), 0);
+  const open = (k: ChequeMode) => {
+    setForm(k);
+    setError('');
+    setF({ ...blank, bank_acct: f.bank_acct || banks[0]?.id || '', cashed_now: false });
+  };
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
-        {(['received', 'issued'] as const).map((k) => (
-          <button key={k} onClick={() => { setKind(k); setShow(false); setAlloc({}); }} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${kind === k ? 'bg-[var(--ac)] text-[var(--onac)]' : 'bg-[var(--sf)] border border-[var(--ln)] text-[var(--mut)]'}`}>
-            {k === 'received' ? 'Cheques received (notes receivable)' : 'Cheques issued (notes payable)'}
+        {(['register', 'books'] as const).map((k) => (
+          <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${view === k ? 'bg-[var(--ac)] text-[var(--onac)]' : 'bg-[var(--sf)] border border-[var(--ln)] text-[var(--mut)]'}`}>
+            {k === 'register' ? 'Cheque register' : `Cheque books (${(db.chequebooks || []).filter((b) => b.active && leavesLeft(b) > 0).length})`}
           </button>
         ))}
-        {canWrite && !show && <button onClick={() => setShow(true)} className={`${btnPrimary} ml-auto`}><Plus className="w-3.5 h-3.5 inline -mt-0.5" /> {kind === 'received' ? 'Receive cheque' : 'Issue cheque'}</button>}
+        {view === 'register' && canWrite && (
+          <span className="ml-auto flex gap-2">
+            <button onClick={() => open('received')} className={btnGhost}><Plus className="w-3.5 h-3.5 inline -mt-0.5" /> Receive cheque</button>
+            <button onClick={() => open('issued')} className={btnPrimary}><Plus className="w-3.5 h-3.5 inline -mt-0.5" /> Write cheque</button>
+          </span>
+        )}
       </div>
-      {show && (
-        <form onSubmit={submit} className={`${cardCls} space-y-3`}>
-          <div className="flex items-center justify-between"><h3 className="text-base font-bold text-[var(--ink)] m-0">{kind === 'received' ? 'Receive cheque' : 'Issue cheque'}</h3><button type="button" onClick={() => setShow(false)} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button></div>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            {kind === 'received' ? (
-              <label className={`${labelCls} sm:col-span-2`}>From client / agent *<PartySelect db={db} value={f.party} onChange={(k) => { setF({ ...f, party: k }); setAlloc({}); }} /></label>
-            ) : (
-              <label className={`${labelCls} sm:col-span-2`}>To vendor *<VendorSelect db={db} value={f.vendor} onChange={(v) => { setF({ ...f, vendor: v }); setAlloc({}); }} /></label>
-            )}
-            <label className={labelCls}>Cheque no. *<input value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} className={`${inputCls} font-mono`} /></label>
-            {kind === 'received' ? (
-              <label className={labelCls}>Drawee bank<input value={f.bank_name} onChange={(e) => setF({ ...f, bank_name: e.target.value })} className={inputCls} placeholder="Bank on the cheque" /></label>
-            ) : (
-              <label className={labelCls}>Drawn on *<select value={f.bank_acct} onChange={(e) => { setF({ ...f, bank_acct: e.target.value }); setAlloc({}); }} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
-            )}
-            {kind === 'received' && <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => { setF({ ...f, currency: e.target.value }); setAlloc({}); }} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</select></label>}
-            <label className={labelCls}>Amount *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} placeholder={allocTotal ? fromMinor(allocTotal) : ''} /></label>
-            <label className={labelCls}>Cheque date<DateInput value={f.issue_date} onChange={(e) => setF({ ...f, issue_date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Due date (post-dated)<DateInput value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
+
+      {view === 'books' && <ChequeBooksPanel db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} />}
+
+      {view === 'register' && (
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {(['received', 'issued'] as const).map((k) => {
+              const t = sumOpen(k);
+              const n = (db.cheques || []).filter((c) => c.kind === k && OPEN_STATUSES.includes(c.status)).length;
+              return (
+                <div key={k} className={`${cardCls} !p-4`}>
+                  <div className="text-[10px] uppercase font-bold text-[var(--mut)]">{k === 'received' ? 'Cheques in hand (notes receivable)' : 'Cheques not yet paid by bank (notes payable)'}</div>
+                  <div className="text-lg font-black font-mono text-[var(--ink)]">{Object.keys(t).length ? Object.entries(t).map(([c, v]) => `${c} ${fmtMoney(v)}`).join(' · ') : '0.00'}</div>
+                  <div className="text-[11px] text-[var(--mut)]">{n} cheque{n === 1 ? '' : 's'}</div>
+                </div>
+              );
+            })}
           </div>
-          {docs.length > 0 && (
-            <table className="w-full text-xs">
-              <thead><tr className="text-[var(--mut)] text-left border-b border-[var(--ln)]"><th className={thCls}>{kind === 'received' ? 'Invoice / debit note' : 'Bill'}</th><th className={`${thCls} text-right`}>Open</th><th className={`${thCls} text-right w-36`}>Settle</th></tr></thead>
-              <tbody>
-                {kind === 'received'
-                  ? (docs as ReturnType<typeof openDocs>).map((d) => (
-                      <tr key={d.id}><td className="py-1 px-3 font-mono">{d.no}</td><td className="py-1 px-3 text-right font-mono">{d.currency} {fmtMoney(d.open)}</td><td className="py-1 px-3 text-right"><input type="number" step="0.01" value={alloc[d.id] || ''} onChange={(e) => setAlloc({ ...alloc, [d.id]: e.target.value })} className="w-24 px-2 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-right font-mono" /> <button type="button" onClick={() => setAlloc({ ...alloc, [d.id]: fromMinor(d.open) })} className="text-[10px] text-[var(--ac)] font-bold cursor-pointer">Full</button></td></tr>
-                    ))
-                  : (docs as ReturnType<typeof openBills>).map(({ bill: b, open }) => (
-                      <tr key={b.id}><td className="py-1 px-3 font-mono">{b.no}</td><td className="py-1 px-3 text-right font-mono">{b.currency} {fmtMoney(open)}</td><td className="py-1 px-3 text-right"><input type="number" step="0.01" value={alloc[b.id] || ''} onChange={(e) => setAlloc({ ...alloc, [b.id]: e.target.value })} className="w-24 px-2 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-right font-mono" /> <button type="button" onClick={() => setAlloc({ ...alloc, [b.id]: fromMinor(open) })} className="text-[10px] text-[var(--ac)] font-bold cursor-pointer">Full</button></td></tr>
-                    ))}
+
+          {form && (
+            <form onSubmit={submit} className={`${cardCls} space-y-3`}>
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-[var(--ink)] m-0">{form === 'received' ? 'Receive a cheque' : 'Write a cheque'}</h3>
+                <button type="button" onClick={() => setForm(null)} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>
+              </div>
+              {form === 'issued' && (
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(PURPOSE_LABELS) as Array<keyof typeof PURPOSE_LABELS>).map((k) => (
+                    <button type="button" key={k} onClick={() => setF({ ...f, purpose: k, payee: k === 'withdrawal' ? 'Cash' : '', cashed_now: k === 'withdrawal', auto: true })} className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer border ${f.purpose === k ? 'border-[var(--ac)] text-[var(--ac)] bg-[var(--ac)]/10' : 'border-[var(--ln)] text-[var(--mut)]'}`}>{PURPOSE_LABELS[k]}</button>
+                  ))}
+                </div>
+              )}
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                {form === 'received' ? (
+                  <>
+                    <label className={`${labelCls} sm:col-span-2`}>From client / agent *<PartySelect db={db} value={f.party} onChange={(k) => setF({ ...f, party: k })} /></label>
+                    <label className={labelCls}>Cheque no. *<input value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} className={`${inputCls} font-mono`} /></label>
+                    <label className={labelCls}>Drawee bank *<input value={f.bank_name} onChange={(e) => setF({ ...f, bank_name: e.target.value })} className={inputCls} placeholder="Bank printed on the cheque" /></label>
+                    <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</select></label>
+                  </>
+                ) : (
+                  <>
+                    <label className={`${labelCls} sm:col-span-2`}>Drawn on (our bank) *<select value={f.bank_acct} onChange={(e) => setF({ ...f, bank_acct: e.target.value })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+                    <label className={labelCls}>Cheque no.<input value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} className={`${inputCls} font-mono`} placeholder={serial ? `${serial.serial} (next)` : 'No cheque book'} /></label>
+                    <div className="text-[11px] text-[var(--mut)] self-end pb-2">
+                      {serial ? <>Book {String(serial.book.first).padStart(serial.book.width, '0')}–{String(serial.book.last).padStart(serial.book.width, '0')}, {leavesLeft(serial.book)} leaves left</> : <span className="text-amber-500">Add a cheque book to number cheques automatically.</span>}
+                    </div>
+                    {f.purpose === 'vendor' && <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} value={f.vendor} onChange={(v) => setF({ ...f, vendor: v, payee: vendorList(db).find((x) => x.id === v)?.name || '' })} /></label>}
+                    {f.purpose === 'withdrawal' && <label className={`${labelCls} sm:col-span-2`}>Cash received into (cash box) *<select value={f.counter_acct} onChange={(e) => setF({ ...f, counter_acct: e.target.value })} className={inputCls}>{cashBoxes.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>}
+                    {f.purpose === 'other' && <label className={`${labelCls} sm:col-span-2`}>Account charged *<select value={f.counter_acct} onChange={(e) => setF({ ...f, counter_acct: e.target.value })} className={inputCls}><option value="">Choose…</option><AccountOptions accounts={postable.filter((a) => a.id !== f.bank_acct)} /></select></label>}
+                    <label className={`${labelCls} sm:col-span-2`}>Pay to the order of *<input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} className={inputCls} placeholder="Name written on the cheque" /></label>
+                  </>
+                )}
+                <label className={labelCls}>Amount *{bank && form === 'issued' ? ` (${bank.currency})` : ''}<input type="number" step="0.01" min="0" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
+                <label className={labelCls}>Cheque date<DateInput value={f.issue_date} onChange={(e) => setF({ ...f, issue_date: e.target.value, due_date: f.due_date < e.target.value ? e.target.value : f.due_date })} className={inputCls} /></label>
+                <label className={labelCls}>Due date<DateInput value={f.due_date} min={f.issue_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
+                <label className={labelCls}>Notes<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={inputCls} /></label>
+              </div>
+              {toMinor(f.amount) > 0 && <div className="text-[11px] font-semibold text-[var(--ink)]">{amountInWords(f.amount, form === 'issued' ? bank?.currency || '' : f.currency)}</div>}
+              <div className="flex flex-wrap gap-4 text-xs">
+                {(form === 'received' || f.purpose === 'vendor') && (
+                  <label className="flex items-center gap-2 text-[var(--ink)]">
+                    <input type="checkbox" checked={f.auto} onChange={(e) => setF({ ...f, auto: e.target.checked })} />
+                    Apply to the oldest open {form === 'received' ? 'invoices' : 'bills'}
+                    {openTotal > 0 && <span className="text-[var(--mut)]">(open {fmtMoney(openTotal)})</span>}
+                  </label>
+                )}
+                {form === 'issued' && (
+                  <label className="flex items-center gap-2 text-[var(--ink)]">
+                    <input type="checkbox" checked={f.cashed_now} onChange={(e) => setF({ ...f, cashed_now: e.target.checked })} />
+                    Already paid by the bank today (cashed)
+                  </label>
+                )}
+              </div>
+              <p className="text-[10px] text-[var(--mut)] m-0">
+                {form === 'received'
+                  ? 'Posts Dr Cheques under collection / Cr the client. Collect it into a bank when it is paid; a bounced cheque restores the balance.'
+                  : f.purpose === 'withdrawal'
+                    ? 'Posts Dr cash box / Cr Cheques payable, then Dr Cheques payable / Cr bank when cashed.'
+                    : 'Posts Dr ' + (f.purpose === 'vendor' ? 'the vendor' : 'the chosen account') + ' / Cr Cheques payable; the bank is credited when the cheque is paid. A cancelled cheque keeps its serial in the register.'}
+              </p>
+              <div className="flex justify-end"><button type="submit" className={btnPrimary}>{form === 'received' ? 'Record cheque' : 'Write cheque'}</button></div>
+              {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
+            </form>
+          )}
+
+          <div className={cardCls}>
+            <div className="flex flex-wrap gap-2 mb-3">
+              <select value={filter.kind} onChange={(e) => setFilter({ ...filter, kind: e.target.value as typeof filter.kind })} className={`${inputCls} !w-auto`}>
+                <option value="all">Received and issued</option>
+                <option value="received">Received</option>
+                <option value="issued">Issued</option>
+              </select>
+              <select value={filter.status} onChange={(e) => setFilter({ ...filter, status: e.target.value as typeof filter.status })} className={`${inputCls} !w-auto`}>
+                <option value="all">All statuses</option>
+                <option value="open">Open only</option>
+              </select>
+              <input value={filter.q} onChange={(e) => setFilter({ ...filter, q: e.target.value })} placeholder="Search cheque no., name, bank" className={`${inputCls} !w-64`} />
+            </div>
+            {error && !form && <p className="text-xs font-semibold text-red-500 mt-0">{error}</p>}
+            <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Type</th><th className={thCls}>Cheque no.</th><th className={thCls}>Name</th><th className={thCls}>Bank</th><th className={thCls}>Cheque date</th><th className={thCls}>Due</th><th className={`${thCls} text-right`}>Amount</th><th className={thCls}>Status</th><th className={`${thCls} text-right`}>Actions</th></tr></thead>
+              <tbody className="divide-y divide-[var(--ln)]">
+                {list.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-[var(--mut)] italic">No cheques.</td></tr>}
+                {list.map((c) => {
+                  const isOpen = OPEN_STATUSES.includes(c.status);
+                  const dueSoon = isOpen && c.due_date <= addDays(asOf, 3);
+                  const a = act[c.id] || {};
+                  const date = a.date || (c.due_date > asOf ? asOf : c.due_date);
+                  return (
+                    <tr key={c.id}>
+                      <td className="py-2.5 px-3"><span className={`text-[10px] font-bold ${c.kind === 'received' ? 'text-sky-500' : 'text-amber-500'}`}>{c.kind === 'received' ? 'Received' : 'Issued'}</span><div className="text-[10px] text-[var(--mut)] font-mono">{c.no}</div></td>
+                      <td className="py-2.5 px-3 font-mono font-bold">{c.cheque_no}</td>
+                      <td className="py-2.5 px-3 font-semibold">{c.payee || c.party_name}{c.kind === 'issued' && c.purpose && c.purpose !== 'vendor' && <div className="text-[10px] text-[var(--mut)] font-normal">{PURPOSE_LABELS[c.purpose]}</div>}</td>
+                      <td className="py-2.5 px-3">{c.bank_name}{c.bank_acct && c.kind === 'received' ? <div className="text-[10px] text-[var(--mut)]">into {(db.acct || []).find((x) => x.id === c.bank_acct)?.name}</div> : null}</td>
+                      <td className="py-2.5 px-3">{fmtDate(c.issue_date)}</td>
+                      <td className={`py-2.5 px-3 ${dueSoon ? 'text-amber-500 font-bold' : ''}`}>{fmtDate(c.due_date)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold">{c.currency} {fmtMoney(toMinor(c.amount))}</td>
+                      <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap ${STATUS_STYLE[c.status]}`}>{CHEQUE_STATUS_LABELS[c.status]}</span>{c.cleared_on && <div className="text-[10px] text-[var(--mut)]">{fmtDate(c.cleared_on)}</div>}</td>
+                      <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                        {canWrite && isOpen && (
+                          <span className="inline-flex gap-1 items-center mr-1">
+                            {c.kind === 'received' && c.status !== 'deposited' && (
+                              <select value={a.bank || c.bank_acct || banks[0]?.id || ''} onChange={(e) => setAct({ ...act, [c.id]: { ...a, bank: e.target.value } })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] max-w-[120px]" title="Bank to collect into">{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                            )}
+                            <DateInput value={date} onChange={(e) => setAct({ ...act, [c.id]: { ...a, date: e.target.value } })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] w-[108px]" title="Date" />
+                            <button onClick={() => run(() => { onSaveDb(clearCheque(db, c.id, date, user.email, c.kind === 'received' ? a.bank || c.bank_acct || banks[0]?.id : undefined)); onNotify?.(`Cheque ${c.cheque_no} ${c.kind === 'received' ? 'collected' : 'paid by bank'}.`); })} className={btnGhost}>{c.kind === 'received' ? 'Collected' : 'Paid'}</button>
+                            {c.kind === 'received' ? (
+                              <button onClick={() => run(() => { onSaveDb(bounceCheque(db, c.id, 'Returned unpaid', user.email)); onNotify?.(`Cheque ${c.cheque_no} bounced; the client owes the amount again.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer">Bounced</button>
+                            ) : (
+                              <button onClick={() => run(() => { onSaveDb(cancelCheque(db, c.id, 'Cancelled', user.email)); onNotify?.(`Cheque ${c.cheque_no} cancelled.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer">Cancel</button>
+                            )}
+                          </span>
+                        )}
+                        {canWrite && c.kind === 'received' && c.status === 'cleared' && <button onClick={() => run(() => { onSaveDb(bounceCheque(db, c.id, 'Returned unpaid after collection', user.email)); onNotify?.(`Cheque ${c.cheque_no} bounced.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer mr-1">Bounced</button>}
+                        {onPrint && <button onClick={() => print(c)} className={btnGhost} title="Print voucher"><Printer className="w-3 h-3 inline" /></button>}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-          )}
-          <p className="text-[10px] text-[var(--mut)] m-0">
-            {kind === 'received'
-              ? 'The cheque settles the selected items now (Dr Cheques under collection / Cr receivables). When the bank collects it, clear it into the bank account. If it bounces, the receipt is voided and the client owes the money again.'
-              : 'The cheque settles the selected bills now (Dr payables / Cr Cheques payable). When the bank pays it, mark it presented to credit the bank. A cheque cancelled before presentation restores the bills.'}
-          </p>
-          <div className="flex justify-end"><button type="submit" className={btnPrimary}>{kind === 'received' ? 'Record cheque' : 'Issue cheque'}</button></div>
+            </div>
+            <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">Open cheques are listed by due date. Highlighted due dates fall within the next 3 days.</p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+const ChequeBooksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }) => {
+  const canWrite = canWriteFinance(user);
+  const banks = (db.acct || []).filter((a) => normalizeAccountType(a.type, a) === 'bank' && !a.is_group);
+  const [f, setF] = useState({ bank_acct: banks[0]?.id || '', first: '', last: '', received_on: today(), notes: '' });
+  const [error, setError] = useState('');
+  const books = (db.chequebooks || []).slice().sort((a, b) => a.bank_acct.localeCompare(b.bank_acct) || a.first - b.first);
+  const run = (fn: () => void) => {
+    setError('');
+    try {
+      fn();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
+  const fmt = (n: number, w: number) => String(n).padStart(w, '0');
+  return (
+    <div className="space-y-5">
+      {canWrite && (
+        <form onSubmit={(e) => { e.preventDefault(); run(() => { onSaveDb(addChequeBook(db, f, user.email)); onNotify?.('Cheque book added.'); setF({ ...f, first: '', last: '', notes: '' }); }); }} className={`${cardCls} space-y-3`}>
+          <h3 className="text-base font-bold text-[var(--ink)] m-0">Add a cheque book</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <label className={`${labelCls} sm:col-span-2`}>Bank account *<select value={f.bank_acct} onChange={(e) => setF({ ...f, bank_acct: e.target.value })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+            <label className={labelCls}>First serial *<input value={f.first} onChange={(e) => setF({ ...f, first: e.target.value.replace(/\D/g, '') })} className={`${inputCls} font-mono`} placeholder="e.g. 000101" /></label>
+            <label className={labelCls}>Last serial *<input value={f.last} onChange={(e) => setF({ ...f, last: e.target.value.replace(/\D/g, '') })} className={`${inputCls} font-mono`} placeholder="e.g. 000150" /></label>
+            <label className={labelCls}>Received from bank<DateInput value={f.received_on} onChange={(e) => setF({ ...f, received_on: e.target.value })} className={inputCls} /></label>
+          </div>
+          <div className="flex justify-end"><button type="submit" className={btnPrimary}>Add book</button></div>
           {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
         </form>
       )}
       <div className={cardCls}>
         <table className="w-full text-left text-xs border-collapse">
-          <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Register</th><th className={thCls}>Cheque no.</th><th className={thCls}>{kind === 'received' ? 'From' : 'To'}</th><th className={thCls}>Bank</th><th className={thCls}>Due</th><th className={`${thCls} text-right`}>Amount</th><th className={thCls}>Status</th>{canWrite && <th className={`${thCls} text-right`}>Actions</th>}</tr></thead>
+          <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Bank account</th><th className={thCls}>Serials</th><th className={thCls}>Next serial</th><th className={`${thCls} text-center`}>Used</th><th className={`${thCls} text-center`}>Left</th><th className={thCls}>Received</th><th className={thCls}>Status</th>{canWrite && <th className={`${thCls} text-right`}>Actions</th>}</tr></thead>
           <tbody className="divide-y divide-[var(--ln)]">
-            {list.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-[var(--mut)] italic">No cheques yet.</td></tr>}
-            {list.map((c) => {
-              const open = ['in_hand', 'deposited', 'issued'].includes(c.status);
-              const dueSoon = open && c.due_date <= addDays(asOf, 3);
+            {books.length === 0 && <tr><td colSpan={8} className="py-6 text-center text-[var(--mut)] italic">No cheque books yet. Add one so written cheques take the next serial automatically.</td></tr>}
+            {books.map((b) => {
+              const left = leavesLeft(b);
               return (
-                <tr key={c.id}>
-                  <td className="py-2.5 px-3 font-mono text-[var(--ac)] font-bold">{c.no}</td>
-                  <td className="py-2.5 px-3 font-mono">{c.cheque_no}</td>
-                  <td className="py-2.5 px-3 font-semibold">{c.party_name}</td>
-                  <td className="py-2.5 px-3">{c.bank_name}{c.bank_acct && c.kind === 'received' ? <div className="text-[10px] text-[var(--mut)]">→ {accountLabel((db.acct || []).find((a) => a.id === c.bank_acct))}</div> : null}</td>
-                  <td className={`py-2.5 px-3 ${dueSoon ? 'text-amber-500 font-bold' : ''}`}>{fmtDate(c.due_date)}</td>
-                  <td className="py-2.5 px-3 text-right font-mono font-bold">{c.currency} {fmtMoney(toMinor(c.amount))}</td>
-                  <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_STYLE[c.status]}`}>{c.status.replace('_', ' ')}</span></td>
+                <tr key={b.id}>
+                  <td className="py-2.5 px-3 font-semibold">{accountLabel((db.acct || []).find((a) => a.id === b.bank_acct))}</td>
+                  <td className="py-2.5 px-3 font-mono">{fmt(b.first, b.width)} – {fmt(b.last, b.width)}</td>
+                  <td className="py-2.5 px-3 font-mono font-bold">{left ? fmt(b.next, b.width) : '—'}</td>
+                  <td className="py-2.5 px-3 text-center">{b.next - b.first}</td>
+                  <td className="py-2.5 px-3 text-center">{left}</td>
+                  <td className="py-2.5 px-3">{fmtDate(b.received_on)}</td>
+                  <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${!left ? 'bg-slate-500/15 text-slate-400' : b.active ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>{!left ? 'Finished' : b.active ? 'In use' : 'On hold'}</span></td>
                   {canWrite && (
                     <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                      {c.kind === 'received' && c.status === 'in_hand' && (
-                        <span className="inline-flex gap-1 items-center mr-1">
-                          <select value={bankFor[c.id] || banks[0]?.id || ''} onChange={(e) => setBankFor({ ...bankFor, [c.id]: e.target.value })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] max-w-[130px]">{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
-                          <button onClick={() => run(() => onSaveDb(depositCheque(db, c.id, bankFor[c.id] || banks[0]?.id || '', user.email)))} className={btnGhost}>Deposit</button>
-                        </span>
-                      )}
-                      {c.kind === 'received' && c.status === 'deposited' && <button onClick={() => run(() => { onSaveDb(clearCheque(db, c.id, today(), user.email)); onNotify?.(`Cheque ${c.cheque_no} cleared.`); })} className={`${btnGhost} mr-1`}>Cleared</button>}
-                      {c.kind === 'received' && ['in_hand', 'deposited', 'cleared'].includes(c.status) && <button onClick={() => run(() => { onSaveDb(bounceCheque(db, c.id, 'Returned unpaid', user.email)); onNotify?.(`Cheque ${c.cheque_no} bounced; receipt voided.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer">Bounced</button>}
-                      {c.kind === 'issued' && c.status === 'issued' && (
-                        <>
-                          <button onClick={() => run(() => { onSaveDb(clearCheque(db, c.id, today(), user.email)); onNotify?.(`Cheque ${c.cheque_no} presented.`); })} className={`${btnGhost} mr-1`}>Presented</button>
-                          <button onClick={() => run(() => { onSaveDb(cancelCheque(db, c.id, 'Cancelled', user.email)); onNotify?.(`Cheque ${c.cheque_no} cancelled.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer">Cancel</button>
-                        </>
-                      )}
+                      {left > 0 && <button onClick={() => onSaveDb(setChequeBookActive(db, b.id, !b.active))} className={`${btnGhost} mr-1`}>{b.active ? 'Hold' : 'Use'}</button>}
+                      {left > 0 && b.active && <button onClick={() => run(() => { onSaveDb(spoilChequeLeaf(db, b.bank_acct, 'Spoiled leaf', user.email, today())); onNotify?.(`Leaf ${fmt(b.next, b.width)} recorded as void.`); })} className="px-2 py-1 rounded-lg border border-red-500/40 text-red-400 text-[11px] font-semibold cursor-pointer">Void next leaf</button>}
                     </td>
                   )}
                 </tr>
@@ -376,7 +544,7 @@ const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, on
             })}
           </tbody>
         </table>
-        <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">Highlighted due dates fall within the next 3 days.</p>
+        <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">Each written cheque takes the next serial of the oldest book in use for that bank. Spoiled leaves and cancelled cheques stay in the register so the serial sequence has no gaps.</p>
       </div>
     </div>
   );

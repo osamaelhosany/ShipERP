@@ -499,7 +499,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     amend_manifest: '120.00',
     cancel_booking: '150.00',
     taxable: 'no',
-    tax_rate: '14',
+    tax_rate: '',
   };
 
   const db: ShipERPDatabase = {
