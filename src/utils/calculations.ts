@@ -164,7 +164,9 @@ export function calculateAcidDeadline(
   const etaMs = new Date(etaIsoString).getTime();
   if (isNaN(etaMs)) return null;
 
-  const leadHours = vtype === 'short' ? 48 : 72;
+  // ECA ACI Shipping Lines Guide: e-manifest due 48h before berthing for every voyage type.
+  void vtype;
+  const leadHours = 48;
   const deadlineMs = etaMs - leadHours * 3600 * 1000;
   const diffMs = deadlineMs - nowMs;
   const diffHours = Math.abs(Math.round(diffMs / (3600 * 1000)));

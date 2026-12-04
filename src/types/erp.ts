@@ -407,6 +407,44 @@ export interface AcidRecord extends BaseEntity {
     user: string;
     s: string;
   }>;
+  /** Foreign exporter ID type on Nafeza: 01 company registry, 02 VAT. */
+  exporter_id_type?: '01' | '02';
+  /** ACI exemption (no ACID needed); exempt_ref holds the customs approval reference. */
+  exempt?: 'personal' | 'diplomatic' | 'defense' | 'interior' | 'sovereign' | 'other';
+  exempt_ref?: string;
+  /** Nafeza ACID verification log (VerifyACIDs request / response ids recorded manually). */
+  checks?: Array<{
+    at: string;
+    user: string;
+    result: 'valid' | 'invalid' | 'mismatch';
+    request_id?: string;
+    response_id?: string;
+    note?: string;
+  }>;
+  /** CargoX document exchange state per document key (see CARGOX_DOCS). */
+  cargox?: Record<string, 'missing' | 'uploaded' | 'shared'>;
+  /** Import release cycle at the Egyptian port. */
+  release?: {
+    arrival_notice_on?: string;
+    charges_paid_on?: string;
+    obl_on?: string;
+    do_no?: string;
+    do_on?: string;
+    release_no?: string;
+    release_on?: string;
+    gate_out_on?: string;
+  };
+  /** Manifest / ACI amendment requests for this B/L. */
+  amendments?: Array<{
+    id: string;
+    at: string;
+    user: string;
+    field: string;
+    from?: string;
+    to?: string;
+    reason?: string;
+    status: 'requested' | 'filed' | 'approved' | 'rejected';
+  }>;
 }
 
 export type ChartAccountType =
@@ -680,6 +718,8 @@ export interface ShipERPDatabase {
     tax?: string | number;
   };
   voy?: Record<string, any>;
+  /** Nafeza onboarding checklist for the line / agency (registration, e-Tokens, EDI tests). */
+  nafeza?: { setup?: Record<string, boolean> };
   /** Chosen print layout per document (Admin > Appearance). */
   print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C' };
   m: Record<string, MasterGenericItem[]>;

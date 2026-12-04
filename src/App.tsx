@@ -35,6 +35,7 @@ import { ManifestView } from './views/ManifestView';
 import { ManifestReportsView } from './views/ManifestReportsView';
 import { manifestBls } from './utils/manifest';
 import { AcidView } from './views/AcidView';
+import { pendingGateCount } from './utils/nafeza';
 import { InvoicesView } from './views/InvoicesView';
 import { BillsView } from './views/BillsView';
 import { StatementsView } from './views/StatementsView';
@@ -61,7 +62,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   bls: 'BILLS OF LADING',
   manifest: 'SEA CARGO MANIFEST',
   manifestreports: 'MANIFEST REPORTS — VOYAGE CARGO ANALYSIS',
-  acid: 'NAFEZA ACID TRACKING',
+  acid: 'NAFEZA ACID',
   ucr: 'UCR TRACKING',
   refs: 'OPERATIONAL REFERENCES',
   storage: 'CONTAINER STORAGE',
@@ -367,7 +368,8 @@ export default function App() {
     bookings: db.bookings.filter((b) => b.status === 'requested').length,
     bls: db.bls.filter((b) => b.status !== 'released').length,
     invoices: db.invoices.filter((i) => i.status === 'unpaid').length,
-    acids: (db.acids || []).filter((a) => a.status === 'requested' || a.status === 'issued').length,
+    // Egypt-bound B/Ls not yet loaded whose ACID is missing or fails the ACI checks
+    acids: pendingGateCount(db.bls, db.acids),
   };
 
   return (
@@ -480,9 +482,6 @@ export default function App() {
               db={db}
               user={currentUser}
               onSaveDb={handleSaveDb}
-              onShowDetailsSheet={(acid) => {
-                //notify(`Viewing Nafeza customs details for ACID: ${acid.acid}`);
-              }}
             />
           )}
 
