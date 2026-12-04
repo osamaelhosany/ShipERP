@@ -957,9 +957,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             <BF label="Place of origin">
               <input type="text" value={placeOrigin} onChange={(e) => setPlaceOrigin(e.target.value)} className={bkInput} />
             </BF>
-            <BF label="Carrier haulage by">
-              <input type="text" value={haulagePol} onChange={(e) => setHaulagePol(e.target.value)} placeholder="Merchant haulage if blank" className={bkInput} />
-            </BF>
             <BF label="Port of loading *">
               <select value={pol} onChange={(e) => setPol(e.target.value)} className={bkInput}>
                 {portOptions.map((p) => (
@@ -1084,9 +1081,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           <BkSection n={4} title="Terminal & cut-offs">
             <BF label="Gate-in terminal / depot" wide>
               <input type="text" value={gateIn} onChange={(e) => setGateIn(e.target.value)} className={bkInput} />
-            </BF>
-            <BF label="Depot contact details" wide>
-              <input type="text" value={gateContact} onChange={(e) => setGateContact(e.target.value)} className={bkInput} />
             </BF>
             <BF label="First receiving (gate-in)">
               <input type="datetime-local" value={firstReceiving} onChange={(e) => setFirstReceiving(e.target.value)} className={bkInput} />
