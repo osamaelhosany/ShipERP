@@ -99,6 +99,7 @@ export default function App() {
   const [currentTheme, setCurrentTheme] = useState<string>('ocean');
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [prefillSi, setPrefillSi] = useState<Partial<ShippingInstructionDoc> | null>(null);
+  const [feePrefill, setFeePrefill] = useState<{ type: 'booking' | 'bl' | 'manifest' | 'cancel'; id: string } | null>(null);
 
   // Print modal state
   const [printDoc, setPrintDoc] = useState<{
@@ -159,6 +160,7 @@ export default function App() {
   };
 
   const handleNavigateToFee = (type: 'booking' | 'bl' | 'manifest' | 'cancel', id: string) => {
+    setFeePrefill({ type, id });
     setCurrentView('fees');
    // notify(`Navigated to fee management for ${type.toUpperCase()}: ${id}`);
   };
@@ -607,6 +609,9 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onNavigate={setCurrentView}
+              prefill={feePrefill}
+              onClearPrefill={() => setFeePrefill(null)}
             />
           )}
 
