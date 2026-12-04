@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ShipERPDatabase, User, BillOfLading } from '../types/erp';
 import { Printer, Copy, Check, ShieldAlert, FileSpreadsheet } from 'lucide-react';
-import { ManifestDoc } from '../components/documents/AdditionalDocs';
+import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
 
 interface ManifestViewProps {
   db: ShipERPDatabase;
@@ -218,16 +218,64 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
                   className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
                 />
               </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">IMO No.</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 9714032"
+                  value={vInfo.imo || ''}
+                  onChange={(e) => handleFieldChange(vk, 'imo', e.target.value)}
+                  className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Call Sign</label>
+                <input
+                  type="text"
+                  placeholder="e.g. 9HA5512"
+                  value={vInfo.call_sign || ''}
+                  onChange={(e) => handleFieldChange(vk, 'call_sign', e.target.value)}
+                  className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Manifest No.</label>
+                <input
+                  type="text"
+                  placeholder="Customs manifest no."
+                  value={vInfo.manifest_no || ''}
+                  onChange={(e) => handleFieldChange(vk, 'manifest_no', e.target.value)}
+                  className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Rotation No.</label>
+                <input
+                  type="text"
+                  placeholder="Port rotation no."
+                  value={vInfo.rotation || ''}
+                  onChange={(e) => handleFieldChange(vk, 'rotation', e.target.value)}
+                  className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
+                />
+              </div>
             </div>
 
             {/* Embedded manifest document preview */}
             <div className="border border-[var(--ln)] rounded-xl overflow-hidden mt-3 max-h-[500px] overflow-y-auto">
-              <ManifestDoc
+              <ManifestLayoutDoc
+                layout={layoutsFor(db).manifest}
                 voyageKey={vk}
                 bls={blsInVoyage}
-                isDgOnly={false}
+                bookings={db.bookings}
+                acids={db.acids}
+                invoices={db.invoices}
                 voyData={vInfo}
                 brand={db.brand}
+                branch={db.branches.find((b) => b.id === blsInVoyage[0]?.branch_id)}
               />
             </div>
           </div>
