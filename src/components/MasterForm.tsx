@@ -13,6 +13,8 @@ import {
   validateDraft,
 } from '../utils/masterData';
 import { logAudit } from '../services/db';
+import { accountTypeMeta, createAccount, normalizeAccountType } from '../utils/ledger';
+import { ChartAccountType } from '../types/erp';
 import { DateInput } from './DateInput';
 
 export const masterInputCls =
@@ -28,9 +30,59 @@ interface MasterFieldsProps {
   errors: Record<string, string>;
   /** Hide the Active/Inactive selector (quick add always creates active items). */
   hideStatus?: boolean;
+  /** Creates a chart-of-accounts account from an account field; returns its code. Without it, no "+ New account". */
+  onCreateAccount?: (input: { name: string; type: string; parent_id?: string }) => string;
 }
 
-export const MasterFields: React.FC<MasterFieldsProps> = ({ db, category, draft, onChange, errors, hideStatus }) => {
+/** Inline "+ New account" under an account picker: name, type and parent group, created in the chart of accounts. */
+const NewAccountInline: React.FC<{ db: ShipERPDatabase; types: string[]; onCreate: (input: { name: string; type: string; parent_id?: string }) => string; onCreated: (code: string) => void }> = ({ db, types, onCreate, onCreated }) => {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [type, setType] = useState(types[0]);
+  const [parent, setParent] = useState('');
+  const [err, setErr] = useState('');
+  const groups = (db.acct || []).filter((a) => a.is_group && normalizeAccountType(a.type, a) === type);
+  if (!open)
+    return (
+      <button type="button" onClick={() => setOpen(true)} className="mt-1 text-[10px] font-bold text-[var(--ac)] cursor-pointer">
+        + New account in the chart of accounts
+      </button>
+    );
+  const create = () => {
+    setErr('');
+    try {
+      const code = onCreate({ name, type, parent_id: parent || undefined });
+      onCreated(code);
+      setOpen(false);
+      setName('');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
+  return (
+    <div className="mt-1.5 p-2 rounded-lg border border-[var(--ac)]/40 bg-[var(--ac)]/5 space-y-1.5">
+      <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Account name, e.g. Trucking revenue" className={`${masterInputCls} border-[var(--ln)] !text-xs`} />
+      <div className="flex gap-1.5">
+        {types.length > 1 && (
+          <select value={type} onChange={(e) => { setType(e.target.value); setParent(''); }} className={`${masterInputCls} border-[var(--ln)] !text-xs`}>
+            {types.map((t) => <option key={t} value={t}>{accountTypeMeta(t).label}</option>)}
+          </select>
+        )}
+        <select value={parent} onChange={(e) => setParent(e.target.value)} className={`${masterInputCls} border-[var(--ln)] !text-xs`}>
+          <option value="">No parent group</option>
+          {groups.map((g) => <option key={g.id} value={g.id}>Under {g.code} {g.name}</option>)}
+        </select>
+      </div>
+      <div className="flex gap-1.5 justify-end">
+        <button type="button" onClick={() => setOpen(false)} className="px-2 py-1 rounded border border-[var(--ln)] text-[11px] text-[var(--ink)]">Cancel</button>
+        <button type="button" onClick={create} className="px-2 py-1 rounded bg-[var(--ac)] text-[var(--onac)] text-[11px] font-bold">Create account</button>
+      </div>
+      {err && <div className="text-[10px] text-[var(--rd)]">{err}</div>}
+    </div>
+  );
+};
+
+export const MasterFields: React.FC<MasterFieldsProps> = ({ db, category, draft, onChange, errors, hideStatus, onCreateAccount }) => {
   const idBase = `mf-${category.key}`;
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
@@ -79,6 +131,7 @@ export const MasterFields: React.FC<MasterFieldsProps> = ({ db, category, draft,
               {f.required && <span className="text-[var(--rd)]"> *</span>}
             </label>
             {input}
+            {f.accountTypes && onCreateAccount && <NewAccountInline db={db} types={f.accountTypes} onCreate={onCreateAccount} onCreated={(code) => onChange(f.key, code)} />}
             {e ? (
               <div className="text-[10px] mt-0.5 text-[var(--rd)]">{e}</div>
             ) : f.hint ? (
@@ -146,7 +199,17 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
   const category = getCategory(categoryKey)!;
   const [draft, setDraft] = useState<MasterGenericItem>(() => ({ ...emptyDraft(category), ...(initial || {}) }));
   const [showErrors, setShowErrors] = useState(false);
-  const v = validateDraft(category, draft, db);
+  // Accounts created from the form are saved at once; keep them here until the parent's db refreshes.
+  const [localDb, setLocalDb] = useState<ShipERPDatabase | null>(null);
+  const cur = localDb && (localDb.acct || []).length > (db.acct || []).length ? localDb : db;
+  const v = validateDraft(category, draft, cur);
+  const onCreateAccount = (input: { name: string; type: string; parent_id?: string }) => {
+    const r = createAccount(cur, { ...input, type: input.type as ChartAccountType }, user.email);
+    setLocalDb(r.db);
+    onSaveDb(r.db);
+    onNotify?.(`Account ${r.acc.code} ${r.acc.name} added to the chart of accounts.`);
+    return r.acc.code!;
+  };
 
   const save = () => {
     if (Object.keys(v.errors).length) {
@@ -154,7 +217,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       return;
     }
     const item = finaliseDraft(category, draft, undefined, user.email);
-    const next = upsertItem(db, category, item);
+    const next = upsertItem(cur, category, item);
     logAudit(next, `masters.${category.key}.added`, category.optionLabel(item), user.email);
     onSaveDb(next);
     onNotify?.(`New ${category.singular} added: ${category.optionLabel(item)}`);
@@ -181,12 +244,13 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
         </div>
         <div className="p-5 space-y-3">
           <MasterFields
-            db={db}
+            db={cur}
             category={category}
             draft={draft}
             onChange={(k, val) => setDraft((d) => ({ ...d, [k]: val }))}
             errors={showErrors ? v.errors : {}}
             hideStatus
+            onCreateAccount={onCreateAccount}
           />
           <MasterWarnings warnings={v.warnings} />
         </div>

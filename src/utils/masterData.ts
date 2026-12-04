@@ -38,6 +38,8 @@ export interface MasterField {
   /** Show as a column in the list table. */
   col?: boolean;
   defaultValue?: string;
+  /** Chart-of-accounts picker (value = account code) of these account types, with "+ New account". */
+  accountTypes?: string[];
 }
 
 export interface MasterValidation {
@@ -114,7 +116,7 @@ export const isUnNumber = (raw: string) => /^\d{4}$/.test(s(raw).replace(/^UN\s*
 /** Postable accounts of the given types, by code (service item revenue / cost accounts). */
 export const accountCodeOptions = (types: string[]) => (db: ShipERPDatabase): MasterOption[] =>
   (db.acct || [])
-    .filter((a) => !a.is_group && !a.sys && a.code && types.includes(normalizeAccountType(a.type, a)))
+    .filter((a) => !a.is_group && (!a.sys || ['revenue', 'cogs', 'expenses'].includes(a.sys)) && a.code && types.includes(normalizeAccountType(a.type, a)))
     .sort((a, b) => String(a.code).localeCompare(String(b.code)))
     .map((a) => ({ value: String(a.code), label: `${a.code} ${a.name}` }));
 
@@ -675,9 +677,23 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
       { key: 'taxable', label: 'VAT taxable', kind: 'yesno', options: yesNo, defaultValue: 'yes', col: true },
       { key: 'use', label: 'Used on', kind: 'select', options: [{ value: 'both', label: 'Invoices and bills' }, { value: 'sales', label: 'Invoices only (sales)' }, { value: 'purchases', label: 'Bills only (purchases)' }], defaultValue: 'both', col: true },
       { key: 'cost', label: 'Default cost (bills)', kind: 'number', mono: true },
-      { key: 'gl_account', label: 'Revenue account (invoices)', kind: 'select', options: accountCodeOptions(['revenue']), mono: true },
-      { key: 'cost_account', label: 'Cost account (bills)', kind: 'select', options: accountCodeOptions(['cogs', 'expenses']), mono: true },
+      { key: 'gl_account', label: 'Revenue account (invoices)', kind: 'select', options: accountCodeOptions(['revenue']), accountTypes: ['revenue'], mono: true, wide: true, hint: 'Chart of accounts: revenue' },
+      { key: 'cost_account', label: 'Cost account (bills)', kind: 'select', options: accountCodeOptions(['cogs', 'expenses']), accountTypes: ['cogs', 'expenses'], mono: true, wide: true, hint: 'Chart of accounts: cost of services or expenses' },
     ],
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      const use = s(d.use) || 'both';
+      const codes = (types: string[]) => new Set(accountCodeOptions(types)(db).map((o) => o.value));
+      if (use !== 'purchases') {
+        if (!s(d.gl_account)) errors.gl_account = 'Choose the revenue account invoices post to.';
+        else if (!codes(['revenue']).has(s(d.gl_account))) errors.gl_account = 'Not a revenue account in the chart of accounts.';
+      }
+      if (use !== 'sales') {
+        if (!s(d.cost_account)) errors.cost_account = 'Choose the cost account bills post to.';
+        else if (!codes(['cogs', 'expenses']).has(s(d.cost_account))) errors.cost_account = 'Not a cost or expense account in the chart of accounts.';
+      }
+      return { errors, warnings: [] };
+    },
     get: fromM('service_items'),
     put: toM('service_items'),
     optionValue: (i) => s(i.id),

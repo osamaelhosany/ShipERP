@@ -155,3 +155,22 @@ test('existing trade receivables / payables accounts become the control accounts
   assert.equal(sysAccount(db, 'ar')!.id, 'ar1');
   assert.equal(sysAccount(db, 'ap')!.id, 'ap1');
 });
+
+test('service items link to chart accounts by code: create, list, relink, block delete', async () => {
+  const { createAccount, serviceItemsUsing, relinkServiceItems, accountDeleteBlockers, ensureLedger: el } = await import('./ledger');
+  const { getCategory, validateDraft } = await import('./masterData');
+  let db = el({ schema_version: 1, seq: {}, branches: [], users: [], bookings: [], bls: [], invoices: [], m: {}, audit: [], rates: [{ code: 'EGP', name: 'EGP', rate: '1' }], acct: [] } as never);
+  const r = createAccount(db, { name: 'Trucking revenue', type: 'revenue' }, 'u');
+  db = r.db;
+  const cat = getCategory('service_items')!;
+  const bad = validateDraft(cat, { id: '', name: 'Trucking', use: 'both', gl_account: r.acc.code, created_at: '' } as never, db);
+  assert.ok(bad.errors.cost_account);
+  const cogs = db.acct!.find((a) => a.sys === 'cogs')!;
+  const ok = validateDraft(cat, { id: '', name: 'Trucking', use: 'both', gl_account: r.acc.code, cost_account: cogs.code, created_at: '' } as never, db);
+  assert.deepEqual(ok.errors, {});
+  db.m.service_items = [{ id: 's1', name: 'Trucking', gl_account: r.acc.code, cost_account: cogs.code, created_at: '' }];
+  assert.deepEqual(serviceItemsUsing(db, r.acc).map((x) => x.side), ['revenue']);
+  assert.ok(accountDeleteBlockers(db, r.acc).some((x) => x.includes('service item')));
+  db = relinkServiceItems(db, r.acc.code!, '4199');
+  assert.equal(db.m.service_items![0].gl_account, '4199');
+});

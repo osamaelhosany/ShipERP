@@ -20,6 +20,8 @@ import {
   postEntry,
   reverseEntry,
   trialBalance,
+  relinkServiceItems,
+  serviceItemsUsing,
 } from '../utils/ledger';
 import { Edit3, Plus, Trash2, X, Search, RotateCcw, ChevronDown, ChevronRight, Lock } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
@@ -194,7 +196,7 @@ export const ChartOfAccountsPanel: React.FC<LedgerPanelProps> = ({ db, user, sel
       next.audit.unshift({ at: now, user: user.email, action: 'accounting.account_created', detail: `${code} ${name} (${accountTypeMeta(draft.type).label})` });
       onNotify?.(`Account ${code} ${name} created.`);
     }
-    onSaveDb(next);
+    onSaveDb(editing && editing.code && editing.code !== code ? relinkServiceItems(next, editing.code, code) : next);
     setShowForm(false);
     setEditingId(null);
   };
@@ -408,6 +410,14 @@ export const ChartOfAccountsPanel: React.FC<LedgerPanelProps> = ({ db, user, sel
                       {(a.description || a.bank_name) && (
                         <div className="text-[10px] text-[var(--mut)]">{[a.bank_name, a.iban, a.description].filter(Boolean).join(' · ')}</div>
                       )}
+                      {(() => {
+                        const items = serviceItemsUsing(db, a);
+                        return items.length ? (
+                          <div className="text-[10px] text-[var(--ac)] mt-0.5" title="Service items posting to this account">
+                            Service items: {items.map((x) => `${x.name} (${x.side === 'revenue' ? 'invoices' : 'bills'})`).join(', ')}
+                          </div>
+                        ) : null;
+                      })()}
                     </td>
                     <td className="py-2.5 px-3"><TypeBadge acc={a} /></td>
                     <td className="py-2.5 px-3 font-mono">{a.currency}</td>

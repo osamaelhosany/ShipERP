@@ -195,6 +195,12 @@ export function ensureLedger(db: ShipERPDatabase): ShipERPDatabase {
     });
   }
   if (!db.taxrates) db.taxrates = ensureTaxRates(db).taxrates;
+  // Service items without accounts post to the default revenue / cost of services accounts: record that link.
+  const rev = sysAccount(db, 'revenue')?.code;
+  const cost = sysAccount(db, 'cogs')?.code;
+  if (db.m?.service_items && rev && cost) {
+    db.m.service_items = db.m.service_items.map((i) => (i.gl_account && i.cost_account ? i : { ...i, gl_account: i.gl_account || rev, cost_account: i.cost_account || cost }));
+  }
   return db;
 }
 
@@ -626,8 +632,53 @@ export function accountDeleteBlockers(db: ShipERPDatabase, acc: AccountItem): st
   if (legacy) reasons.push(`${legacy} legacy transaction${legacy > 1 ? 's' : ''}`);
   const bills = (db.bills || []).filter((b) => b.account_id === acc.id || b.paid_account_id === acc.id).length;
   if (bills) reasons.push(`${bills} vendor bill${bills > 1 ? 's' : ''}`);
+  const items = serviceItemsUsing(db, acc).length;
+  if (items) reasons.push(`${items} service item${items > 1 ? 's' : ''}`);
   if (acc.sys) reasons.push('it is a system control account');
   return reasons;
+}
+
+/** Service items whose revenue or cost account is this account (linked by account code). */
+export function serviceItemsUsing(db: ShipERPDatabase, acc: AccountItem): Array<{ id: string; name: string; side: 'revenue' | 'cost' }> {
+  if (!acc.code) return [];
+  const out: Array<{ id: string; name: string; side: 'revenue' | 'cost' }> = [];
+  for (const i of (db.m?.service_items || []) as Array<Record<string, unknown>>) {
+    if (String(i.gl_account || '') === acc.code) out.push({ id: String(i.id), name: String(i.name || i.id), side: 'revenue' });
+    if (String(i.cost_account || '') === acc.code) out.push({ id: String(i.id), name: String(i.name || i.id), side: 'cost' });
+  }
+  return out;
+}
+
+/** Adds a postable account (e.g. from the service item form). Code is the next free one for the type, or the parent's range. */
+export function createAccount(db: ShipERPDatabase, input: { name: string; type: ChartAccountType; parent_id?: string; currency?: string; description?: string }, user: string): { db: ShipERPDatabase; acc: AccountItem } {
+  const name = input.name.trim();
+  if (!name) throw new LedgerError('Enter the account name.');
+  if ((db.acct || []).some((a) => a.name.trim().toLowerCase() === name.toLowerCase() && normalizeAccountType(a.type, a) === input.type))
+    throw new LedgerError(`An account named "${name}" already exists.`);
+  const parent = input.parent_id ? (db.acct || []).find((a) => a.id === input.parent_id) : undefined;
+  let code = nextAccountCode(db, input.type);
+  if (parent?.code && /^\d+$/.test(parent.code)) {
+    const used = new Set((db.acct || []).map((a) => a.code));
+    const base = Number(parent.code);
+    for (let c = base + 1; c < base + 100; c += 1) if (!used.has(String(c))) { code = String(c); break; }
+  }
+  const now = new Date().toISOString();
+  const acc: AccountItem = { id: newId(), code, name, type: input.type, parent_id: parent?.id, currency: input.currency || BASE_CCY, opening: '0.00', description: input.description, active: true, created_at: now, created_by: user };
+  return {
+    db: { ...db, acct: [...(db.acct || []), acc], audit: [{ at: now, user, action: 'accounting.account_created', detail: `${code} ${name} (${accountTypeMeta(input.type).label})` }, ...(db.audit || [])].slice(0, 200) },
+    acc,
+  };
+}
+
+/** Keep service item links when an account code changes. */
+export function relinkServiceItems(db: ShipERPDatabase, oldCode: string, newCode: string): ShipERPDatabase {
+  if (!oldCode || oldCode === newCode || !db.m?.service_items) return db;
+  const items = (db.m.service_items as Array<Record<string, unknown>>).map((i) => ({
+    ...i,
+    gl_account: i.gl_account === oldCode ? newCode : i.gl_account,
+    cost_account: i.cost_account === oldCode ? newCode : i.cost_account,
+  }));
+  return { ...db, m: { ...db.m, service_items: items as unknown as typeof db.m.service_items } };
 }
 
 /** Would setting `parentId` as the parent of `accId` create a loop? */
