@@ -11,7 +11,6 @@ import {
   summariseManifest,
   containerNumbers,
 } from '../utils/manifest';
-import { Printer, Copy, Check, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
 
 interface ManifestViewProps {
