@@ -353,7 +353,12 @@ export default function App() {
     <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg)] text-[var(--ink)]">
       {/* Toast banner */}
       {toastMessage && (
-        <div id="toast" className="shadow-lg border border-[var(--ln)]">
+        <div
+          id="toast"
+          role="status"
+          aria-live="polite"
+          className="fixed left-1/2 -translate-x-1/2 bottom-[calc(16px+env(safe-area-inset-bottom,0px))] z-50 max-w-[90vw] px-4 py-2.5 rounded-lg bg-[var(--ink)] text-[var(--bg)] text-sm font-medium shadow-lg border border-[var(--ln)]"
+        >
           {toastMessage}
         </div>
       )}

@@ -57,7 +57,7 @@ export const CompanyView: React.FC<AdminViewProps> = ({
   };
 
   return (
-    <div className="card">
+    <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
       <h3 className="text-base font-bold text-[var(--ink)] mb-2 flex items-center gap-2">
         <Building2 className="w-5 h-5 text-[var(--ac)]" /> Shipping Line Carrier Profile
       </h3>
@@ -129,7 +129,7 @@ export const CompanyView: React.FC<AdminViewProps> = ({
         </label>
 
         <div className="sm:col-span-2 pt-2">
-          <button type="submit" className="b px-6 py-2 text-sm">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity px-6 py-2 text-sm">
             Save Company Profile
           </button>
         </div>
@@ -180,7 +180,7 @@ export const BranchesView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleAddBranch} className="card grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+      <form onSubmit={handleAddBranch} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
         <label className="text-xs font-semibold text-[var(--mut)]">
           Branch Code
           <input
@@ -226,37 +226,37 @@ export const BranchesView: React.FC<AdminViewProps> = ({
           />
         </label>
         <div>
-          <button type="submit" className="b w-full py-2 text-sm flex items-center justify-center gap-2">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity w-full py-2 text-sm flex items-center justify-center gap-2">
             <Plus className="w-4 h-4" /> Add Branch
           </button>
         </div>
       </form>
 
-      <div className="card">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
         <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
           <GitBranch className="w-5 h-5 text-[var(--ac)]" /> Operational Maritime Branches
         </h3>
-        <div className="tw">
-          <table className="w-full text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr>
-                <th>Code</th>
-                <th>Branch Name</th>
-                <th>Port City</th>
-                <th>UN/LOCODE</th>
-                <th>Local Currency</th>
-                <th>Status</th>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">Code</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Branch Name</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Port City</th>
+                <th className="py-2.5 px-3 font-semibold text-left">UN/LOCODE</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Local Currency</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Status</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--ln)]">
               {branches.map(b => (
                 <tr key={b.id}>
-                  <td className="font-mono font-bold text-[var(--ac)]">{b.code}</td>
-                  <td className="font-semibold text-[var(--ink)]">{b.name}</td>
-                  <td>{b.city}</td>
-                  <td className="font-mono">{b.locode}</td>
-                  <td><span className="tag">{b.currency}</span></td>
-                  <td><span className="tag t-ok">Active</span></td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{b.code}</td>
+                  <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{b.name}</td>
+                  <td className="py-2.5 px-3">{b.city}</td>
+                  <td className="py-2.5 px-3 font-mono">{b.locode}</td>
+                  <td className="py-2.5 px-3"><span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)]">{b.currency}</span></td>
+                  <td className="py-2.5 px-3"><span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10">Active</span></td>
                 </tr>
               ))}
             </tbody>
@@ -323,7 +323,7 @@ export const UsersView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleAddUser} className="card grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
+      <form onSubmit={handleAddUser} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
         <label className="text-xs font-semibold text-[var(--mut)]">
           Full Name
           <input
@@ -371,43 +371,43 @@ export const UsersView: React.FC<AdminViewProps> = ({
           />
         </label>
         <div>
-          <button type="submit" className="b w-full py-2 text-sm flex items-center justify-center gap-2">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity w-full py-2 text-sm flex items-center justify-center gap-2">
             <Plus className="w-4 h-4" /> Create User
           </button>
         </div>
       </form>
 
-      <div className="card">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
         <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
           <ShieldCheck className="w-5 h-5 text-[var(--ac)]" /> Enterprise Access Control & Workstations
         </h3>
-        <div className="tw">
-          <table className="w-full text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr>
-                <th>User</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Action</th>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">User</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Email</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Role</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Status</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Action</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--ln)]">
               {users.map(u => (
                 <tr key={u.id}>
-                  <td className="font-semibold text-[var(--ink)]">{u.name}</td>
-                  <td className="font-mono text-xs">{u.email}</td>
-                  <td>
-                    <span className={`tag ${u.role === 'admin' ? 't-r' : u.role === 'finance' ? 't-w' : 't-ok'}`}>
+                  <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{u.name}</td>
+                  <td className="py-2.5 px-3 font-mono text-xs">{u.email}</td>
+                  <td className="py-2.5 px-3">
+                    <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.role === 'admin' ? 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10' : u.role === 'finance' ? 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10' : 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10'}`}>
                       {u.role.toUpperCase()}
                     </span>
                   </td>
-                  <td>
-                    <span className={`tag ${u.active ? 't-ok' : 't-r'}`}>
+                  <td className="py-2.5 px-3">
+                    <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.active ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10'}`}>
                       {u.active ? 'Active' : 'Disabled'}
                     </span>
                   </td>
-                  <td>
+                  <td className="py-2.5 px-3">
                     <button
                       onClick={() => handleResetPass(u)}
                       className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)] flex items-center gap-1"
@@ -432,7 +432,7 @@ export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
   const audit = db.audit || [];
 
   return (
-    <div className="card space-y-4">
+    <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
       <div className="flex justify-between items-center">
         <div>
           <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
@@ -442,30 +442,30 @@ export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
             Tracks all document generations, cargo releases, and financial actions.
           </p>
         </div>
-        <span className="tag t-ok">{audit.length} Logged Events</span>
+        <span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10">{audit.length} Logged Events</span>
       </div>
 
-      <div className="tw">
-        <table className="w-full text-xs">
+      <div className="overflow-x-auto">
+        <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr>
-              <th>Timestamp</th>
-              <th>Operator</th>
-              <th>Action Category</th>
-              <th>Event Parameters & Description</th>
+            <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+              <th className="py-2.5 px-3 font-semibold text-left">Timestamp</th>
+              <th className="py-2.5 px-3 font-semibold text-left">Operator</th>
+              <th className="py-2.5 px-3 font-semibold text-left">Action Category</th>
+              <th className="py-2.5 px-3 font-semibold text-left">Event Parameters & Description</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-[var(--ln)]">
             {audit.map((a, i) => (
               <tr key={i}>
-                <td className="font-mono text-[var(--mut)] whitespace-nowrap">
+                <td className="py-2.5 px-3 font-mono text-[var(--mut)] whitespace-nowrap">
                   {a.at.replace('T', ' ').slice(0, 19)}
                 </td>
-                <td className="font-semibold text-[var(--ink)]">{a.user}</td>
-                <td>
-                  <span className="tag font-mono">{a.action}</span>
+                <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{a.user}</td>
+                <td className="py-2.5 px-3">
+                  <span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)] font-mono">{a.action}</span>
                 </td>
-                <td className="font-mono text-xs">{a.detail}</td>
+                <td className="py-2.5 px-3 font-mono text-xs">{a.detail}</td>
               </tr>
             ))}
           </tbody>
@@ -520,7 +520,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="card space-y-4">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
         <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
           <Palette className="w-5 h-5 text-[var(--ac)]" /> Color Palette & Theme Engine
         </h3>
@@ -562,7 +562,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
         </div>
       </div>
 
-      <div className="card space-y-4">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
         <h3 className="text-base font-bold text-[var(--ink)] m-0">Typography & Interface Font</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {fonts.map(f => (
