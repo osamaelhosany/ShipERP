@@ -21,6 +21,7 @@ import {
 } from '../types/erp';
 import { fromMinor, getRateOfForDate, toMinor } from './calculations';
 import { fmtDate } from './dates';
+import { ensureTaxRates } from './taxRates';
 
 export const BASE_CCY = 'EGP';
 
@@ -193,6 +194,7 @@ export function ensureLedger(db: ShipERPDatabase): ShipERPDatabase {
       created_by: 'system',
     });
   }
+  if (!db.taxrates) db.taxrates = ensureTaxRates(db).taxrates;
   return db;
 }
 

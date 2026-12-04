@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, FeeLogItem, FeeKind, FeeTiming, FeeTariff, Invoice, Booking, BillOfLading } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { toMinor, fromMinor, getRateOfForDate } from '../utils/calculations';
@@ -255,7 +256,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
     currency: tariff.cur || 'USD',
     override_reason: '',
     taxable: tariff.taxable === 'yes',
-    tax_rate: tariff.tax_rate || '14',
+    tax_rate: tariff.tax_rate || vatRateOn(db, today()),
     waived: false,
     waive_reason: '',
     notes: '',
@@ -306,7 +307,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
       currency: f.currency,
       override_reason: f.override_reason || '',
       taxable: !!f.taxable,
-      tax_rate: f.tax_rate || tariff.tax_rate || '14',
+      tax_rate: f.tax_rate || tariff.tax_rate || vatRateOn(db, (f.requested_on || f.created_at || today()).slice(0, 10)),
       waived: !!f.waived,
       waive_reason: f.waive_reason || '',
       notes: f.notes || '',
@@ -1366,7 +1367,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
               </div>
               <div>
                 <label className={labelCls}>VAT rate %</label>
-                <input value={td2.tax_rate || ''} disabled={user.role !== 'admin'} onChange={(e) => setTDraft({ ...td2, tax_rate: e.target.value })} className={`${inputCls} font-mono`} />
+                <input value={td2.tax_rate || ''} disabled={user.role !== 'admin'} onChange={(e) => setTDraft({ ...td2, tax_rate: e.target.value })} className={`${inputCls} font-mono`} placeholder={`From Tax rates (${vatRateOn(db, today())}%)`} />
               </div>
               <div>
                 <label className={labelCls}>Approval above (total)</label>

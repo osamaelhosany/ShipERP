@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import {
   ShipERPDatabase,
   User,
@@ -87,7 +88,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
   const [currency, setCurrency] = useState('EGP');
   const [rate, setRate] = useState('1');
   const [taxable, setTaxable] = useState(true);
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [notes, setNotes] = useState('');
   const [lines, setLines] = useState<VendorBillLine[]>([
     {
@@ -113,6 +114,11 @@ export const BillsView: React.FC<BillsViewProps> = ({
       setRate(matchedRate > 0 ? String(matchedRate) : '1');
     }
   }, [currency, billDate, rates, rateHistory, editingId]);
+
+  // New bills take the VAT rate in force on the bill date (Accounting › Tax rates).
+  useEffect(() => {
+    if (!editingId) setTaxRate(vatRateOn(db, billDate));
+  }, [billDate, db.taxrates, editingId]);
 
   const handleVendorSelect = (id: string, created?: MasterGenericItem) => {
     setVendorId(id);
@@ -151,7 +157,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
     setCurrency(b.currency);
     setRate(b.rate || '1');
     setTaxable(!!b.taxable);
-    setTaxRate(String(b.tax_rate ?? 14));
+    setTaxRate(String(b.tax_rate ?? vatRateOn(db, b.bill_date)));
     setNotes(b.notes || '');
     setLines(b.lines || []);
     setActiveTab('bills');

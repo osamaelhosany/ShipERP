@@ -495,6 +495,24 @@ export interface ChequeBook extends BaseEntity {
   notes?: string;
 }
 
+/** A tax rate the line maintains itself (VAT, income tax, withholding...), valid from a date. */
+export interface TaxRate extends BaseEntity {
+  name: string;
+  kind: 'vat' | 'income' | 'withholding' | 'stamp' | 'other';
+  /** Percent, e.g. "14". */
+  rate: string;
+  /** First day the rate applies (ISO). */
+  from: string;
+  /** Last day it applies (ISO); empty = still in force. */
+  to?: string;
+  /** Ledger account code the tax posts to (optional). */
+  acct_code?: string;
+  /** Default rate of its kind when several apply on the same date. */
+  is_default?: boolean;
+  active: boolean;
+  notes?: string;
+}
+
 export interface FixedAsset extends BaseEntity {
   no: string;
   name: string;
@@ -1150,6 +1168,7 @@ export interface ShipERPDatabase {
   custodies?: Custody[];
   cheques?: Cheque[];
   chequebooks?: ChequeBook[];
+  taxrates?: TaxRate[];
   assets?: FixedAsset[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];

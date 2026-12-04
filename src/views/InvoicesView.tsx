@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
 import { MasterSelect, QuickAddButton } from '../components/MasterForm';
 import {
@@ -61,7 +62,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [rate, setRate] = useState('48.50');
   const [taxable, setTaxable] = useState(false);
   const [docTitle, setDocTitle] = useState<'invoice' | 'statement'>('invoice');
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [lines, setLines] = useState<InvoiceLine[]>([
     { desc: 'Ocean Freight 1 x 40HC', qty: 1, unit: '1750.00', tx: false },
   ]);
@@ -82,6 +83,11 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     }
   }, [currency, invDate, db.rates, db.rate_history, editingId]);
 
+  // New invoices take the VAT rate in force on the invoice date (Accounting › Tax rates).
+  useEffect(() => {
+    if (!editingId) setTaxRate(vatRateOn(db, invDate));
+  }, [invDate, db.taxrates, editingId]);
+
   const resetForm = () => {
     setEditingId(null);
     setInvNo('');
@@ -98,7 +104,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setRate(inv.rate || String(getRateOf(inv.currency, db.rates || [])) || '1');
     setTaxable(!!inv.taxable);
     setDocTitle(inv.doc_title || 'invoice');
-    setTaxRate(String(inv.tax_rate ?? 14));
+    setTaxRate(String(inv.tax_rate ?? vatRateOn(db, inv.created_at)));
     setLines(
       inv.lines || [
         {

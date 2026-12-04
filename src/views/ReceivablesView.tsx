@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { vatRateOn } from '../utils/taxRates';
 import { InvoiceLine, ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { BASE_CCY, LedgerError, fmtMoney, fxRate, isMoneyAccount } from '../utils/ledger';
@@ -224,7 +225,7 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone?:
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('');
   const [taxable, setTaxable] = useState(false);
-  const [taxRate, setTaxRate] = useState('14');
+  const [taxRate, setTaxRate] = useState(() => vatRateOn(db, today()));
   const [reason, setReason] = useState('');
   const [refId, setRefId] = useState('');
   const [lines, setLines] = useState<InvoiceLine[]>([{ desc: '', qty: 1, unit: '', tx: false }]);
@@ -238,7 +239,7 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone?:
     if (inv) {
       setCurrency(inv.currency);
       setTaxable(!!inv.taxable);
-      setTaxRate(String(inv.tax_rate ?? 14));
+      setTaxRate(String(inv.tax_rate ?? vatRateOn(db, date)));
       setRefId(inv.ref_id || '');
     }
   }, [invoiceId]);

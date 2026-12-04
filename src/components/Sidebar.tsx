@@ -62,6 +62,7 @@ export type ViewKey =
   | 'refreport'
   | 'rates'
   | 'taxreports'
+  | 'taxrates'
   | 'finreports'
   | 'invlayout'
   | 'clients'
@@ -130,7 +131,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Keep active department open automatically
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
+    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
@@ -185,6 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'banktx', label: 'Deposits & withdrawals', icon: <Coins className="w-4 h-4" /> },
         { key: 'bankstmt', label: 'Bank statements', icon: <FileText className="w-4 h-4" /> },
         { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" />, section: 'Settings & reports' },
+        { key: 'taxrates', label: 'Tax rates', icon: <Scale className="w-4 h-4" /> },
         { key: 'taxreports', label: 'Tax reports', icon: <Scale className="w-4 h-4" /> },
         { key: 'finreports', label: 'Financial reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'invlayout', label: 'Invoice layout', icon: <Palette className="w-4 h-4" /> },
