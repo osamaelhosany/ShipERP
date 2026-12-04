@@ -10,6 +10,7 @@ import {
 } from './types/erp';
 import { loadDatabase, saveDatabase, subscribeToDb } from './services/db';
 import { applyFont } from './utils/appearance';
+import { BookingLayoutDoc, BlLayoutDoc, ManifestLayoutDoc, layoutsFor } from './components/documents/PrintLayoutDocs';
 
 // Navigation & Layout
 import { Header } from './components/Header';
@@ -163,7 +164,8 @@ export default function App() {
     setPrintDoc({
       title: `Booking Confirmation Advice — ${booking.no}`,
       content: (
-        <BookingConfirmationDoc
+        <BookingLayoutDoc
+          layout={layoutsFor(db).booking}
           booking={booking}
           bl={bl}
           brand={db.brand}
@@ -180,8 +182,10 @@ export default function App() {
     setPrintDoc({
       title: `Bill of Lading — ${bl.no} ${mode === 'copy' ? `(Copy #${copyNo || 1})` : ''}`,
       content: (
-        <BillOfLadingDoc
+        <BlLayoutDoc
+          layout={layoutsFor(db).bl}
           bl={bl}
+          booking={db.bookings.find((b) => b.id === bl.booking_id)}
           brand={db.brand}
           branch={branch}
           ucrNo={ucr}
@@ -224,13 +228,27 @@ export default function App() {
     setPrintDoc({
       title: `${isDg ? 'Dangerous Goods' : 'Sea Cargo'} Manifest — ${voyageKey}`,
       content: (
-        <ManifestDoc
-          voyageKey={voyageKey}
-          bls={voyageBls}
-          isDgOnly={isDg}
-          voyData={db.voy?.[voyageKey]}
-          brand={db.brand}
-        />
+        isDg ? (
+          <ManifestDoc
+            voyageKey={voyageKey}
+            bls={voyageBls}
+            isDgOnly
+            voyData={db.voy?.[voyageKey]}
+            brand={db.brand}
+          />
+        ) : (
+          <ManifestLayoutDoc
+            layout={layoutsFor(db).manifest}
+            voyageKey={voyageKey}
+            bls={voyageBls}
+            bookings={db.bookings}
+            acids={db.acids}
+            invoices={db.invoices}
+            voyData={db.voy?.[voyageKey]}
+            brand={db.brand}
+            branch={db.branches.find((b) => b.id === voyageBls[0]?.branch_id)}
+          />
+        )
       ),
     });
   };

@@ -3,9 +3,11 @@ import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
 import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
 import { applyFont } from '../utils/appearance';
+import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
+import { resolveLayouts, type LayoutKey, type PrintLayouts } from '../utils/printData';
 import { 
   Building2, GitBranch, ShieldCheck, History, Palette, 
-  Plus, KeyRound, Check, RefreshCw
+  Plus, KeyRound, Check, RefreshCw, Printer
 } from 'lucide-react';
 
 interface AdminViewProps {
@@ -481,10 +483,24 @@ export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
    5. APPEARANCE & THEMES VIEW
 ---------------------------------------------------- */
 export const AppearanceView: React.FC<AdminViewProps> = ({
+  db,
   user,
+  onSaveDb,
   onNotify,
   onThemeChange,
 }) => {
+  const layouts = resolveLayouts(db.print_layouts);
+  const docGroups: Array<{ key: keyof PrintLayouts; title: string; hint: string }> = [
+    { key: 'booking', title: 'Booking confirmation', hint: 'Printed from Bookings > Print confirmation.' },
+    { key: 'bl', title: 'Bill of lading / sea waybill', hint: 'Used for drafts, originals and copies. Containers and seals come from the booking container list.' },
+    { key: 'manifest', title: 'Cargo manifest', hint: 'Landscape A4. The dangerous goods manifest keeps its own IMDG format.' },
+  ];
+  const handleSelectLayout = (doc: keyof PrintLayouts, key: LayoutKey) => {
+    onSaveDb({ ...db, print_layouts: { ...layouts, [doc]: key } });
+    const name = LAYOUT_OPTIONS[doc].find((o) => o.key === key)?.name || key;
+    if (onNotify) onNotify(`${docGroups.find((g) => g.key === doc)?.title} will print with layout ${key}: ${name}`);
+  };
+
   const rawTheme = localStorage.getItem('shiperp.theme') || user.prefs?.theme || 'ocean';
   const currentTheme = rawTheme === 'harbor' ? 'harbor' : 'ocean';
   const currentFont = localStorage.getItem('shiperp.font') || user.prefs?.font || 'system';
@@ -573,6 +589,57 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
             </button>
           ))}
         </div>
+      </div>
+
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-5">
+        <div>
+          <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
+            <Printer className="w-5 h-5 text-[var(--ac)]" /> Document Print Layouts
+          </h3>
+          <p className="text-xs text-[var(--mut)] mt-1 mb-0">
+            Choose how each document prints for the whole company. All layouts are A4 and use the logo and details from Company Profile.
+          </p>
+        </div>
+        {docGroups.map((g) => (
+          <div key={g.key} className="space-y-2">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h4 className="text-sm font-bold text-[var(--ink)] m-0">{g.title}</h4>
+              <span className="text-[11px] text-[var(--mut)]">{g.hint}</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {LAYOUT_OPTIONS[g.key].map((o) => {
+                const active = layouts[g.key] === o.key;
+                return (
+                  <button
+                    key={o.key}
+                    onClick={() => handleSelectLayout(g.key, o.key)}
+                    aria-pressed={active}
+                    className={`p-3 rounded-xl border text-left transition cursor-pointer flex gap-3 items-start ${
+                      active
+                        ? 'border-[var(--ac)] ring-2 ring-[var(--ac)]/40 bg-[var(--sf)]'
+                        : 'border-[var(--ln)] bg-[var(--sf)] hover:border-[var(--mut)]'
+                    }`}
+                  >
+                    <span
+                      className={`shrink-0 w-7 h-7 rounded-lg grid place-items-center text-xs font-black ${
+                        active ? 'bg-[var(--ac)] text-[var(--onac)]' : 'bg-[var(--ln)] text-[var(--ink)]'
+                      }`}
+                    >
+                      {o.key}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                        {o.name}
+                        {active && <Check className="w-3.5 h-3.5 text-[var(--ac)]" />}
+                      </span>
+                      <span className="block text-[11px] text-[var(--mut)] mt-0.5 leading-snug">{o.desc}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   );
