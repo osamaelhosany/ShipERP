@@ -3,6 +3,7 @@ import { ShipERPDatabase, User } from '../types/erp';
 import { ViewKey } from '../components/Sidebar';
 import { fromMinor, toMinor, calculateLinerFreight, calculateCharterFreight, calculateTeu } from '../utils/calculations';
 import { Package, FileText, Receipt, AlertTriangle, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
+import { fmtDate, isoDay } from '../utils/dates';
 
 interface DashboardViewProps {
   db: ShipERPDatabase;
@@ -86,7 +87,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               Welcome back, {user.name.split(' ')[0]}
             </h2>
             <p className="text-sm text-white/80 mt-1 max-w-xl">
-              {new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {new Date().toLocaleDateString('en-GB', { weekday: 'long' })}, {fmtDate(isoDay())}
               {' — '}
               {selectedBranch === 'all'
                 ? 'All operating branches'
@@ -254,7 +255,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <span className="font-medium text-[var(--ink)]">{item.detail}</span>
               </div>
               <div className="text-[11px] text-[var(--mut)]">
-                {item.user} &bull; {item.at.slice(0, 16).replace('T', ' ')}
+                {item.user} &bull; {fmtDate(item.at)}
               </div>
             </div>
           ))}

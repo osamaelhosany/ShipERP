@@ -19,6 +19,8 @@ import { ReceiptForm } from './ReceivablesView';
 import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/receivables';
 import { fmtMoney } from '../utils/ledger';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface InvoicesViewProps {
   db: ShipERPDatabase;
@@ -322,8 +324,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Invoice Date (FX Lookup)</label>
-              <input
-                type="date"
+              <DateInput
                 value={invDate}
                 onChange={(e) => setInvDate(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
@@ -595,11 +596,11 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       {inv.status}
                     </span>
                     {inv.paid_on && (
-                      <div className="text-[9px] text-[var(--mut)]">on {inv.paid_on}</div>
+                      <div className="text-[9px] text-[var(--mut)]">on {fmtDate(inv.paid_on)}</div>
                     )}
                   </td>
                   <td className="py-3 px-3 text-[var(--mut)] font-mono">
-                    {inv.created_at.slice(0, 10)}
+                    {fmtDate(inv.created_at)}
                   </td>
                   <td className="py-3 px-3 text-right">
                     <div className="flex items-center justify-end gap-1.5 flex-wrap">

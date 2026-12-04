@@ -43,6 +43,7 @@ import {
   X,
   FileCheck,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
 
 interface BookingsViewProps {
   db: ShipERPDatabase;
@@ -1015,10 +1016,10 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               <MasterSelect {...masterProps} category="ports" value={pod} onChange={setPod} className={bkInput} />
             </BF>
             <BF label="Est. arrival at POL">
-              <input type="datetime-local" value={etaPol} onChange={(e) => setEtaPol(e.target.value)} className={bkInput} />
+              <DateInput value={etaPol} onChange={(e) => setEtaPol(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Est. departure from POL">
-              <input type="datetime-local" value={etdPol} onChange={(e) => setEtdPol(e.target.value)} className={bkInput} />
+              <DateInput value={etdPol} onChange={(e) => setEtdPol(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Transhipment port 1">
               <input type="text" value={tr1} onChange={(e) => setTr1(e.target.value)} className={bkInput} />
@@ -1033,7 +1034,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               <input type="text" value={terminalPod} onChange={(e) => setTerminalPod(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Est. arrival at POD">
-              <input type="datetime-local" value={etaPod} onChange={(e) => setEtaPod(e.target.value)} className={bkInput} />
+              <DateInput value={etaPod} onChange={(e) => setEtaPod(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Final destination">
               <input type="text" value={finalDest} onChange={(e) => setFinalDest(e.target.value)} className={bkInput} />
@@ -1118,22 +1119,22 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               <input type="text" value={gateIn} onChange={(e) => setGateIn(e.target.value)} className={bkInput} />
             </BF>
             <BF label="First receiving (gate-in)">
-              <input type="datetime-local" value={firstReceiving} onChange={(e) => setFirstReceiving(e.target.value)} className={bkInput} />
+              <DateInput value={firstReceiving} onChange={(e) => setFirstReceiving(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Cut-off dry">
-              <input type="datetime-local" value={cutoffDry} onChange={(e) => setCutoffDry(e.target.value)} className={bkInput} />
+              <DateInput value={cutoffDry} onChange={(e) => setCutoffDry(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Cut-off reefer">
-              <input type="datetime-local" value={cutoffReefer} onChange={(e) => setCutoffReefer(e.target.value)} className={bkInput} />
+              <DateInput value={cutoffReefer} onChange={(e) => setCutoffReefer(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Haz / IMO cut-off">
-              <input type="datetime-local" value={hazCutoff} onChange={(e) => setHazCutoff(e.target.value)} className={bkInput} />
+              <DateInput value={hazCutoff} onChange={(e) => setHazCutoff(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Shipping instructions cut-off">
-              <input type="datetime-local" value={siCutoff} onChange={(e) => setSiCutoff(e.target.value)} className={bkInput} />
+              <DateInput value={siCutoff} onChange={(e) => setSiCutoff(e.target.value)} className={bkInput} />
             </BF>
             <BF label="VGM (SOLAS) cut-off">
-              <input type="datetime-local" value={vgmCutoff} onChange={(e) => setVgmCutoff(e.target.value)} className={bkInput} />
+              <DateInput value={vgmCutoff} onChange={(e) => setVgmCutoff(e.target.value)} className={bkInput} />
             </BF>
           </BkSection>
 

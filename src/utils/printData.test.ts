@@ -32,8 +32,8 @@ test('formatting helpers', () => {
   assert.equal(esc('<a href="x">&\''), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
   assert.equal(fmtContainer('selu4821900'), 'SELU 482190 0');
   assert.equal(fmtContainer('TBA'), 'TBA');
-  assert.equal(fmtDate('2026-12-13T18:00'), '13 Dec 2026 18:00');
-  assert.equal(fmtDate('2026-01-05'), '5 Jan 2026');
+  assert.equal(fmtDate('2026-12-13T18:00'), '13/12/2026');
+  assert.equal(fmtDate('2026-01-05'), '05/01/2026');
   assert.deepEqual(splitPort('EGALY Alexandria'), { code: 'EGALY', name: 'Alexandria' });
   assert.equal(teuOf('22G1'), 1);
   assert.equal(teuOf('45R1'), 2);

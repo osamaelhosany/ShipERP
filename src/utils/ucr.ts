@@ -27,6 +27,7 @@ import type {
   ContainerMove,
 } from '../types/erp';
 import { isEgyptPort, validateAcid } from './nafeza';
+import { fmtDate } from './dates';
 
 export const UCR_RULES = {
   /** WCO maximum length of a UCR. */
@@ -331,12 +332,12 @@ export function ucrCsv(rows: Array<{ u: UcrItem; l: UcrLinks; stage: UcrStage; i
       l.bls.map((b) => b.no).join(' '),
       [...new Set([...l.acids.map((a) => a.acid), ...l.bls.map((b) => b.acid_no || '')].filter(Boolean))].join(' '),
       u.decl_no,
-      u.decl_date,
+      fmtDate(u.decl_date),
       u.customs_office,
       l.containers.map((c) => c.no).join(' '),
       l.invoices.map((i) => i.no).join(' '),
       issues.map((i) => i.msg).join('; '),
-      u.created_at?.slice(0, 10),
+      fmtDate(u.created_at),
     ]
       .map(csvCell)
       .join(',')

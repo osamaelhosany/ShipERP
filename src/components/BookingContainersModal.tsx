@@ -16,6 +16,8 @@ import {
 import { logAudit, nowIso, uid } from '../services/db';
 import { checkContainerNo } from '../utils/siFields';
 import { MasterSelect } from './MasterForm';
+import { DateInput } from './DateInput';
+import { fmtDate, isDayPast } from '../utils/dates';
 
 interface Props {
   booking: Booking;
@@ -189,7 +191,7 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
   const overBooked = booking.cargo_mode === 'fcl' && rows.length > (booking.qty || 0);
   const vgmComplete = rows.length > 0 && rows.every((r) => n(r.vgm_weight_kg) > 0);
   const cutoff = booking.vgm_cutoff ? new Date(booking.vgm_cutoff) : null;
-  const cutoffPassed = !!cutoff && !isNaN(cutoff.getTime()) && cutoff.getTime() < Date.now();
+  const cutoffPassed = !!cutoff && !isNaN(cutoff.getTime()) && isDayPast(booking.vgm_cutoff);
 
   const changeMethod = (m: VgmSubmission['method']) => {
     setMethod(m);
@@ -265,10 +267,10 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
               {booking.cargo_mode === 'fcl' ? `${booking.qty} x ${booking.container_type}` : `LCL ${booking.cbm} CBM`}
               {booking.vgm_cutoff && (
                 <span className={cutoffPassed && !vgmComplete ? 'font-bold text-[var(--rd)]' : ''}>
-                  {` · VGM cut-off ${booking.vgm_cutoff.replace('T', ' ')}${cutoffPassed && !vgmComplete ? ' (passed, VGM missing)' : ''}`}
+                  {` · VGM cut-off ${fmtDate(booking.vgm_cutoff)}${cutoffPassed && !vgmComplete ? ' (passed, VGM missing)' : ''}`}
                 </span>
               )}
-              {booking.cutoff_dry && ` · Dry cut-off ${booking.cutoff_dry.replace('T', ' ')}`}
+              {booking.cutoff_dry && ` · Dry cut-off ${fmtDate(booking.cutoff_dry)}`}
             </p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer">
@@ -304,7 +306,7 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                 <input value={release.depot} onChange={(e) => setRelease({ ...release, depot: e.target.value })} className={`${cls} border-[var(--ln)]`} />
               </Field>
               <Field label="Valid until">
-                <input type="date" value={release.valid_until || ''} onChange={(e) => setRelease({ ...release, valid_until: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+                <DateInput value={release.valid_until || ''} onChange={(e) => setRelease({ ...release, valid_until: e.target.value })} className={`${cls} border-[var(--ln)]`} />
               </Field>
             </div>
           </section>
@@ -353,7 +355,7 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                 </thead>
                 <tbody>
                   {rows.map((r, i) => {
-                    const stamp = [r.picked_up_at && `Picked up ${r.picked_up_at.replace('T', ' ')}`, r.gated_in_at && `Gated in ${r.gated_in_at.replace('T', ' ')}`]
+                    const stamp = [r.picked_up_at && `Picked up ${fmtDate(r.picked_up_at)}`, r.gated_in_at && `Gated in ${fmtDate(r.gated_in_at)}`]
                       .filter(Boolean)
                       .join(' · ');
                     return (
@@ -491,7 +493,7 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                 </select>
               </Field>
               <Field label="Date of weighing / declaration *" error={err('vgmDate')}>
-                <input type="date" value={vgmDate} onChange={(e) => setVgmDate(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+                <DateInput value={vgmDate} onChange={(e) => setVgmDate(e.target.value)} className={`${cls} border-[var(--ln)]`} />
               </Field>
               <Field label="VGM status">
                 <div className={`px-2 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-bold ${vgmComplete ? 'text-[var(--ok)]' : 'text-[var(--ac2)]'}`}>

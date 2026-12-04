@@ -7,6 +7,7 @@
  * Pure functions only, so they can be unit tested with `npx tsx --test`.
  */
 import type { AcidRecord, BillOfLading, Invoice } from '../types/erp';
+import { fmtDate } from './dates';
 
 export const NAFEZA_RULES = {
   /** E-manifest must reach ECA through Nafeza at least 48h before berthing at the Egyptian port. */
@@ -165,7 +166,7 @@ export function acidChecks(rec: AcidRecord | undefined, bl: BillOfLading | undef
       // Records made before the verification log existed count as verified once they reached "verified" or later.
       ok: check ? check.result === 'valid' : !!rec && (!!rec.verified_on || ['verified', 'on_bl', 'manifest_submitted', 'accepted', 'cleared'].includes(rec.status)),
       detail: check
-        ? `${check.result.toUpperCase()} on ${check.at.slice(0, 16).replace('T', ' ')}${check.request_id ? ` · req ${check.request_id}` : ''}`
+        ? `${check.result.toUpperCase()} on ${fmtDate(check.at)}${check.request_id ? ` · req ${check.request_id}` : ''}`
         : rec?.verified_on
           ? `Verified ${rec.verified_on} (no request id recorded)`
           : 'No verification recorded',

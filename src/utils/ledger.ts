@@ -20,6 +20,7 @@ import {
   SystemAccountKey,
 } from '../types/erp';
 import { fromMinor, getRateOfForDate, toMinor } from './calculations';
+import { fmtDate } from './dates';
 
 export const BASE_CCY = 'EGP';
 
@@ -254,7 +255,7 @@ export function buildLines(db: ShipERPDatabase, date: string, inputs: LineInput[
       if (acc.is_group) throw new LedgerError(`"${acc.name}" is a group account and cannot take postings.`);
       const ccy = l.currency || acc.currency || BASE_CCY;
       const rate = l.rate !== undefined && parseFloat(String(l.rate)) > 0 ? parseFloat(String(l.rate)) : fxRate(db, ccy, date);
-      if (ccy !== BASE_CCY && !(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${date}.`);
+      if (ccy !== BASE_CCY && !(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${fmtDate(date)}.`);
       const amt = Math.abs(toMinor(l.amount));
       const base = l.baseAmount !== undefined ? Math.abs(toMinor(l.baseAmount)) : baseMinor(fromMinor(amt), rate);
       const line: JournalLine = {

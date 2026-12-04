@@ -22,6 +22,8 @@ import {
   trialBalance,
 } from '../utils/ledger';
 import { Edit3, Plus, Trash2, X, Search, RotateCcw, ChevronDown, ChevronRight, Lock } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 export interface LedgerPanelProps {
   db: ShipERPDatabase;
@@ -580,7 +582,7 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <label className={labelCls}>
               Date
-              <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} required />
+              <DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} required />
             </label>
             <label className={`${labelCls} sm:col-span-2`}>
               Narration *
@@ -724,7 +726,7 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
                     <tr className="hover:bg-[var(--ln)]/15 cursor-pointer" onClick={() => setOpen(isOpen ? null : j.id)}>
                       <td className="px-1 text-[var(--mut)]">{isOpen ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}</td>
                       <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{j.no}</td>
-                      <td className="py-2.5 px-3">{j.date}</td>
+                      <td className="py-2.5 px-3">{fmtDate(j.date)}</td>
                       <td className="py-2.5 px-3">
                         {SOURCE_LABELS[j.source] || j.source}
                         {j.source_no && <span className="text-[var(--mut)] font-mono"> · {j.source_no}</span>}
@@ -783,7 +785,7 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
                             </tbody>
                           </table>
                           <div className="text-[10px] text-[var(--mut)] mt-1">
-                            Posted by {j.created_by} on {j.created_at.slice(0, 16).replace('T', ' ')}
+                            Posted by {j.created_by} on {fmtDate(j.created_at)}
                             {j.reverse_reason ? ` · Reversed: ${j.reverse_reason}` : ''}
                           </div>
                         </td>
@@ -816,11 +818,11 @@ export const TrialBalancePanel: React.FC<LedgerPanelProps> = ({ db, selectedBran
         <div className="flex flex-wrap items-end gap-3 text-xs">
           <label className={labelCls}>
             From
-            <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
+            <DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} />
           </label>
           <label className={labelCls}>
             To
-            <input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
+            <DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} />
           </label>
           <label className="flex items-center gap-2 pb-2 cursor-pointer">
             <input type="checkbox" checked={hideZero} onChange={(e) => setHideZero(e.target.checked)} /> Hide zero balances

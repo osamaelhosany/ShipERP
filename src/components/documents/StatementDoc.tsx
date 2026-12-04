@@ -2,6 +2,7 @@ import React from 'react';
 import { Invoice, CompanyBrand } from '../../types/erp';
 import { fromMinor, toMinor } from '../../utils/calculations';
 import { DocHeader } from './MaritimeDocuments';
+import { fmtDate, isoDay } from '../../utils/dates';
 
 interface StatementDocProps {
   title: string;
@@ -47,10 +48,10 @@ export const StatementDoc: React.FC<StatementDocProps> = ({
         <div className="col-span-5 bx p-2">
           <small>Statement Reporting Period</small>
           <div className="font-mono">
-            {startDate || 'All records'} &rarr; {endDate || new Date().toISOString().slice(0, 10)}
+            {fmtDate(startDate) || 'All records'} &rarr; {fmtDate(endDate || isoDay())}
           </div>
           <div className="text-[10px] text-gray-500 mt-0.5">
-            Generated: {new Date().toLocaleDateString()}
+            Generated: {fmtDate(isoDay())}
           </div>
         </div>
       </div>
@@ -140,7 +141,7 @@ export const StatementDoc: React.FC<StatementDocProps> = ({
 
                   return (
                     <tr key={idx} className="hover:bg-gray-50 border-b border-black">
-                      <td className="border border-black p-1.5 font-mono text-[11px]">{row.date}</td>
+                      <td className="border border-black p-1.5 font-mono text-[11px]">{fmtDate(row.date)}</td>
                       <td className="border border-black p-1.5 font-mono font-bold">{row.docNo}</td>
                       <td className="border border-black p-1.5">{row.desc}</td>
                       <td className="border border-black p-1.5 text-right font-mono">

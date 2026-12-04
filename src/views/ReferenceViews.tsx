@@ -21,6 +21,8 @@ import { ViewKey } from '../components/Sidebar';
 import {
   FolderKanban, BarChart3, Plus, X, Link2, RefreshCw, Trash2, Printer, Download, ChevronDown, ChevronRight, Percent,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface RefViewProps {
   db: ShipERPDatabase;
@@ -495,9 +497,9 @@ const ReferenceDetail: React.FC<{
             </div>
             <div className="p-4 rounded-xl border border-[var(--ln)] space-y-2">
               <h4 className="text-sm font-bold text-[var(--ink)]">Financial documents</h4>
-              <DocList title="Customer invoices" rows={p.links.invoices.map((i) => [i.no, (i.created_at || '').slice(0, 10), `${i.currency} ${i.subtotal || i.amount}`, fromMinor(docToEgp(db, i.subtotal || i.amount, i.currency, i.rate, i.created_at)), i.status])} />
-              <DocList title="Vendor bills" rows={p.links.bills.map((b) => [`${b.no} · ${b.vendor}`, b.bill_date, `${b.currency} ${b.subtotal || b.amount}`, fromMinor(docToEgp(db, b.subtotal || b.amount, b.currency, b.rate, b.bill_date)), b.status])} />
-              <DocList title="Direct costs" rows={p.links.costs.map((c) => [`${c.category} · ${c.vendor}`, c.date, `${c.currency} ${c.amount}`, fromMinor(costRecordEgp(db, c)), bkNo(c.booking_id) || 'ref'])} />
+              <DocList title="Customer invoices" rows={p.links.invoices.map((i) => [i.no, fmtDate(i.created_at), `${i.currency} ${i.subtotal || i.amount}`, fromMinor(docToEgp(db, i.subtotal || i.amount, i.currency, i.rate, i.created_at)), i.status])} />
+              <DocList title="Vendor bills" rows={p.links.bills.map((b) => [`${b.no} · ${b.vendor}`, fmtDate(b.bill_date), `${b.currency} ${b.subtotal || b.amount}`, fromMinor(docToEgp(db, b.subtotal || b.amount, b.currency, b.rate, b.bill_date)), b.status])} />
+              <DocList title="Direct costs" rows={p.links.costs.map((c) => [`${c.category} · ${c.vendor}`, fmtDate(c.date), `${c.currency} ${c.amount}`, fromMinor(costRecordEgp(db, c)), bkNo(c.booking_id) || 'ref'])} />
             </div>
           </section>
 
@@ -662,7 +664,7 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
   const saveDefaults = () => onSaveDb({ ...db, rpt: { ...(db.rpt || {}), oh: overheadPct, tax: taxPct } });
 
   const filterText = [
-    `Sailing/open date ${fromDate || 'inception'} to ${toDate || 'present'}`,
+    `Sailing/open date ${fmtDate(fromDate) || 'inception'} to ${fmtDate(toDate) || 'present'}`,
     customerF && `Customer "${customerF}"`,
     voyageF && `Voyage ${voyageF}`,
     branchF !== 'all' ? `Branch ${db.branches.find((b) => b.id === branchF)?.code || branchF}` : 'All branches',
@@ -676,13 +678,13 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
     const out: Array<Array<string | number>> = [[`Reference profitability (${cur}, net of VAT)`], [filterText], [], head];
     rows.forEach((p) => {
       out.push([
-        'Reference', p.ref.no, '', p.date, p.ref.customer, p.links.voyages.map((v) => `${v.vessel} ${v.voyage_no}`).join('; '),
+        'Reference', p.ref.no, '', fmtDate(p.date), p.ref.customer, p.links.voyages.map((v) => `${v.vessel} ${v.voyage_no}`).join('; '),
         p.links.bls.map((b) => b.no).join('; '), p.links.containers.length, fmt(p.rev.freight), fmt(p.revenue), fmt(p.cost), fmt(p.gross),
         fmt(p.commission), fmt(p.extra), fmt(p.overhead), fmt(p.tax), fmt(p.net), p.marginPct.toFixed(1), p.ref.status,
       ]);
       p.shipments.forEach((s) => {
         out.push([
-          'Shipment', p.ref.no, s.booking.no, (s.booking.etd_pol || s.booking.created_at || '').slice(0, 10), s.booking.customer, `${s.booking.vessel} ${s.booking.voyage_no}`,
+          'Shipment', p.ref.no, s.booking.no, fmtDate(s.booking.etd_pol || s.booking.created_at), s.booking.customer, `${s.booking.vessel} ${s.booking.voyage_no}`,
           s.bls.map((b) => b.no).join('; '), s.containers.join(' '), fmt(s.rev.freight), fmt(s.revenue), fmt(s.cost), fmt(s.gross),
           fmt(s.commission), '', '', '', fmt(s.net), s.marginPct.toFixed(1), s.booking.status,
         ]);
@@ -748,8 +750,8 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
   return (
     <div className="space-y-4">
       <div className="p-4 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-3 items-end text-xs">
-        <label className="font-semibold text-[var(--mut)]">From<input type="date" className={smallInput} value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></label>
-        <label className="font-semibold text-[var(--mut)]">To<input type="date" className={smallInput} value={toDate} onChange={(e) => setToDate(e.target.value)} /></label>
+        <label className="font-semibold text-[var(--mut)]">From<DateInput className={smallInput} value={fromDate} onChange={(e) => setFromDate(e.target.value)} /></label>
+        <label className="font-semibold text-[var(--mut)]">To<DateInput className={smallInput} value={toDate} onChange={(e) => setToDate(e.target.value)} /></label>
         <label className="font-semibold text-[var(--mut)]">Customer<input className={smallInput} value={customerF} onChange={(e) => setCustomerF(e.target.value)} placeholder="Any" /></label>
         <label className="font-semibold text-[var(--mut)]">Voyage
           <select className={smallInput} value={voyageF} onChange={(e) => setVoyageF(e.target.value)}>
@@ -832,7 +834,7 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
                   <td className="py-2 px-2 font-mono font-bold text-[var(--ac)] whitespace-nowrap">
                     {expanded[p.ref.id] ? <ChevronDown className="w-3 h-3 inline" /> : <ChevronRight className="w-3 h-3 inline" />} {p.ref.no}
                   </td>
-                  <td className="py-2 px-2 font-mono">{p.date}</td>
+                  <td className="py-2 px-2 font-mono">{fmtDate(p.date)}</td>
                   <td className="py-2 px-2 font-semibold">{p.ref.customer}</td>
                   <td className="py-2 px-2">{p.links.bookings.length}</td>
                   <td className="py-2 px-2 text-right font-mono">{fmt(p.rev.freight)}</td>
@@ -851,7 +853,7 @@ export const RefReportView: React.FC<RefViewProps> = ({ db, user, selectedBranch
                     {p.shipments.map((s) => (
                       <tr key={s.booking.id} className="bg-[var(--bg)]/40 text-[11px]">
                         <td className="py-1.5 px-2 pl-7 font-mono">{s.booking.no}</td>
-                        <td className="py-1.5 px-2 font-mono">{(s.booking.etd_pol || '').slice(0, 10)}</td>
+                        <td className="py-1.5 px-2 font-mono">{fmtDate(s.booking.etd_pol)}</td>
                         <td className="py-1.5 px-2">{s.booking.vessel} {s.booking.voyage_no}</td>
                         <td className="py-1.5 px-2 font-mono">{s.bls.map((b) => b.no).join(', ') || '—'} · {s.containers.length} ctr</td>
                         <td className="py-1.5 px-2 text-right font-mono">{fmt(s.rev.freight)}</td>

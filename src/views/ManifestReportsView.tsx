@@ -10,6 +10,8 @@ import {
   ManifestBreakdownRow,
   ManifestSummary,
 } from '../utils/manifest';
+import { DateInput } from '../components/DateInput';
+import { fmtDate, fmtDateOr } from '../utils/dates';
 
 interface ManifestReportsViewProps {
   db: ShipERPDatabase;
@@ -90,7 +92,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
   const exportCsv = () => {
     const head = ['Vessel / Voyage', 'Status', 'Date', 'Manifest no', 'B/Ls', 'Containers', 'TEU', 'Gross t', 'Net t', 'CBM', 'Prepaid', 'Collect', 'DG', 'Reefer'];
     const lines = rows.map((r) => [
-      r.key, r.status, r.date, r.manifestNo, r.sum.bls, r.sum.containers, r2(r.sum.teu), t(r.sum.gross_kg), t(r.sum.net_kg),
+      r.key, r.status, fmtDate(r.date), r.manifestNo, r.sum.bls, r.sum.containers, r2(r.sum.teu), t(r.sum.gross_kg), t(r.sum.net_kg),
       r.sum.cbm.toFixed(2), r.sum.prepaid, r.sum.collect, r.sum.dg, r.sum.reefer,
     ]);
     const csv = [head, ...lines]
@@ -153,7 +155,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
     <div className="bl max-w-[920px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
       <h2 className="text-lg font-black uppercase m-0 mb-1">{db.brand?.name || 'ShipERP'} — Manifest Cargo Report</h2>
       <p className="text-[11px] text-gray-600 mb-4">
-        Period: {fromDate || 'Inception'} to {toDate || 'Present'} | {includeDrafts ? 'Final and draft manifests' : 'Final manifests only'}
+        Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | {includeDrafts ? 'Final and draft manifests' : 'Final manifests only'}
         {vesselQ ? ` | Vessel filter: ${vesselQ}` : ''}
       </p>
       <table className="w-full border-collapse border border-black mb-4 text-[11px]">
@@ -169,7 +171,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
             <tr key={r.key}>
               <td className="border border-black p-1">{r.key}</td>
               <td className="border border-black p-1 uppercase">{r.status}</td>
-              <td className="border border-black p-1">{r.date}</td>
+              <td className="border border-black p-1">{fmtDate(r.date)}</td>
               <td className="border border-black p-1 text-right">{r.sum.bls}</td>
               <td className="border border-black p-1 text-right">{r.sum.containers}</td>
               <td className="border border-black p-1 text-right">{r2(r.sum.teu)}</td>
@@ -211,11 +213,11 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
         <div className="flex flex-wrap items-end gap-2 text-xs">
           <label className="flex flex-col gap-0.5 text-[10px] text-[var(--mut)] font-semibold">
             From
-            <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
+            <DateInput value={fromDate} onChange={(e) => setFromDate(e.target.value)} className={inputCls} />
           </label>
           <label className="flex flex-col gap-0.5 text-[10px] text-[var(--mut)] font-semibold">
             To
-            <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
+            <DateInput value={toDate} onChange={(e) => setToDate(e.target.value)} className={inputCls} />
           </label>
           <label className="flex flex-col gap-0.5 text-[10px] text-[var(--mut)] font-semibold">
             Vessel / voyage
@@ -288,7 +290,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
                     <span className="text-[10px] font-bold text-amber-600">DRAFT</span>
                   )}
                 </td>
-                <td className="px-3 py-2 font-mono">{r.date || '—'}</td>
+                <td className="px-3 py-2 font-mono">{fmtDateOr(r.date, '—')}</td>
                 <td className="px-3 py-2 font-mono">{r.manifestNo || '—'}</td>
                 <td className="px-3 py-2 text-right font-mono">{r.sum.bls}</td>
                 <td className="px-3 py-2 text-right font-mono">{r.sum.containers}</td>

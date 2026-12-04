@@ -12,6 +12,7 @@ import { fromMinor, toMinor } from './calculations';
 import { ArParty, recordReceipt, voidReceipt } from './receivables';
 import { recordBillPayment, voidBillPayment, Vendor } from './payables';
 import { LedgerError, Posting, accountBalance, fxRate, newId, postEntry, postings, reverseEntry, sysAccount } from './ledger';
+import { fmtDate } from './dates';
 
 /* ------------------------------------------------------------------ bank movements */
 
@@ -310,7 +311,7 @@ export function lockReconciliation(db: ShipERPDatabase, acct: string, date: stri
     txns: (db.txns || []).map((t) => (ids.has(t.id) ? { ...t, rec: recId, rec_on: date } : t)),
     journals: (db.journals || []).map((j) => (j.lines.some((l) => ids.has(l.id)) ? { ...j, lines: j.lines.map((l) => (ids.has(l.id) ? { ...l, rec: recId, rec_on: date } : l)) } : j)),
     acct: (db.acct || []).map((a) => (a.id === acct ? { ...a, stm_date: date, stm_bal: rec.balance } : a)),
-    audit: [{ at: rec.at, user, action: 'bank.reconciled', detail: `${acc?.name || acct} at ${rec.balance} on ${date} (${cleared.length} items)` }, ...(db.audit || [])].slice(0, 200),
+    audit: [{ at: rec.at, user, action: 'bank.reconciled', detail: `${acc?.name || acct} at ${rec.balance} on ${fmtDate(date)} (${cleared.length} items)` }, ...(db.audit || [])].slice(0, 200),
   };
 }
 
@@ -326,6 +327,6 @@ export function undoReconciliation(db: ShipERPDatabase, acct: string, user: stri
     txns: (db.txns || []).map((t) => (t.rec === last.id ? { ...t, rec: undefined, rec_on: undefined } : t)),
     journals: (db.journals || []).map((j) => (j.lines.some((l) => l.rec === last.id) ? { ...j, lines: j.lines.map((l) => (l.rec === last.id ? { ...l, rec: undefined, rec_on: undefined } : l)) } : j)),
     acct: (db.acct || []).map((a) => (a.id === acct ? { ...a, stm_date: prev?.date, stm_bal: prev?.balance } : a)),
-    audit: [{ at: new Date().toISOString(), user, action: 'bank.reconciliation_undone', detail: `${acct} ${last.date}` }, ...(db.audit || [])].slice(0, 200),
+    audit: [{ at: new Date().toISOString(), user, action: 'bank.reconciliation_undone', detail: `${acct} ${fmtDate(last.date)}` }, ...(db.audit || [])].slice(0, 200),
   };
 }

@@ -8,6 +8,7 @@
 import { AccountItem, BillPayment, ShipERPDatabase, VendorBill } from '../types/erp';
 import { fromMinor, toMinor } from './calculations';
 import { BASE_CCY, LedgerError, LineInput, Posting, baseMinor, fxRate, newId, normalizeAccountType, postEntry, postings, reverseEntry, sysAccount } from './ledger';
+import { fmtDate } from './dates';
 
 export interface Vendor {
   id: string;
@@ -136,7 +137,7 @@ export function recordBillPayment(db: ShipERPDatabase, input: PaymentInput, user
   if (amt <= 0) throw new LedgerError('Payment amount must be greater than zero.');
   const ccy = input.currency || acc.currency;
   const rate = parseFloat(input.rate || '') || fxRate(db, ccy, input.date);
-  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${input.date}.`);
+  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${ccy} on ${fmtDate(input.date)}.`);
   const ap = apAccount(db);
   const p = { party_kind: 'vendor' as const, party_id: input.vendor.id, party_name: input.vendor.name };
   const allocs = input.allocations.filter((a) => toMinor(a.amount) > 0);

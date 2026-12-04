@@ -25,6 +25,8 @@ import { PartySelect, TabBar } from './ReceivablesView';
 import { VendorSelect } from './PayablesView';
 import { AccountOptions } from './TreasuryViews';
 import { Edit3, Lock, Plus, Printer, RotateCcw, X } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 export type BankTab = 'banks' | 'reconciliation' | 'cheques' | 'transactions' | 'statements';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -123,7 +125,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
                 <td className="py-2.5 px-3 font-mono text-[11px]">{a.iban || '—'}<div className="text-[var(--mut)]">{a.swift}</div></td>
                 <td className="py-2.5 px-3 font-mono">{a.currency}</td>
                 <td className="py-2.5 px-3 text-right font-mono font-bold">{fmtMoney(accountBalance(db, a).closingFc)}</td>
-                <td className="py-2.5 px-3">{a.stm_date ? `${a.stm_date} at ${a.stm_bal}` : 'Never'}</td>
+                <td className="py-2.5 px-3">{a.stm_date ? `${fmtDate(a.stm_date)} at ${a.stm_bal}` : 'Never'}</td>
                 {canWrite && <td className="py-2.5 px-3 text-right"><button onClick={() => setF({ id: a.id, name: a.name, bank_name: a.bank_name || '', branch: a.description || '', iban: a.iban || '', swift: a.swift || '', currency: a.currency, opening: a.opening || '0.00', code: a.code || '' })} className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button></td>}
               </tr>
             ))}
@@ -162,7 +164,7 @@ const ReconciliationPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
       <div className={`${cardCls} space-y-4`}>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <label className={`${labelCls} sm:col-span-2`}>Bank / cash account<select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
-          <label className={labelCls}>Statement date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
+          <label className={labelCls}>Statement date<DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
           <label className={labelCls}>Statement ending balance<input type="number" step="0.01" value={bal} onChange={(e) => setBal(e.target.value)} className={`${inputCls} font-mono`} placeholder="From the bank statement" /></label>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -187,7 +189,7 @@ const ReconciliationPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
         )}
       </div>
       <div className={cardCls}>
-        <h3 className="text-base font-bold text-[var(--ink)] mt-0 mb-3">Unreconciled items up to {date} ({rows.length})</h3>
+        <h3 className="text-base font-bold text-[var(--ink)] mt-0 mb-3">Unreconciled items up to {fmtDate(date)} ({rows.length})</h3>
         <table className="w-full text-left text-xs border-collapse">
           <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Cleared</th><th className={thCls}>Date</th><th className={thCls}>Voucher</th><th className={thCls}>Source</th><th className={thCls}>Description</th><th className={`${thCls} text-right`}>Deposit</th><th className={`${thCls} text-right`}>Payment</th></tr></thead>
           <tbody className="divide-y divide-[var(--ln)]">
@@ -195,7 +197,7 @@ const ReconciliationPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
             {rows.map((p) => (
               <tr key={p.id} className={p.cleared ? 'bg-emerald-500/5' : ''}>
                 <td className="py-2 px-3"><input type="checkbox" checked={!!p.cleared} disabled={!canWrite} onChange={() => onSaveDb(toggleCleared(db, p.id))} /></td>
-                <td className="py-2 px-3">{p.date}</td>
+                <td className="py-2 px-3">{fmtDate(p.date)}</td>
                 <td className="py-2 px-3 font-mono">{p.no}</td>
                 <td className="py-2 px-3">{SOURCE_LABELS[p.source] || p.source}</td>
                 <td className="py-2 px-3">{[p.party_name, p.memo].filter(Boolean).join(' · ')}</td>
@@ -209,7 +211,7 @@ const ReconciliationPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
       <div className={cardCls}>
         <div className="flex items-center justify-between mb-3"><h3 className="text-base font-bold text-[var(--ink)] m-0">Reconciliation history</h3>{canWrite && history.length > 0 && <button onClick={() => run(() => { onSaveDb(undoReconciliation(db, acct, user.email)); onNotify?.('Last reconciliation undone.'); })} className={btnGhost}><RotateCcw className="w-3 h-3 inline" /> Undo last</button>}</div>
         <table className="w-full text-left text-xs"><thead><tr className="text-[var(--mut)]"><th className={thCls}>Statement date</th><th className={`${thCls} text-right`}>Balance</th><th className={`${thCls} text-center`}>Items</th><th className={thCls}>Locked at</th></tr></thead>
-          <tbody>{history.map((r) => <tr key={r.id}><td className="py-1.5 px-3">{r.date}</td><td className="py-1.5 px-3 text-right font-mono">{r.balance}</td><td className="py-1.5 px-3 text-center">{r.n}</td><td className="py-1.5 px-3">{r.at.slice(0, 16).replace('T', ' ')}</td></tr>)}{history.length === 0 && <tr><td colSpan={4} className="py-3 px-3 text-[var(--mut)] italic">No reconciliations yet.</td></tr>}</tbody>
+          <tbody>{history.map((r) => <tr key={r.id}><td className="py-1.5 px-3">{fmtDate(r.date)}</td><td className="py-1.5 px-3 text-right font-mono">{r.balance}</td><td className="py-1.5 px-3 text-center">{r.n}</td><td className="py-1.5 px-3">{r.at.slice(0, 16).replace('T', ' ')}</td></tr>)}{history.length === 0 && <tr><td colSpan={4} className="py-3 px-3 text-[var(--mut)] italic">No reconciliations yet.</td></tr>}</tbody>
         </table>
       </div>
     </div>
@@ -308,8 +310,8 @@ const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, on
             )}
             {kind === 'received' && <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => { setF({ ...f, currency: e.target.value }); setAlloc({}); }} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</select></label>}
             <label className={labelCls}>Amount *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} placeholder={allocTotal ? fromMinor(allocTotal) : ''} /></label>
-            <label className={labelCls}>Cheque date<input type="date" value={f.issue_date} onChange={(e) => setF({ ...f, issue_date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Due date (post-dated)<input type="date" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
+            <label className={labelCls}>Cheque date<DateInput value={f.issue_date} onChange={(e) => setF({ ...f, issue_date: e.target.value })} className={inputCls} /></label>
+            <label className={labelCls}>Due date (post-dated)<DateInput value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
           </div>
           {docs.length > 0 && (
             <table className="w-full text-xs">
@@ -348,7 +350,7 @@ const ChequesPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, on
                   <td className="py-2.5 px-3 font-mono">{c.cheque_no}</td>
                   <td className="py-2.5 px-3 font-semibold">{c.party_name}</td>
                   <td className="py-2.5 px-3">{c.bank_name}{c.bank_acct && c.kind === 'received' ? <div className="text-[10px] text-[var(--mut)]">→ {accountLabel((db.acct || []).find((a) => a.id === c.bank_acct))}</div> : null}</td>
-                  <td className={`py-2.5 px-3 ${dueSoon ? 'text-amber-500 font-bold' : ''}`}>{c.due_date}</td>
+                  <td className={`py-2.5 px-3 ${dueSoon ? 'text-amber-500 font-bold' : ''}`}>{fmtDate(c.due_date)}</td>
                   <td className="py-2.5 px-3 text-right font-mono font-bold">{c.currency} {fmtMoney(toMinor(c.amount))}</td>
                   <td className="py-2.5 px-3"><span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${STATUS_STYLE[c.status]}`}>{c.status.replace('_', ' ')}</span></td>
                   {canWrite && (
@@ -418,7 +420,7 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
               {f.kind === 'deposit' ? 'Deposited from' : f.kind === 'withdrawal' ? 'Withdrawn to' : f.kind === 'transfer' ? 'To account' : f.kind === 'charges' ? 'Expense account (default bank charges)' : 'Income account (default FX / other income)'}
               <select value={f.counter} onChange={(e) => setF({ ...f, counter: e.target.value })} className={inputCls}><option value="">{f.kind === 'charges' || f.kind === 'interest' ? 'Default' : 'Select…'}</option><AccountOptions accounts={counterChoices} /></select>
             </label>
-            <label className={labelCls}>Date<input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
+            <label className={labelCls}>Date<DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Amount ({bank?.currency})<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
             {f.kind === 'transfer' && dest && bank && dest.currency !== bank.currency && <label className={labelCls}>Amount received ({dest.currency})<input type="number" step="0.01" value={f.amount_to} onChange={(e) => setF({ ...f, amount_to: e.target.value })} className={`${inputCls} font-mono`} placeholder="At bank's rate" /></label>}
             <label className={labelCls}>Bank reference<input value={f.bank_ref} onChange={(e) => setF({ ...f, bank_ref: e.target.value })} className={inputCls} /></label>
@@ -437,7 +439,7 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
             {list.map((j) => (
               <tr key={j.id} className={j.status === 'reversed' ? 'opacity-50' : ''}>
                 <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{j.no}</td>
-                <td className="py-2.5 px-3">{j.date}</td>
+                <td className="py-2.5 px-3">{fmtDate(j.date)}</td>
                 <td className="py-2.5 px-3">{j.memo}</td>
                 <td className="py-2.5 px-3 text-[11px]">{j.lines.map((l) => `${toMinor(l.debit) ? 'Dr' : 'Cr'} ${all.find((a) => a.id === l.acct)?.name || ''} ${l.currency} ${l.amount_fc}`).join(' · ')}</td>
                 <td className="py-2.5 px-3 text-right font-mono">{fmtMoney(j.lines.reduce((s, l) => s + toMinor(l.debit), 0))}</td>
@@ -472,14 +474,14 @@ const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.React
     <div className="p-8 text-[12px] text-black bg-white">
       <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
         <div><div className="text-xl font-extrabold">{db.brand?.name || 'ShipERP'}</div><div className="text-[10px]">Bank account statement (book)</div></div>
-        <div className="text-right"><div className="text-lg font-bold">{acc.bank_name || acc.name}</div><div>{acc.name} · {acc.iban || acc.code}</div><div>{from || 'Beginning'} to {to} · {acc.currency}</div></div>
+        <div className="text-right"><div className="text-lg font-bold">{acc.bank_name || acc.name}</div><div>{acc.name} · {acc.iban || acc.code}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div></div>
       </div>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Voucher</th><th>Description</th><th className="text-right">Deposits</th><th className="text-right">Withdrawals</th><th className="text-right">Balance</th><th className="text-center">Rec.</th></tr></thead>
         <tbody>
           <tr><td colSpan={5} className="py-1 italic">Opening balance</td><td className="text-right font-mono">{fmtMoney(opening)}</td><td /></tr>
           {lines.map(({ p, bal: b }) => (
-            <tr key={p.id} className="border-b border-gray-200"><td className="py-1">{p.date}</td><td className="font-mono">{p.no}</td><td>{[p.party_name, p.memo].filter(Boolean).join(' · ')}</td><td className="text-right font-mono">{p.fc > 0 ? fmtMoney(p.fc) : ''}</td><td className="text-right font-mono">{p.fc < 0 ? fmtMoney(-p.fc) : ''}</td><td className="text-right font-mono">{fmtMoney(b)}</td><td className="text-center">{p.rec ? '✓' : p.cleared ? '•' : ''}</td></tr>
+            <tr key={p.id} className="border-b border-gray-200"><td className="py-1">{fmtDate(p.date)}</td><td className="font-mono">{p.no}</td><td>{[p.party_name, p.memo].filter(Boolean).join(' · ')}</td><td className="text-right font-mono">{p.fc > 0 ? fmtMoney(p.fc) : ''}</td><td className="text-right font-mono">{p.fc < 0 ? fmtMoney(-p.fc) : ''}</td><td className="text-right font-mono">{fmtMoney(b)}</td><td className="text-center">{p.rec ? '✓' : p.cleared ? '•' : ''}</td></tr>
           ))}
         </tbody>
         <tfoot><tr className="border-t-2 border-black font-bold"><td colSpan={3} className="py-1">Totals / closing balance</td><td className="text-right font-mono">{fmtMoney(dep)}</td><td className="text-right font-mono">{fmtMoney(wd)}</td><td className="text-right font-mono">{fmtMoney(bal)}</td><td /></tr></tfoot>
@@ -491,8 +493,8 @@ const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.React
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
         <label className={`${labelCls} min-w-[280px]`}>Account<select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>{banks.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
-        <label className={labelCls}>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
-        <label className={labelCls}>To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} /></label>
+        <label className={labelCls}>From<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
+        <label className={labelCls}>To<DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} /></label>
         {onPrint && <button onClick={() => onPrint(node)} className={`${btnPrimary} mb-0.5`}><Printer className="w-3.5 h-3.5 inline" /> Print</button>}
       </div>
       <div className={cardCls}><div className="border border-[var(--ln)] rounded-xl overflow-hidden">{node}</div></div>

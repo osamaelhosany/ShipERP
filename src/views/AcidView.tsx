@@ -46,6 +46,8 @@ import {
   Anchor,
   X,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate, fmtDateOr } from '../utils/dates';
 
 interface AcidViewProps {
   db: ShipERPDatabase;
@@ -460,7 +462,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
     if (!w) return;
     w.document.write(`<!DOCTYPE html><html><head><title>ACID ${esc(rec.acid || 'exempt')}</title>
 <style>body{font:12px Arial,sans-serif;margin:24px;color:#111}h1{font-size:16px;margin:0 0 4px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #999;padding:5px;text-align:left;vertical-align:top}th{background:#eee;width:34%}.ok{color:#067a3a}.bad{color:#b00}.mut{color:#666;font-size:11px}</style></head><body>
-<h1>Nafeza ACI details sheet</h1><div class="mut">${esc(db.brand?.name || 'ShipERP')} · printed ${esc(nowIso().slice(0, 16).replace('T', ' '))} by ${esc(user.email)}</div>
+<h1>Nafeza ACI details sheet</h1><div class="mut">${esc(db.brand?.name || 'ShipERP')} · printed ${esc(fmtDate(nowIso()))} by ${esc(user.email)}</div>
 <table>
 <tr><th>B/L no.</th><td>${esc(b?.no)}</td></tr>
 <tr><th>Vessel / voyage</th><td>${esc(b?.vessel)} / ${esc(b?.voyage_no)}</td></tr>
@@ -470,13 +472,13 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
 <tr><th>Importer tax no.</th><td>${esc(rec.importer_tax)}</td></tr>
 <tr><th>Exporter</th><td>${esc(rec.exporter_name)} · ${esc(exporterNumber(rec.exporter_cc, rec.exporter_id_type, rec.exporter_vat))}</td></tr>
 <tr><th>Status</th><td>${esc(ACID_STATUSES.find((s) => s.key === rec.status)?.label || rec.status)}</td></tr>
-<tr><th>Manifest ref</th><td>${esc(rec.manifest_ref)} ${esc(rec.manifest_on)}</td></tr>
+<tr><th>Manifest ref</th><td>${esc(rec.manifest_ref)} ${esc(fmtDate(rec.manifest_on))}</td></tr>
 </table>
 <table><tr><th colspan="2">ACI checklist</th></tr>${checks
       .map((c) => `<tr><td class="${c.ok ? 'ok' : 'bad'}">${c.ok ? '✔' : '✘'} ${esc(c.label)}</td><td>${esc(c.detail)}</td></tr>`)
       .join('')}</table>
 <table><tr><th colspan="4">Nafeza verification log</th></tr>${(rec.checks || [])
-      .map((c) => `<tr><td>${esc(c.at.slice(0, 16).replace('T', ' '))}</td><td>${esc(c.result)}</td><td>req ${esc(c.request_id)} / resp ${esc(c.response_id)}</td><td>${esc(c.user)}</td></tr>`)
+      .map((c) => `<tr><td>${esc(fmtDate(c.at))}</td><td>${esc(c.result)}</td><td>req ${esc(c.request_id)} / resp ${esc(c.response_id)}</td><td>${esc(c.user)}</td></tr>`)
       .join('') || '<tr><td colspan="4">None recorded</td></tr>'}</table>
 <p class="mut">Tracked in ShipERP; not transmitted to Nafeza. Verify on nafeza.gov.eg.</p>
 <script>window.print()</script></body></html>`);
@@ -656,7 +658,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                 const v = acidValidity(r, nowMs)!;
                 return (
                   <li key={r.id} className={v.expired ? 'text-red-500' : 'text-amber-500'}>
-                    ● ACID {r.acid} ({blFor(r)?.no}) {v.expired ? 'expired' : `expires in ${v.daysLeft} day(s)`} on {v.expiresOn}
+                    ● ACID {r.acid} ({blFor(r)?.no}) {v.expired ? 'expired' : `expires in ${v.daysLeft} day(s)`} on {fmtDate(v.expiresOn)}
                   </li>
                 );
               })}
@@ -818,7 +820,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                     </div>
                     <div>
                       <label className={labelCls}>ACID issued on</label>
-                      <input type="date" value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} className={inputCls} />
+                      <DateInput value={issuedOn} onChange={(e) => setIssuedOn(e.target.value)} className={inputCls} />
                     </div>
                   </>
                 )}
@@ -853,7 +855,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                 </div>
                 <div>
                   <label className={labelCls}>ETA / berthing at Egyptian port</label>
-                  <input type="datetime-local" value={eta} onChange={(e) => setEta(e.target.value)} className={inputCls} />
+                  <DateInput value={eta} onChange={(e) => setEta(e.target.value)} className={inputCls} />
                 </div>
                 <div>
                   <label className={labelCls}>Status</label>
@@ -953,9 +955,9 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                           ['Exporter', `${rec.exporter_name || ''} ${exporterNumber(rec.exporter_cc, rec.exporter_id_type, rec.exporter_vat)}`],
                           ['Consignee', linkedBl?.consignee || '-'],
                           ['Route', `${linkedBl?.pol || ''} → ${linkedBl?.pod || ''}`],
-                          ['Issued / expires', `${rec.issued_on || '-'}${validity ? ` → ${validity.expiresOn}` : ''}`],
-                          ['ETA (berthing)', rec.eta ? rec.eta.replace('T', ' ') : '-'],
-                          ['Manifest ref', `${rec.manifest_ref || '-'} ${rec.manifest_on || ''}`],
+                          ['Issued / expires', `${fmtDateOr(rec.issued_on)}${validity ? ` → ${fmtDate(validity.expiresOn)}` : ''}`],
+                          ['ETA (berthing)', fmtDateOr(rec.eta)],
+                          ['Manifest ref', `${rec.manifest_ref || '-'} ${fmtDate(rec.manifest_on)}`],
                           ['Cargo', `${linkedBl?.cargo || ''} (${linkedBl?.gross_weight || '-'} kg)`],
                         ].map(([k, v]) => (
                           <div key={k} className="p-2.5 rounded-xl border border-[var(--ln)]/50 bg-[var(--bg)]/40">
@@ -1033,7 +1035,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                             {(rec.checks || []).map((c, i) => (
                               <div key={i} className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--mut)]">
                                 <Clock className="w-3 h-3" />
-                                <span>{c.at.slice(0, 16).replace('T', ' ')}</span>
+                                <span>{fmtDate(c.at)}</span>
                                 <span className={`font-bold ${c.result === 'valid' ? 'text-emerald-500' : 'text-red-500'}`}>{c.result.toUpperCase()}</span>
                                 {c.request_id && <span className="font-mono">req {c.request_id}</span>}
                                 {c.response_id && <span className="font-mono">resp {c.response_id}</span>}
@@ -1092,7 +1094,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                           {(rec.hist || []).map((h, i) => (
                             <div key={i} className="flex items-center gap-2 text-[11px] text-[var(--mut)]">
                               <Clock className="w-3 h-3" />
-                              <span>{h.at.slice(0, 16).replace('T', ' ')}</span>
+                              <span>{fmtDate(h.at)}</span>
                               <span className="font-semibold text-[var(--ink)]">{ACID_STATUSES.find((s) => s.key === h.s)?.label || h.s}</span>
                               <span>· {h.user}</span>
                             </div>
@@ -1222,7 +1224,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
           <div className="text-xs text-[var(--mut)] flex items-start gap-1.5">
             <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
             <span>
-              One filing per Egypt-bound vessel / voyage. ETA comes from the ship particulars in Sea Cargo Manifest (arrival date and time), else from
+              One filing per Egypt-bound vessel / voyage. ETA comes from the ship particulars in Sea Cargo Manifest (arrival date), else from
               the booking. Accepted methods: EDIFACT CUSCAR D95B (ACID in RFF+AFM after the consignee NAD), ECA XML (ACID, ImporterTaxNumber,
               ExporterNumber tags) or direct entry. Filing is done on Nafeza; record the outcome here.
             </span>
@@ -1243,7 +1245,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                       <Ship className="w-4 h-4" /> {v.key}
                     </div>
                     <div className="text-[11px] text-[var(--mut)]">
-                      ETA {eta ? eta.replace('T', ' ') : 'not set'} · manifest no. {v.info.manifest_no || '-'}
+                      ETA {fmtDateOr(eta, 'not set')} · manifest no. {v.info.manifest_no || '-'}
                       {v.info.status === 'final' ? ' · manifest marked done' : ''}
                     </div>
                   </div>
@@ -1360,7 +1362,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                     {(nf.hist || []).map((h: any, i: number) => (
                       <div key={i} className="flex items-center gap-2 text-[11px] text-[var(--mut)]">
                         <Clock className="w-3 h-3" />
-                        <span>{String(h.at).slice(0, 16).replace('T', ' ')}</span>
+                        <span>{fmtDate(String(h.at))}</span>
                         <span className="font-semibold text-[var(--ink)]">{MANIFEST_STATUSES.find((s) => s.key === h.s)?.label || h.s}</span>
                         {h.note && <span>· {h.note}</span>}
                         <span>· {h.user}</span>
@@ -1416,7 +1418,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                       </span>
                     </span>
                     {rel.gate_out_on ? (
-                      <Chip cls="bg-emerald-500/15 text-emerald-500 border-emerald-500/30">Delivered {rel.gate_out_on}</Chip>
+                      <Chip cls="bg-emerald-500/15 text-emerald-500 border-emerald-500/30">Delivered {fmtDate(rel.gate_out_on)}</Chip>
                     ) : blockers.length ? (
                       <Chip cls="bg-amber-500/15 text-amber-500 border-amber-500/30">{blockers.length} blocker(s)</Chip>
                     ) : (
@@ -1549,7 +1551,7 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                   .sort((x, y) => y.a.at.localeCompare(x.a.at))
                   .map(({ r, a }) => (
                     <tr key={a.id} className="align-top">
-                      <td className="p-2 border-b border-[var(--ln)]/60 whitespace-nowrap">{a.at.slice(0, 10)}</td>
+                      <td className="p-2 border-b border-[var(--ln)]/60 whitespace-nowrap">{fmtDate(a.at)}</td>
                       <td className="p-2 border-b border-[var(--ln)]/60 font-mono">{blFor(r)?.no}</td>
                       <td className="p-2 border-b border-[var(--ln)]/60">{a.field}</td>
                       <td className="p-2 border-b border-[var(--ln)]/60">

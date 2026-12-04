@@ -7,6 +7,8 @@ import { AGING_BUCKETS, agingBucket } from '../utils/receivables';
 import { LedgerPanelProps, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls, thCls } from './LedgerPanels';
 import { TabBar } from './ReceivablesView';
 import { AlertTriangle, Ban, Printer, Wallet, X } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -78,7 +80,7 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
         <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} value={vendorId} onChange={(v) => { setVendorId(v); setAlloc({}); }} /></label>
-        <label className={labelCls}>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
+        <label className={labelCls}>Date<DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
         <label className={labelCls}>
           Paid from *
           <select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>
@@ -100,8 +102,8 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
             {docs.map(({ bill: b, open, due }) => (
               <tr key={b.id}>
                 <td className="py-1.5 px-3 font-mono font-bold">{b.no}</td>
-                <td className="py-1.5 px-3">{b.bill_date}</td>
-                <td className={`py-1.5 px-3 ${due < date ? 'text-red-500 font-semibold' : ''}`}>{due}</td>
+                <td className="py-1.5 px-3">{fmtDate(b.bill_date)}</td>
+                <td className={`py-1.5 px-3 ${due < date ? 'text-red-500 font-semibold' : ''}`}>{fmtDate(due)}</td>
                 <td className="py-1.5 px-3 text-right font-mono">{b.currency} {fmtMoney(toMinor(b.amount))}</td>
                 <td className="py-1.5 px-3 text-right font-mono font-bold">{fmtMoney(open)}</td>
                 <td className="py-1.5 px-3 text-right">
@@ -143,7 +145,7 @@ export const BillPaymentsList: React.FC<LedgerPanelProps> = ({ db, user, selecte
           {list.map((p) => (
             <tr key={p.id} className={p.status === 'void' ? 'opacity-50' : ''}>
               <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{p.no}</td>
-              <td className="py-2.5 px-3">{p.date}</td>
+              <td className="py-2.5 px-3">{fmtDate(p.date)}</td>
               <td className="py-2.5 px-3 font-semibold">{p.vendor_name}</td>
               <td className="py-2.5 px-3">{accountLabel(accById.get(p.acct))}</td>
               <td className="py-2.5 px-3 text-[11px]">{p.allocations.map((a) => `${billNo(a.doc_id)} (${a.amount})`).join(', ') || <span className="text-[var(--mut)]">Advance</span>}</td>
@@ -218,13 +220,13 @@ export const ApReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
     <div className="p-8 text-[12px] text-black bg-white">
       <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
         <div><div className="text-xl font-extrabold">{brand.name || 'ShipERP'}</div><div className="text-[10px]">{brand.address}</div></div>
-        <div className="text-right"><div className="text-lg font-bold">VENDOR STATEMENT</div><div>{vendor.name}</div><div>{from || 'Beginning'} to {asOf} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div></div>
+        <div className="text-right"><div className="text-lg font-bold">VENDOR STATEMENT</div><div>{vendor.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div></div>
       </div>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Ref.</th><th>Description</th><th className="text-right">Paid (Dr)</th><th className="text-right">Billed (Cr)</th><th className="text-right">Balance</th></tr></thead>
         <tbody>
           <tr><td className="py-1" colSpan={5}><i>Opening balance</i></td><td className="text-right font-mono">{fmtMoney(stmt.opening)}</td></tr>
-          {stmt.rows.map((r, i) => <tr key={i} className="border-b border-gray-200"><td className="py-1">{r.date}</td><td className="font-mono">{r.no}</td><td>{r.memo}</td><td className="text-right font-mono">{r.debit ? fmtMoney(r.debit) : ''}</td><td className="text-right font-mono">{r.credit ? fmtMoney(r.credit) : ''}</td><td className="text-right font-mono">{fmtMoney(r.balance)}</td></tr>)}
+          {stmt.rows.map((r, i) => <tr key={i} className="border-b border-gray-200"><td className="py-1">{fmtDate(r.date)}</td><td className="font-mono">{r.no}</td><td>{r.memo}</td><td className="text-right font-mono">{r.debit ? fmtMoney(r.debit) : ''}</td><td className="text-right font-mono">{r.credit ? fmtMoney(r.credit) : ''}</td><td className="text-right font-mono">{fmtMoney(r.balance)}</td></tr>)}
         </tbody>
         <tfoot><tr className="border-t-2 border-black font-bold"><td colSpan={3} className="py-1">Closing balance {stmt.closing >= 0 ? '(we owe)' : '(advance with vendor)'}</td><td className="text-right font-mono">{fmtMoney(stmt.debit)}</td><td className="text-right font-mono">{fmtMoney(stmt.credit)}</td><td className="text-right font-mono">{fmtMoney(stmt.closing)}</td></tr></tfoot>
       </table>
@@ -238,11 +240,11 @@ export const ApReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
         {tab === 'statement' && (
           <>
             <label className={`${labelCls} min-w-[240px]`}>Vendor<VendorSelect db={db} value={vendorId} onChange={setVendorId} /></label>
-            <label className={labelCls}>From<input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
+            <label className={labelCls}>From<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
             <label className={labelCls}>Currency<select value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls}>{['USD', 'EUR', 'EGP'].map((c) => <option key={c}>{c}</option>)}<option value="EGP*">All, in EGP</option></select></label>
           </>
         )}
-        <label className={labelCls}>As of<input type="date" value={asOf} onChange={(e) => setAsOf(e.target.value)} className={inputCls} /></label>
+        <label className={labelCls}>As of<DateInput value={asOf} onChange={(e) => setAsOf(e.target.value)} className={inputCls} /></label>
         {tab === 'statement' && node && onPrint && <button onClick={() => onPrint(node)} className={`${btnPrimary} mb-0.5`}><Printer className="w-3.5 h-3.5 inline" /> Print statement</button>}
       </div>
       {tab === 'balances' && (
