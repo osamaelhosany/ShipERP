@@ -375,6 +375,27 @@ export interface ReferenceItem extends BaseEntity {
   extra?: string; // extra other expenses in EGP
 }
 
+export type UcrScheme = 'eg_nafeza' | 'wco' | 'acid' | 'internal';
+
+export type UcrStage =
+  | 'registered'
+  | 'booked'
+  | 'declared'
+  | 'gated_in'
+  | 'customs_cleared'
+  | 'loaded'
+  | 'shipped'
+  | 'arrived'
+  | 'import_cleared'
+  | 'delivered'
+  | 'closed'
+  | 'cancelled';
+
+/**
+ * Consignment record keyed by the Unique Consignment Reference (WCO). `no` is the internal file number
+ * (UCR-BRANCH-YEAR-SEQ); `customs_ucr` is the official reference (Nafeza 19-digit export UCR or a WCO UCR).
+ * Booking, B/L, ACID, invoice and container data are linked by id, not copied (see utils/ucr.ts ucrLinks).
+ */
 export interface UcrItem extends BaseEntity {
   no: string;
   ref_id?: string;
@@ -383,6 +404,30 @@ export interface UcrItem extends BaseEntity {
   consignee?: string;
   notes?: string;
   closed?: boolean;
+  scheme?: UcrScheme;
+  customs_ucr?: string;
+  direction?: 'export' | 'import' | 'cross_trade';
+  /** Booking the UCR was created for (bookings also point back via booking.ucr_id). */
+  booking_id?: string;
+  /** Egyptian exporter tax registration (9 digits) declared with the Nafeza UCR. */
+  exporter_tax?: string;
+  /** Consignee / importer tax ID or EORI at destination. */
+  importer_tax?: string;
+  origin_country?: string;
+  dest_country?: string;
+  customs_broker?: string;
+  /** Customs declaration carrying this UCR (export declaration in Egypt; import entry at destination). */
+  decl_type?: 'export' | 'import' | 'transit' | 're_export';
+  decl_no?: string;
+  decl_date?: string;
+  customs_office?: string;
+  decl_cleared_on?: string;
+  /** Lifecycle stage; `closed` is kept in step for older code. */
+  stage?: UcrStage;
+  events?: Array<{ id: string; at: string; user: string; stage?: UcrStage; note: string; ref?: string }>;
+  /** Supporting documents not already held on the shipping instruction. */
+  docs?: Array<{ id: string; type: string; no: string; date?: string; issuer?: string }>;
+  updated_at?: string;
 }
 
 export interface AcidRecord extends BaseEntity {

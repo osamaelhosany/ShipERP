@@ -112,7 +112,7 @@ export const BillOfLadingDoc: React.FC<{
           </div>
           <div className="bx p-1.5 border-b border-black">
             <small>UCR (Unique Consignment Ref)</small>
-            <div className="font-mono">{ucrNo || bl.ucr_id || '-'}</div>
+            <div className="font-mono">{ucrNo || '-'}</div>
           </div>
           <div className="bx p-1.5 border-b border-black">
             <small>{labelNumber}</small>
@@ -365,7 +365,8 @@ export const InvoiceDoc: React.FC<{
   booking?: Booking;
   brand?: Partial<CompanyBrand>;
   tpl?: Partial<InvoiceLayoutTpl>;
-}> = ({ invoice, booking, brand, tpl }) => {
+  ucrNo?: string;
+}> = ({ invoice, booking, brand, tpl, ucrNo }) => {
   const tColor = tpl?.color || '#1d5c8a';
   const companyName = tpl?.company || brand?.name || 'ShipERP Lines Ltd.';
   const address = tpl?.address || brand?.address || 'Alexandria, Egypt';
@@ -417,7 +418,7 @@ export const InvoiceDoc: React.FC<{
           <small>Booking / Consignment Reference</small>
           <div className="font-mono text-xs">
             {booking ? `${booking.no} (${booking.pol} to ${booking.pod})` : '-'}
-            {invoice.ucr_id && ` | UCR: ${invoice.ucr_id}`}
+            {ucrNo && ` | UCR: ${ucrNo}`}
             {invoice.fee_type && ` | Fee Type: ${invoice.fee_type.toUpperCase()}`}
           </div>
         </div>
