@@ -38,3 +38,10 @@
 ## Developer Notes
 - **Known Discrepancy:** In `App.tsx:172`, `<ManifestDoc>` is rendered without `voyData={db.voy?.[voyageKey]}`, so the Print Modal preview falls back to defaults (`Capt. Ahmed Galal`, `Egypt (EG)`, `14,200 NT`, `28,500 GT`) even if edited in `ManifestView`. Adding `voyData={db.voy?.[voyageKey]}` in `App.tsx` fixes this.
 - **Branch Scoping:** `ManifestView` accepts `selectedBranch` in props but does not filter `activeBls` by branch.
+
+## Shipment selection, finalising and Manifest reports
+
+- **Shipments on this manifest:** each voyage card lists every issued or released B/L for that vessel and voyage with a checkbox. All are included by default; untick B/Ls that are short-shipped or rolled to another voyage. The selection is stored in `db.voy[voyageKey].bl_ids`, and the printed Sea Cargo and DG manifests use only the selected B/Ls.
+- **Mark as done:** (admin and ops) freezes the B/L list and ship particulars, sets `status: 'final'` with `finalised_at` / `finalised_by`, and writes a `manifest.finalised` audit entry. A final manifest keeps its B/Ls even if one is later amended. An admin can **Reopen** it (audited as `manifest.reopened`).
+- The **JSON copy** button was removed.
+- **Manifest reports** (Operations → Manifest reports) analyses final manifests (optionally drafts) by period, vessel and branch: B/Ls, containers, TEU (20' = 1, 40' = 2, 45' = 2.25), gross and net weight, CBM, prepaid / collect, DG and reefer counts, with breakdowns by container type, POL → POD lane and customer. It prints and exports CSV.

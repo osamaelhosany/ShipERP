@@ -27,8 +27,9 @@
 - **Booking Upload & VGM Workflow (`BookingsView`):**
   - Upload any filled `.docx` file via `Upload SI / Declaration (.docx)`; parses Word XML table rows (`<w:tr>`) and `Key: Value` paragraphs (`<w:p>`), shows a green banner with matched field count, expands extended particulars, and lets the user click **Submit Booking** or **Submit & Approve Booking**.
   - On any non-cancelled booking row, click **VGM Form** to open the **Client VGM (SOLAS Verified Gross Mass) Data Form** modal:
-    - Choose `SOLAS Weighing Method`: **Method 2 (Cargo + Dunnage + Tare)** (auto-sums Cargo + Tare per container) or **Method 1 (Certified Weighbridge)** (manual gross VGM + weighbridge ticket).
-    - Enter `Authorized Signatory (Client) *`, `Declaration Date`, `Verification Status` (`Submitted by Client` | `Verified at Terminal`), `Authorized Title / Role`, and `VGM Remarks`.
+    - Choose `Method *`: **Method 2 (cargo + packing + tare)** shows Cargo KG and Tare KG per container and calculates VGM, or **Method 1 (weigh the packed container)** shows only the VGM KG column for the weighbridge reading.
+    - The shipper (responsible party) is read from the booking. Enter `Authorised signatory (name, position) *` and `Date of weighing / declaration *`. The VGM status (Complete / Pending) is worked out from the container rows.
+    - The Containers & VGM window is the only place VGM is entered. The SI no longer has VGM method / responsible fields or a tare column; it shows each container's VGM from the booking, read-only. Fields removed from the screen (shipper/customs seal, weighbridge ticket, weighing party, signatory title, VGM remarks, verification status) are kept in saved records and still print when present.
     - Add/remove container rows (`Container No. *`, `Type`, `Seal No.`, `Cargo (KG)`, `Tare (KG)`, `VGM Weight (KG) *`, `Ticket / Cert No.`).
     - Saving updates `booking.vgm`, displays status & total KG in the Bookings ledger, and syncs `container_no`, `seal_no`, `tare_weight`, and `gross_weight` to linked Bills of Lading.
     - Click **VGM Cert** to preview/print `VgmCertificateDoc` in `PrintModal`.

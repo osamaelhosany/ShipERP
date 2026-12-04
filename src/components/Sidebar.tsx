@@ -37,6 +37,7 @@ export type ViewKey =
   | 'bookings'
   | 'bls'
   | 'manifest'
+  | 'manifestreports'
   | 'acid'
   | 'ucr'
   | 'refs'
@@ -116,7 +117,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   // Keep active department open automatically
   useEffect(() => {
-    const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'acid', 'ucr', 'refs', 'storage', 'fees'];
+    const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
     const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
@@ -142,6 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'bookings', label: 'Bookings', icon: <Package className="w-4 h-4" />, badge: badgeCounts.bookings },
         { key: 'bls', label: 'Bills of lading', icon: <FileText className="w-4 h-4" />, badge: badgeCounts.bls },
         { key: 'manifest', label: 'Manifest', icon: <FileSpreadsheet className="w-4 h-4" /> },
+        { key: 'manifestreports', label: 'Manifest reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'acid', label: 'NAFEZA ACID', icon: <ShieldCheck className="w-4 h-4" />, badge: badgeCounts.acids },
         { key: 'ucr', label: 'UCR tracking', icon: <Tag className="w-4 h-4" /> },
         { key: 'refs', label: 'References', icon: <Layers className="w-4 h-4" /> },

@@ -203,7 +203,7 @@ export const ManifestDoc: React.FC<{
   voyData?: Record<string, any>;
   brand?: Partial<CompanyBrand>;
 }> = ({ voyageKey, bls, isDgOnly, voyData = {}, brand }) => {
-  const [vesselName, voyageNo] = voyageKey.split(/\s+\/\s+|\s+/);
+  const [vesselName, voyageNo] = voyageKey.split(/\s+\/\s+/);
   const totalContainers = new Set(bls.map((b) => b.container_no).filter(Boolean)).size;
   const totalPkgs = bls.reduce((s, b) => s + (parseInt(String(b.packages)) || 0), 0);
   const totalWeight = bls.reduce((s, b) => s + (parseFloat(String(b.gross_weight)) || 0), 0);
@@ -377,6 +377,9 @@ export const VgmCertificateDoc: React.FC<{
 }> = ({ booking, brand }) => {
   const vgm = booking.vgm;
   if (!vgm) return null;
+  const m2 = vgm.method === 'method_2';
+  // Older records may still carry a weighbridge ticket; show the column only then.
+  const hasTicket = vgm.containers.some((c) => c.weighbridge_ticket);
 
   return (
     <div className="bl max-w-[850px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal shadow-lg">
@@ -399,7 +402,7 @@ export const VgmCertificateDoc: React.FC<{
         </div>
 
         <div className="col-span-6 bx p-1.5 border-r border-b border-black">
-          <small>Shipper / Client</small>
+          <small>Shipper (Responsible Party)</small>
           <div className="font-bold">{booking.shipper_name || booking.customer}</div>
         </div>
         <div className="col-span-6 bx p-1.5 border-b border-black">
@@ -408,17 +411,17 @@ export const VgmCertificateDoc: React.FC<{
         </div>
 
         <div className="col-span-4 bx p-1.5 border-r border-black">
-          <small>Authorized Representative</small>
+          <small>Authorised Signatory</small>
           <div className="font-bold">{vgm.authorized_person}</div>
           {vgm.authorized_title && <div className="text-[10px] text-gray-600">{vgm.authorized_title}</div>}
         </div>
         <div className="col-span-4 bx p-1.5 border-r border-black">
-          <small>Declaration Date</small>
+          <small>Date of Weighing / Declaration</small>
           <div className="font-mono">{vgm.declaration_date}</div>
         </div>
         <div className="col-span-4 bx p-1.5">
-          <small>Verification Status</small>
-          <div className="font-bold uppercase">{vgm.status}</div>
+          <small>VGM Cut-Off</small>
+          <div className="font-mono">{booking.vgm_cutoff ? booking.vgm_cutoff.replace('T', ' ') : '-'}</div>
         </div>
       </div>
 
@@ -428,10 +431,10 @@ export const VgmCertificateDoc: React.FC<{
             <th className="border border-black p-1.5 text-left">Container No.</th>
             <th className="border border-black p-1.5 text-center">Type</th>
             <th className="border border-black p-1.5 text-left">Seal No.</th>
-            <th className="border border-black p-1.5 text-right">Cargo + Dunnage (KG)</th>
-            <th className="border border-black p-1.5 text-right">Tare Weight (KG)</th>
+            {m2 && <th className="border border-black p-1.5 text-right">Cargo + Packing (KG)</th>}
+            {m2 && <th className="border border-black p-1.5 text-right">Tare Weight (KG)</th>}
             <th className="border border-black p-1.5 text-right">Verified Gross Mass (KG)</th>
-            <th className="border border-black p-1.5 text-left">Ticket / Cert No.</th>
+            {hasTicket && <th className="border border-black p-1.5 text-left">Ticket No.</th>}
           </tr>
         </thead>
         <tbody>
@@ -440,10 +443,10 @@ export const VgmCertificateDoc: React.FC<{
               <td className="border border-black p-1.5 font-mono font-bold">{c.container_no}</td>
               <td className="border border-black p-1.5 text-center">{c.container_type}</td>
               <td className="border border-black p-1.5 font-mono">{c.seal_no || '-'}</td>
-              <td className="border border-black p-1.5 text-right font-mono">{c.cargo_weight_kg}</td>
-              <td className="border border-black p-1.5 text-right font-mono">{c.tare_weight_kg}</td>
+              {m2 && <td className="border border-black p-1.5 text-right font-mono">{c.cargo_weight_kg}</td>}
+              {m2 && <td className="border border-black p-1.5 text-right font-mono">{c.tare_weight_kg}</td>}
               <td className="border border-black p-1.5 text-right font-mono font-black">{c.vgm_weight_kg} KG</td>
-              <td className="border border-black p-1.5 font-mono">{c.weighbridge_ticket || '-'}</td>
+              {hasTicket && <td className="border border-black p-1.5 font-mono">{c.weighbridge_ticket || '-'}</td>}
             </tr>
           ))}
         </tbody>
