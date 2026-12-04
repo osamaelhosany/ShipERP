@@ -237,7 +237,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   const handleSaveDraft = () => {
     if (!String(form.customer || form.shipper_name || '').trim()) {
       setShowErrors(true);
-      setImportError('Enter at least the Client or Shipper name to save a draft. / أدخل اسم العميل أو الشاحن لحفظ مسودة.');
+      setImportError('Enter at least the Client or Shipper name to save a draft.');
       return;
     }
     setImportError(null);
@@ -249,7 +249,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     e?.preventDefault();
     setShowErrors(true);
     if (errorCount > 0) {
-      onNotify?.(`Cannot save: ${errorCount} mandatory / invalid field(s). / يوجد ${errorCount} حقل إجباري أو غير صحيح`);
+      onNotify?.(`Cannot save: ${errorCount} mandatory / invalid field(s).`);
       setTimeout(scrollToFirstError, 50);
       return;
     }
@@ -321,7 +321,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
       setImportedKeys(new Set(keys));
       setShowErrors(true);
       setImportInfo(
-        `Imported ${keys.length} field(s)${extra} from "${file.name}" (${docLabel(fields.doc_type)}). Complete the fields highlighted in red, then save. / تم استخراج البيانات، برجاء استكمال الحقول الإجبارية.`
+        `Imported ${keys.length} field(s)${extra} from "${file.name}" (${docLabel(fields.doc_type)}). Complete the fields highlighted in red, then save.`
       );
       onNotify?.(`Loaded ${keys.length} fields from ${file.name}`);
       setTimeout(() => formTopRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
@@ -463,7 +463,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
             className="mt-0.5"
           />
           <span>
-            {f.label} <span className="text-[var(--mut)]">({f.labelAr})</span>
+            {f.label}
             {required && <span className="text-[var(--rd)] font-bold"> *</span>}
             {e && <span className="block text-[10px] font-semibold">{e}</span>}
           </span>
@@ -475,9 +475,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
         <span>
           {f.label.replace(' (YYYY-MM-DD)', '')}
           {required && <span className="text-[var(--rd)] font-bold"> *</span>}
-        </span>
-        <span className="font-normal text-[10px] opacity-80" dir="rtl">
-          {f.labelAr}
         </span>
         <span className="block mt-auto">
           {renderInput(f)}
@@ -641,8 +638,8 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
               <FileText className="w-5 h-5 text-[var(--ac)]" />
               Export Shipping Instruction / Shipping Declaration
             </h3>
-            <p className="text-xs text-[var(--mut)] mt-1 m-0" dir="rtl">
-              تعليمات الشحن / إقرار الشحن للصادر: أرسل النموذج الفارغ للعميل، ثم ارفع الملف المستلم واستكمل البيانات الإجبارية.
+            <p className="text-xs text-[var(--mut)] mt-1 m-0">
+              Send the blank form to the customer, upload the completed file, then complete the mandatory fields.
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -677,18 +674,15 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {[
-            ['1', 'Send blank PDF form to the customer', 'إرسال النموذج الفارغ للعميل'],
-            ['2', 'Customer fills it electronically and returns it', 'العميل يملأ النموذج ويعيده'],
-            ['3', 'Upload the PDF: data is extracted automatically', 'رفع الملف واستخراج البيانات تلقائياً'],
-            ['4', 'Complete the mandatory fields, validate & save', 'استكمال الحقول الإجبارية والحفظ'],
-          ].map(([n, en, ar]) => (
+            ['1', 'Send blank PDF form to the customer'],
+            ['2', 'Customer fills it electronically and returns it'],
+            ['3', 'Upload the PDF: data is extracted automatically'],
+            ['4', 'Complete the mandatory fields, validate & save'],
+          ].map(([n, en]) => (
             <div key={n} className={stepCls}>
               <span className="w-5 h-5 shrink-0 rounded-full bg-[var(--ac)] text-[var(--onac)] flex items-center justify-center text-[10px] font-bold">{n}</span>
               <span>
                 <span className="block font-semibold text-[var(--ink)]">{en}</span>
-                <span className="block text-[var(--mut)]" dir="rtl">
-                  {ar}
-                </span>
               </span>
             </div>
           ))}
@@ -796,9 +790,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                   <div className="flex items-baseline justify-between gap-2">
                     <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
                       {idx + 1}. {sec.title}
-                    </div>
-                    <div className="text-[11px] font-semibold text-[var(--mut)]" dir="rtl">
-                      {sec.titleAr}
                     </div>
                   </div>
                   {sec.id === 'containers' ? (

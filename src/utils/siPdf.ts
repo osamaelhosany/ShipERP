@@ -418,7 +418,7 @@ export async function parseSiPdf(file: File | ArrayBuffer | Uint8Array): Promise
   try {
     pdf = await PDFDocument.load(bytes, { ignoreEncryption: true });
   } catch {
-    throw new Error('The file could not be read as a PDF. / تعذر قراءة الملف كملف PDF.');
+    throw new Error('The file could not be read as a PDF.');
   }
   const form = pdf.getForm();
   const raw: Record<string, string | boolean> = {};
@@ -451,7 +451,7 @@ export async function parseSiPdf(file: File | ArrayBuffer | Uint8Array): Promise
 
   if (!Object.keys(raw).length && !Object.keys(ctr).length) {
     throw new Error(
-      'No ShipERP form fields found in this PDF. Ask the customer to fill the blank ShipERP PDF form electronically (not printed/scanned). / لم يتم العثور على حقول النموذج، يجب تعبئة نموذج PDF الخاص بـ ShipERP إلكترونياً.'
+      'No ShipERP form fields found in this PDF. Ask the customer to fill the blank ShipERP PDF form electronically (not printed/scanned).'
     );
   }
 

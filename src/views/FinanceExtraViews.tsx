@@ -698,7 +698,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                 Symbol
                 <input
                   type="text"
-                  placeholder="e.g. د.إ"
+                  placeholder="e.g. AED"
                   value={newCurrSymbol}
                   onChange={(e) => setNewCurrSymbol(e.target.value)}
                   className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"

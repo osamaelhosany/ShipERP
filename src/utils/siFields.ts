@@ -1,6 +1,6 @@
 /**
  * Single source of truth for the export Shipping Instruction / Shipping Declaration
- * data set: field catalogue (labels EN/AR, section, input kind, mandatory rules),
+ * data set: field catalogue (labels, section, input kind, mandatory rules),
  * and validation. Used by the SI screen, the fillable PDF form and the PDF import.
  */
 import { ShippingInstructionDoc, SiContainerLine } from '../types/erp';
@@ -24,20 +24,20 @@ export type SiSectionId =
   | 'line'
   | 'declaration';
 
-export const SI_SECTIONS: Array<{ id: SiSectionId; title: string; titleAr: string }> = [
-  { id: 'general', title: 'Booking Party & References', titleAr: 'العميل والمراجع' },
-  { id: 'shipper', title: 'Shipper / Exporter', titleAr: 'الشاحن / المصدّر' },
-  { id: 'consignee', title: 'Consignee', titleAr: 'المرسل إليه' },
-  { id: 'notify', title: 'Notify Party', titleAr: 'جهة الإخطار' },
-  { id: 'routing', title: 'Routing & Vessel', titleAr: 'خط السير والباخرة' },
-  { id: 'freight', title: 'Freight & Bill of Lading', titleAr: 'النولون وبوليصة الشحن' },
-  { id: 'cargo', title: 'Cargo Particulars', titleAr: 'بيانات البضاعة' },
-  { id: 'containers', title: 'Containers, Seals & Weights', titleAr: 'الحاويات والأختام والأوزان' },
-  { id: 'customs', title: 'Egyptian Customs & Commercial Documents', titleAr: 'الجمارك المصرية والمستندات التجارية' },
-  { id: 'special', title: 'Reefer & Dangerous Goods', titleAr: 'المبردات والبضائع الخطرة' },
-  { id: 'vgm', title: 'VGM (SOLAS)', titleAr: 'الوزن الإجمالي المعتمد VGM' },
-  { id: 'line', title: 'Line Use Only: Terminal & Cut-offs', titleAr: 'خاص بالخط الملاحي: المحطة ومواعيد القفل' },
-  { id: 'declaration', title: 'Shipper Declaration', titleAr: 'إقرار الشاحن' },
+export const SI_SECTIONS: Array<{ id: SiSectionId; title: string }> = [
+  { id: 'general', title: 'Booking Party & References' },
+  { id: 'shipper', title: 'Shipper / Exporter' },
+  { id: 'consignee', title: 'Consignee' },
+  { id: 'notify', title: 'Notify Party' },
+  { id: 'routing', title: 'Routing & Vessel' },
+  { id: 'freight', title: 'Freight & Bill of Lading' },
+  { id: 'cargo', title: 'Cargo Particulars' },
+  { id: 'containers', title: 'Containers, Seals & Weights' },
+  { id: 'customs', title: 'Egyptian Customs & Commercial Documents' },
+  { id: 'special', title: 'Reefer & Dangerous Goods' },
+  { id: 'vgm', title: 'VGM (SOLAS)' },
+  { id: 'line', title: 'Line Use Only: Terminal & Cut-offs' },
+  { id: 'declaration', title: 'Shipper Declaration' },
 ];
 
 export type SiFieldKind =
@@ -55,7 +55,6 @@ export type SiFieldKind =
 export interface SiFieldDef {
   key: keyof ShippingInstructionDoc;
   label: string;
-  labelAr: string;
   section: SiSectionId;
   kind: SiFieldKind;
   options?: Array<{ value: string; label: string }>;
@@ -113,7 +112,6 @@ export const SI_FIELDS: SiFieldDef[] = [
   {
     key: 'service',
     label: 'Service Type',
-    labelAr: 'نوع الخدمة',
     section: 'general',
     kind: 'select',
     options: opt([
@@ -122,44 +120,43 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: true,
   },
-  { key: 'customer', label: 'Booking Party / Client', labelAr: 'العميل (طالب الحجز)', section: 'general', kind: 'text', required: true },
-  { key: 'requestor', label: 'Contact Person (name, phone, email)', labelAr: 'مسؤول التواصل', section: 'general', kind: 'text', required: true },
-  { key: 'customer_ref', label: 'Shipper Reference', labelAr: 'مرجع الشاحن', section: 'general', kind: 'text' },
-  { key: 'po_no', label: 'PO Number', labelAr: 'رقم أمر الشراء', section: 'general', kind: 'text' },
-  { key: 'service_contract', label: 'Service Contract / Quotation No.', labelAr: 'رقم العقد / عرض السعر', section: 'general', kind: 'text' },
-  { key: 'edi_ref', label: 'Booking / EDI Reference', labelAr: 'مرجع الحجز', section: 'general', kind: 'text', customer: false },
+  { key: 'customer', label: 'Booking Party / Client', section: 'general', kind: 'text', required: true },
+  { key: 'requestor', label: 'Contact Person (name, phone, email)', section: 'general', kind: 'text', required: true },
+  { key: 'customer_ref', label: 'Shipper Reference', section: 'general', kind: 'text' },
+  { key: 'po_no', label: 'PO Number', section: 'general', kind: 'text' },
+  { key: 'service_contract', label: 'Service Contract / Quotation No.', section: 'general', kind: 'text' },
+  { key: 'edi_ref', label: 'Booking / EDI Reference', section: 'general', kind: 'text', customer: false },
 
   // Shipper
-  { key: 'shipper_name', label: 'Shipper / Exporter Name', labelAr: 'اسم الشاحن / المصدّر', section: 'shipper', kind: 'text', required: true, span: 2 },
-  { key: 'shipper_contact', label: 'Shipper Phone / Email', labelAr: 'تليفون / بريد', section: 'shipper', kind: 'text', required: true, span: 2 },
-  { key: 'shipper_address', label: 'Shipper Full Address', labelAr: 'العنوان بالكامل', section: 'shipper', kind: 'textarea', required: true, span: 2 },
-  { key: 'shipper_tax_id', label: 'Tax Registration No.', labelAr: 'رقم التسجيل الضريبي', section: 'shipper', kind: 'text', required: true },
-  { key: 'shipper_exporter_reg', label: 'Exporters Register No.', labelAr: 'رقم سجل المصدرين', section: 'shipper', kind: 'text', required: true },
+  { key: 'shipper_name', label: 'Shipper / Exporter Name', section: 'shipper', kind: 'text', required: true, span: 2 },
+  { key: 'shipper_contact', label: 'Shipper Phone / Email', section: 'shipper', kind: 'text', required: true, span: 2 },
+  { key: 'shipper_address', label: 'Shipper Full Address', section: 'shipper', kind: 'textarea', required: true, span: 2 },
+  { key: 'shipper_tax_id', label: 'Tax Registration No.', section: 'shipper', kind: 'text', required: true },
+  { key: 'shipper_exporter_reg', label: 'Exporters Register No.', section: 'shipper', kind: 'text', required: true },
 
   // Consignee
-  { key: 'consignee', label: 'Consignee Name (or "TO ORDER")', labelAr: 'اسم المرسل إليه', section: 'consignee', kind: 'text', required: true, span: 2 },
-  { key: 'consignee_contact', label: 'Consignee Phone / Email', labelAr: 'تليفون / بريد', section: 'consignee', kind: 'text', span: 2 },
-  { key: 'consignee_address', label: 'Consignee Full Address', labelAr: 'العنوان بالكامل', section: 'consignee', kind: 'textarea', required: true, span: 2 },
-  { key: 'consignee_tax_id', label: 'Tax / VAT / EORI No.', labelAr: 'الرقم الضريبي للمستورد', section: 'consignee', kind: 'text', span: 2 },
+  { key: 'consignee', label: 'Consignee Name (or "TO ORDER")', section: 'consignee', kind: 'text', required: true, span: 2 },
+  { key: 'consignee_contact', label: 'Consignee Phone / Email', section: 'consignee', kind: 'text', span: 2 },
+  { key: 'consignee_address', label: 'Consignee Full Address', section: 'consignee', kind: 'textarea', required: true, span: 2 },
+  { key: 'consignee_tax_id', label: 'Tax / VAT / EORI No.', section: 'consignee', kind: 'text', span: 2 },
 
   // Notify
-  { key: 'notify_party', label: 'Notify Party Name (or "SAME AS CONSIGNEE")', labelAr: 'جهة الإخطار', section: 'notify', kind: 'text', required: true, span: 2 },
-  { key: 'notify_contact', label: 'Notify Phone / Email', labelAr: 'تليفون / بريد', section: 'notify', kind: 'text', span: 2 },
-  { key: 'notify_address', label: 'Notify Full Address', labelAr: 'العنوان', section: 'notify', kind: 'textarea', span: 4 },
+  { key: 'notify_party', label: 'Notify Party Name (or "SAME AS CONSIGNEE")', section: 'notify', kind: 'text', required: true, span: 2 },
+  { key: 'notify_contact', label: 'Notify Phone / Email', section: 'notify', kind: 'text', span: 2 },
+  { key: 'notify_address', label: 'Notify Full Address', section: 'notify', kind: 'textarea', span: 4 },
 
   // Routing
-  { key: 'place_origin', label: 'Place of Receipt', labelAr: 'مكان الاستلام', section: 'routing', kind: 'text' },
-  { key: 'pol', label: 'Port of Loading (POL)', labelAr: 'ميناء الشحن', section: 'routing', kind: 'port', required: true },
-  { key: 'transshipment_port', label: 'Transshipment Port', labelAr: 'ميناء المسافنة', section: 'routing', kind: 'text' },
-  { key: 'pod', label: 'Port of Discharge (POD)', labelAr: 'ميناء التفريغ', section: 'routing', kind: 'port', required: true },
-  { key: 'final_dest', label: 'Place of Delivery / Final Destination', labelAr: 'الوجهة النهائية', section: 'routing', kind: 'text', required: true },
-  { key: 'vessel', label: 'Vessel', labelAr: 'الباخرة', section: 'routing', kind: 'vessel', required: true },
-  { key: 'voyage_no', label: 'Voyage No.', labelAr: 'رقم الرحلة', section: 'routing', kind: 'text', required: true },
-  { key: 'etd', label: 'ETD (YYYY-MM-DD)', labelAr: 'تاريخ الإبحار المتوقع', section: 'routing', kind: 'date' },
+  { key: 'place_origin', label: 'Place of Receipt', section: 'routing', kind: 'text' },
+  { key: 'pol', label: 'Port of Loading (POL)', section: 'routing', kind: 'port', required: true },
+  { key: 'transshipment_port', label: 'Transshipment Port', section: 'routing', kind: 'text' },
+  { key: 'pod', label: 'Port of Discharge (POD)', section: 'routing', kind: 'port', required: true },
+  { key: 'final_dest', label: 'Place of Delivery / Final Destination', section: 'routing', kind: 'text', required: true },
+  { key: 'vessel', label: 'Vessel', section: 'routing', kind: 'vessel', required: true },
+  { key: 'voyage_no', label: 'Voyage No.', section: 'routing', kind: 'text', required: true },
+  { key: 'etd', label: 'ETD (YYYY-MM-DD)', section: 'routing', kind: 'date' },
   {
     key: 'haulage_pol',
     label: 'Haulage at POL',
-    labelAr: 'النقل الداخلي',
     section: 'routing',
     kind: 'select',
     options: opt([
@@ -172,7 +169,6 @@ export const SI_FIELDS: SiFieldDef[] = [
   {
     key: 'freight_terms',
     label: 'Freight Terms',
-    labelAr: 'شروط سداد النولون',
     section: 'freight',
     kind: 'select',
     options: opt([
@@ -181,11 +177,10 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: true,
   },
-  { key: 'payable_at', label: 'Freight Payable At', labelAr: 'مكان سداد النولون', section: 'freight', kind: 'text', required: true },
+  { key: 'payable_at', label: 'Freight Payable At', section: 'freight', kind: 'text', required: true },
   {
     key: 'incoterms',
     label: 'Incoterms 2020',
-    labelAr: 'شروط التسليم',
     section: 'freight',
     kind: 'select',
     options: opt(['EXW', 'FCA', 'FAS', 'FOB', 'CFR', 'CIF', 'CPT', 'CIP', 'DAP', 'DPU', 'DDP'].map((x) => [x, x])),
@@ -194,7 +189,6 @@ export const SI_FIELDS: SiFieldDef[] = [
   {
     key: 'bl_type',
     label: 'B/L Type',
-    labelAr: 'نوع البوليصة',
     section: 'freight',
     kind: 'select',
     options: opt([
@@ -204,15 +198,14 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: true,
   },
-  { key: 'bl_originals', label: 'No. of Original B/Ls', labelAr: 'عدد الأصول', section: 'freight', kind: 'number', placeholder: '3' },
-  { key: 'bl_copies', label: 'No. of Copies', labelAr: 'عدد الصور', section: 'freight', kind: 'number' },
-  { key: 'bl_issue_place', label: 'B/L Place of Issue', labelAr: 'مكان إصدار البوليصة', section: 'freight', kind: 'text' },
+  { key: 'bl_originals', label: 'No. of Original B/Ls', section: 'freight', kind: 'number', placeholder: '3' },
+  { key: 'bl_copies', label: 'No. of Copies', section: 'freight', kind: 'number' },
+  { key: 'bl_issue_place', label: 'B/L Place of Issue', section: 'freight', kind: 'text' },
 
   // Cargo
   {
     key: 'cargo_mode',
     label: 'Cargo Mode',
-    labelAr: 'نوع الشحن',
     section: 'cargo',
     kind: 'select',
     options: opt([
@@ -221,46 +214,44 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: true,
   },
-  { key: 'hs_code', label: 'HS Code(s), comma separated', labelAr: 'البند الجمركي HS', section: 'cargo', kind: 'text', required: true },
-  { key: 'packages', label: 'Total No. of Packages', labelAr: 'إجمالي عدد الطرود', section: 'cargo', kind: 'number', required: true },
-  { key: 'package_kind', label: 'Kind of Packages', labelAr: 'نوع الطرود', section: 'cargo', kind: 'select', options: opt(PACKAGE_KINDS.map((x) => [x, x])), required: true },
-  { key: 'cargo_desc', label: 'Description of Goods (as on B/L)', labelAr: 'وصف البضاعة', section: 'cargo', kind: 'textarea', required: true, span: 2 },
-  { key: 'marks', label: 'Marks & Numbers', labelAr: 'العلامات والأرقام', section: 'cargo', kind: 'textarea', required: true, span: 2 },
-  { key: 'gross_weight', label: 'Total Gross Weight (KG)', labelAr: 'الوزن القائم (كجم)', section: 'cargo', kind: 'number', required: true },
-  { key: 'net_weight', label: 'Total Net Weight (KG)', labelAr: 'الوزن الصافي (كجم)', section: 'cargo', kind: 'number', required: true },
-  { key: 'cbm', label: 'Total Volume (CBM)', labelAr: 'الحجم (م3)', section: 'cargo', kind: 'number', required: true },
-  { key: 'cargo_value', label: 'Cargo Value', labelAr: 'قيمة البضاعة', section: 'cargo', kind: 'number' },
+  { key: 'hs_code', label: 'HS Code(s), comma separated', section: 'cargo', kind: 'text', required: true },
+  { key: 'packages', label: 'Total No. of Packages', section: 'cargo', kind: 'number', required: true },
+  { key: 'package_kind', label: 'Kind of Packages', section: 'cargo', kind: 'select', options: opt(PACKAGE_KINDS.map((x) => [x, x])), required: true },
+  { key: 'cargo_desc', label: 'Description of Goods (as on B/L)', section: 'cargo', kind: 'textarea', required: true, span: 2 },
+  { key: 'marks', label: 'Marks & Numbers', section: 'cargo', kind: 'textarea', required: true, span: 2 },
+  { key: 'gross_weight', label: 'Total Gross Weight (KG)', section: 'cargo', kind: 'number', required: true },
+  { key: 'net_weight', label: 'Total Net Weight (KG)', section: 'cargo', kind: 'number', required: true },
+  { key: 'cbm', label: 'Total Volume (CBM)', section: 'cargo', kind: 'number', required: true },
+  { key: 'cargo_value', label: 'Cargo Value', section: 'cargo', kind: 'number' },
   {
     key: 'cargo_currency',
     label: 'Currency',
-    labelAr: 'العملة',
     section: 'cargo',
     kind: 'select',
     options: opt(['USD', 'EUR', 'EGP', 'GBP', 'SAR', 'AED', 'CNY'].map((x) => [x, x])),
   },
 
   // Customs
-  { key: 'customs_decl_no', label: 'Export Customs Declaration No.', labelAr: 'رقم البيان الجمركي (صادر)', section: 'customs', kind: 'text', required: true },
-  { key: 'customs_decl_date', label: 'Declaration Date (YYYY-MM-DD)', labelAr: 'تاريخ البيان', section: 'customs', kind: 'date' },
-  { key: 'customs_broker', label: 'Customs Broker', labelAr: 'المستخلص الجمركي', section: 'customs', kind: 'text' },
-  { key: 'invoice_no', label: 'Commercial Invoice No.', labelAr: 'رقم الفاتورة التجارية', section: 'customs', kind: 'text', required: true },
-  { key: 'invoice_date', label: 'Invoice Date (YYYY-MM-DD)', labelAr: 'تاريخ الفاتورة', section: 'customs', kind: 'date' },
-  { key: 'cert_origin_no', label: 'Certificate of Origin No.', labelAr: 'رقم شهادة المنشأ', section: 'customs', kind: 'text' },
-  { key: 'export_license_no', label: 'Export License / Permit No.', labelAr: 'رقم رخصة / موافقة التصدير', section: 'customs', kind: 'text' },
-  { key: 'acid_no', label: 'ACID No. (if applicable)', labelAr: 'رقم ACID (إن وجد)', section: 'customs', kind: 'text' },
-  { key: 'ucr_no', label: 'UCR No.', labelAr: 'رقم UCR', section: 'customs', kind: 'text' },
+  { key: 'customs_decl_no', label: 'Export Customs Declaration No.', section: 'customs', kind: 'text', required: true },
+  { key: 'customs_decl_date', label: 'Declaration Date (YYYY-MM-DD)', section: 'customs', kind: 'date' },
+  { key: 'customs_broker', label: 'Customs Broker', section: 'customs', kind: 'text' },
+  { key: 'invoice_no', label: 'Commercial Invoice No.', section: 'customs', kind: 'text', required: true },
+  { key: 'invoice_date', label: 'Invoice Date (YYYY-MM-DD)', section: 'customs', kind: 'date' },
+  { key: 'cert_origin_no', label: 'Certificate of Origin No.', section: 'customs', kind: 'text' },
+  { key: 'export_license_no', label: 'Export License / Permit No.', section: 'customs', kind: 'text' },
+  { key: 'acid_no', label: 'ACID No. (if applicable)', section: 'customs', kind: 'text' },
+  { key: 'ucr_no', label: 'UCR No.', section: 'customs', kind: 'text' },
 
   // Special cargo
-  { key: 'temperature', label: 'Reefer Set Temp (°C)', labelAr: 'درجة الحرارة', section: 'special', kind: 'number', required: hasReefer },
-  { key: 'ventilation', label: 'Ventilation (CBM/h)', labelAr: 'التهوية', section: 'special', kind: 'text' },
-  { key: 'humidity', label: 'Humidity (%)', labelAr: 'الرطوبة', section: 'special', kind: 'text' },
-  { key: 'soc', label: 'No. of SOC Containers', labelAr: 'حاويات ملك الشاحن', section: 'special', kind: 'number' },
-  { key: 'imo_class', label: 'IMDG Class (blank = non-hazardous)', labelAr: 'درجة الخطورة IMDG', section: 'special', kind: 'imo', span: 2 },
-  { key: 'un_no', label: 'UN No.', labelAr: 'رقم UN', section: 'special', kind: 'text', required: hasDangerousGoods },
+  { key: 'temperature', label: 'Reefer Set Temp (°C)', section: 'special', kind: 'number', required: hasReefer },
+  { key: 'ventilation', label: 'Ventilation (CBM/h)', section: 'special', kind: 'text' },
+  { key: 'humidity', label: 'Humidity (%)', section: 'special', kind: 'text' },
+  { key: 'soc', label: 'No. of SOC Containers', section: 'special', kind: 'number' },
+  { key: 'imo_class', label: 'IMDG Class (blank = non-hazardous)', section: 'special', kind: 'imo', span: 2 },
+  { key: 'un_no', label: 'UN No.', section: 'special', kind: 'text', required: hasDangerousGoods },
   {
     key: 'packing_group',
     label: 'Packing Group',
-    labelAr: 'مجموعة التعبئة',
     section: 'special',
     kind: 'select',
     options: opt([
@@ -271,13 +262,12 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: hasDangerousGoods,
   },
-  { key: 'proper_shipping_name', label: 'Proper Shipping Name', labelAr: 'الاسم الرسمي للمادة', section: 'special', kind: 'text', required: hasDangerousGoods, span: 2 },
-  { key: 'flash_point', label: 'Flash Point (°C)', labelAr: 'نقطة الوميض', section: 'special', kind: 'text' },
-  { key: 'ems_no', label: 'EmS No.', labelAr: 'رقم EmS', section: 'special', kind: 'text' },
+  { key: 'proper_shipping_name', label: 'Proper Shipping Name', section: 'special', kind: 'text', required: hasDangerousGoods, span: 2 },
+  { key: 'flash_point', label: 'Flash Point (°C)', section: 'special', kind: 'text' },
+  { key: 'ems_no', label: 'EmS No.', section: 'special', kind: 'text' },
   {
     key: 'marine_pollutant',
     label: 'Marine Pollutant',
-    labelAr: 'ملوث بحري',
     section: 'special',
     kind: 'select',
     options: opt([
@@ -285,13 +275,12 @@ export const SI_FIELDS: SiFieldDef[] = [
       ['yes', 'Yes'],
     ]),
   },
-  { key: 'dg_emergency_contact', label: '24h Emergency Contact', labelAr: 'رقم الطوارئ 24 ساعة', section: 'special', kind: 'text', required: hasDangerousGoods },
+  { key: 'dg_emergency_contact', label: '24h Emergency Contact', section: 'special', kind: 'text', required: hasDangerousGoods },
 
   // VGM
   {
     key: 'vgm_method',
     label: 'VGM Method',
-    labelAr: 'طريقة تحديد VGM',
     section: 'vgm',
     kind: 'select',
     options: opt([
@@ -300,27 +289,26 @@ export const SI_FIELDS: SiFieldDef[] = [
     ]),
     required: isFcl,
   },
-  { key: 'vgm_responsible', label: 'VGM Responsible Person', labelAr: 'المسؤول عن VGM', section: 'vgm', kind: 'text', required: isFcl },
+  { key: 'vgm_responsible', label: 'VGM Responsible Person', section: 'vgm', kind: 'text', required: isFcl },
 
   // Line use only
-  { key: 'gate_in', label: 'Gate-In Terminal / Depot', labelAr: 'محطة / ساحة الدخول', section: 'line', kind: 'text', customer: false },
-  { key: 'gate_contact', label: 'Terminal Contact', labelAr: 'تواصل المحطة', section: 'line', kind: 'text', customer: false },
-  { key: 'first_receiving', label: 'First Receiving', labelAr: 'أول استلام', section: 'line', kind: 'datetime', customer: false },
-  { key: 'cutoff_dry', label: 'Dry Cut-Off', labelAr: 'قفل الجاف', section: 'line', kind: 'datetime', customer: false },
-  { key: 'si_cutoff', label: 'SI Cut-Off', labelAr: 'قفل الـ SI', section: 'line', kind: 'datetime', customer: false },
-  { key: 'vgm_cutoff', label: 'VGM Cut-Off', labelAr: 'قفل الـ VGM', section: 'line', kind: 'datetime', customer: false },
+  { key: 'gate_in', label: 'Gate-In Terminal / Depot', section: 'line', kind: 'text', customer: false },
+  { key: 'gate_contact', label: 'Terminal Contact', section: 'line', kind: 'text', customer: false },
+  { key: 'first_receiving', label: 'First Receiving', section: 'line', kind: 'datetime', customer: false },
+  { key: 'cutoff_dry', label: 'Dry Cut-Off', section: 'line', kind: 'datetime', customer: false },
+  { key: 'si_cutoff', label: 'SI Cut-Off', section: 'line', kind: 'datetime', customer: false },
+  { key: 'vgm_cutoff', label: 'VGM Cut-Off', section: 'line', kind: 'datetime', customer: false },
 
   // Declaration
-  { key: 'declarant_name', label: 'Declarant Name', labelAr: 'اسم المقر', section: 'declaration', kind: 'text', required: true },
-  { key: 'declarant_title', label: 'Title / Capacity', labelAr: 'الصفة', section: 'declaration', kind: 'text', required: isDeclaration },
-  { key: 'declaration_place', label: 'Place', labelAr: 'المكان', section: 'declaration', kind: 'text' },
-  { key: 'declaration_date', label: 'Date (YYYY-MM-DD)', labelAr: 'التاريخ', section: 'declaration', kind: 'date', required: true },
-  { key: 'notes', label: 'Special Instructions / Remarks', labelAr: 'تعليمات خاصة / ملاحظات', section: 'declaration', kind: 'textarea', span: 4 },
+  { key: 'declarant_name', label: 'Declarant Name', section: 'declaration', kind: 'text', required: true },
+  { key: 'declarant_title', label: 'Title / Capacity', section: 'declaration', kind: 'text', required: isDeclaration },
+  { key: 'declaration_place', label: 'Place', section: 'declaration', kind: 'text' },
+  { key: 'declaration_date', label: 'Date (YYYY-MM-DD)', section: 'declaration', kind: 'date', required: true },
+  { key: 'notes', label: 'Special Instructions / Remarks', section: 'declaration', kind: 'textarea', span: 4 },
   {
     key: 'declaration_confirmed',
     label:
       'I declare that the particulars above are true and correct, that the cargo is properly described, packed, marked and labelled, and that the VGM declared is accurate.',
-    labelAr: 'أقر بأن البيانات أعلاه صحيحة وكاملة',
     section: 'declaration',
     kind: 'checkbox',
     required: true,
@@ -416,7 +404,7 @@ export function validateSi(d: SiData): SiValidationResult {
     const v = d[f.key];
     if (isBlank(v)) {
       errors[f.key as string] =
-        f.kind === 'checkbox' ? 'Declaration must be confirmed / يجب تأكيد الإقرار' : 'Required / إجباري';
+        f.kind === 'checkbox' ? 'Declaration must be confirmed' : 'Required';
     } else {
       requiredFilled++;
     }
@@ -458,7 +446,7 @@ export function validateSi(d: SiData): SiValidationResult {
   if ((d.cargo_mode || 'fcl') === 'fcl' && d.service !== 'charter') {
     requiredTotal++;
     if (lines.length === 0) {
-      errors.containers = 'Add at least one container with number, seal and weight / أضف حاوية واحدة على الأقل';
+      errors.containers = 'Add at least one container with number, seal and weight';
     } else {
       requiredFilled++;
     }
