@@ -10,6 +10,7 @@ import {
   Plus, KeyRound, Check, RefreshCw, Printer
 } from 'lucide-react';
 import { fmtDate } from '../utils/dates';
+import { ROLE_OPTIONS, roleLabel, dashboardsFor, DEPARTMENT_LABELS } from '../utils/roles';
 
 interface AdminViewProps {
   db: ShipERPDatabase;
@@ -326,6 +327,36 @@ export const UsersView: React.FC<AdminViewProps> = ({
     if (onNotify) onNotify(`Password for ${targetUser.email} reset to "Admin@123"`);
   };
 
+  const activeAdmins = users.filter((u) => u.role === 'admin' && u.active).length;
+
+  const updateUser = (target: User, patch: Partial<User>, what: string) => {
+    const nextUsers = users.map((u) => (u.id === target.id ? { ...u, ...patch } : u));
+    logAudit(db, 'users.updated', `${target.email}: ${what}`, currentUser.email);
+    onSaveDb({ ...db, users: nextUsers });
+    if (onNotify) onNotify(`${target.name}: ${what}`);
+  };
+
+  const handleRoleChange = (target: User, next: User['role']) => {
+    if (next === target.role) return;
+    if (target.role === 'admin' && target.active && activeAdmins <= 1) {
+      if (onNotify) onNotify('At least one active system admin is required.');
+      return;
+    }
+    updateUser(target, { role: next }, `role changed from ${roleLabel(target.role)} to ${roleLabel(next)}`);
+  };
+
+  const handleToggleActive = (target: User) => {
+    if (target.id === currentUser.id) {
+      if (onNotify) onNotify('You cannot disable your own account.');
+      return;
+    }
+    if (target.active && target.role === 'admin' && activeAdmins <= 1) {
+      if (onNotify) onNotify('At least one active system admin is required.');
+      return;
+    }
+    updateUser(target, { active: !target.active }, target.active ? 'disabled' : 'enabled');
+  };
+
   return (
     <div className="space-y-6">
       <form onSubmit={handleAddUser} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
@@ -352,17 +383,15 @@ export const UsersView: React.FC<AdminViewProps> = ({
           />
         </label>
         <label className="text-xs font-semibold text-[var(--mut)]">
-          Security Role
+          Department / role
           <select
             value={role}
             onChange={e => setRole(e.target.value as any)}
             className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
           >
-            <option value="admin">System Admin</option>
-            <option value="ops">Operations</option>
-            <option value="finance">Finance & Accounts</option>
-            <option value="hr">HR & Personnel</option>
-            <option value="viewer">Viewer (Read-Only)</option>
+            {ROLE_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
           </select>
         </label>
         <label className="text-xs font-semibold text-[var(--mut)]">
@@ -392,7 +421,8 @@ export const UsersView: React.FC<AdminViewProps> = ({
               <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
                 <th className="py-2.5 px-3 font-semibold text-left">User</th>
                 <th className="py-2.5 px-3 font-semibold text-left">Email</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Role</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Department / role</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Dashboards</th>
                 <th className="py-2.5 px-3 font-semibold text-left">Status</th>
                 <th className="py-2.5 px-3 font-semibold text-left">Action</th>
               </tr>
@@ -403,14 +433,29 @@ export const UsersView: React.FC<AdminViewProps> = ({
                   <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{u.name}</td>
                   <td className="py-2.5 px-3 font-mono text-xs">{u.email}</td>
                   <td className="py-2.5 px-3">
-                    <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.role === 'admin' ? 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10' : u.role === 'finance' ? 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10' : 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10'}`}>
-                      {u.role.toUpperCase()}
-                    </span>
+                    <select
+                      value={u.role}
+                      onChange={(e) => handleRoleChange(u, e.target.value as User['role'])}
+                      aria-label={`Department / role of ${u.name}`}
+                      className="px-2 py-1 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-xs text-[var(--ink)]"
+                    >
+                      {ROLE_OPTIONS.map((o) => (
+                        <option key={o.value} value={o.value}>{o.label}</option>
+                      ))}
+                    </select>
+                  </td>
+                  <td className="py-2.5 px-3 text-[11px] text-[var(--mut)]">
+                    {dashboardsFor(u.role).map((d) => DEPARTMENT_LABELS[d]).join(', ')}
                   </td>
                   <td className="py-2.5 px-3">
-                    <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.active ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10'}`}>
+                    <button
+                      type="button"
+                      onClick={() => handleToggleActive(u)}
+                      title={u.active ? 'Click to disable' : 'Click to enable'}
+                      className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold cursor-pointer ${u.active ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10'}`}
+                    >
                       {u.active ? 'Active' : 'Disabled'}
-                    </span>
+                    </button>
                   </td>
                   <td className="py-2.5 px-3">
                     <button

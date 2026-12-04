@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { User, CompanyBrand } from '../types/erp';
+import { canSeeView } from '../utils/roles';
 import {
   LayoutDashboard,
   Package,
@@ -207,11 +208,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const filterItem = (item: NavItem) => {
-    if (item.adminOnly && user.role !== 'admin') return false;
-    if (item.hrOnly && user.role !== 'admin' && user.role !== 'hr') return false;
-    return true;
-  };
+  // Department access: each role only sees its own department's screens (admin sees all).
+  const filterItem = (item: NavItem) => canSeeView(user.role, item.key);
 
   return (
     <nav className="w-full md:w-64 max-h-[35dvh] md:max-h-none md:h-full bg-[var(--nav)] text-[var(--navt)] flex flex-col shrink-0 shadow-xl select-none overflow-y-auto">

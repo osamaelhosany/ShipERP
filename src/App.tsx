@@ -28,6 +28,7 @@ import {
 
 // Views
 import { DashboardView } from './views/DashboardView';
+import { canSeeView } from './utils/roles';
 import { ShippingInstructionView } from './views/ShippingInstructionView';
 import { BookingsView } from './views/BookingsView';
 import { BlsView } from './views/BlsView';
@@ -179,8 +180,14 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', nextTheme);
   };
 
+  // Department access: a screen outside the user's department falls back to the dashboard.
+  useEffect(() => {
+    if (currentUser && !canSeeView(currentUser.role, currentView)) setCurrentView('dashboard');
+  }, [currentUser, currentView]);
+
   const handleSignOut = () => {
     setCurrentUser(null);
+    setCurrentView('dashboard');
     //notify('Signed out successfully.');
   };
 
@@ -435,6 +442,7 @@ export default function App() {
         />
 
         {/* View Router */}
+        {canSeeView(currentUser.role, currentView) && (
         <div>
           {currentView === 'dashboard' && (
             <DashboardView
@@ -796,6 +804,7 @@ export default function App() {
             />
           )}
         </div>
+        )}
       </main>
 
       {/* Maritime Document Print Preview Modal */}

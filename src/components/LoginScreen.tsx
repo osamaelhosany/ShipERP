@@ -175,9 +175,29 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
             </button>
 
             <div className="mt-4 p-3 rounded-xl border border-[var(--ln)] bg-[var(--ln)]/20 text-xs text-[var(--mut)] space-y-1">
-              <p className="font-semibold text-[var(--ink)]">Demo Administrator Login:</p>
-              <p>Email: <code className="bg-black/10 px-1 py-0.5 rounded text-[var(--ink)]">admin@shiperp.local</code></p>
-              <p>Password: <code className="bg-black/10 px-1 py-0.5 rounded text-[var(--ink)]">Admin@123</code></p>
+              <p className="font-semibold text-[var(--ink)]">Demo sign-ins (click to fill):</p>
+              {[
+                ['Admin, all dashboards', 'admin@shiperp.local', 'Admin@123'],
+                ['Operations', 'ops@shiperp.local', 'Ops@123'],
+                ['Accounting & finance', 'finance@shiperp.local', 'Finance@123'],
+                ['HR', 'hr@shiperp.local', 'Hr@123'],
+              ].map(([label, em, pw]) => (
+                <button
+                  key={em}
+                  type="button"
+                  onClick={() => {
+                    setEmail(em);
+                    setPassword(pw);
+                  }}
+                  className="w-full flex flex-wrap justify-between gap-x-2 text-left hover:text-[var(--ink)] cursor-pointer"
+                >
+                  <span>{label}</span>
+                  <span>
+                    <code className="bg-black/10 px-1 py-0.5 rounded text-[var(--ink)]">{em}</code>{' '}
+                    <code className="bg-black/10 px-1 py-0.5 rounded text-[var(--ink)]">{pw}</code>
+                  </span>
+                </button>
+              ))}
               <p className="text-[10px] text-[var(--mut)] pt-1">All data persists in local browser storage.</p>
             </div>
           </form>
