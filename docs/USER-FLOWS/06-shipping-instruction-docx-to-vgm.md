@@ -55,7 +55,7 @@ sequenceDiagram
    - Click **Submit Booking** to create a `requested` booking, or **Submit & Approve Booking** to confirm immediately, issue the freight `Invoice`, and instantiate a `draft` `BillOfLading`. Linked saved SI records transition to `status = 'used'`.
 4. **Collect Client VGM Data & Certify (`BookingsView:openVgmModal` / `handleSaveVgm`):**
    - Click **VGM Form** on any non-cancelled booking row.
-   - Select SOLAS `Method 2` (auto-calculates `Cargo + Tare = VGM` per container) or `Method 1` (Certified Weighbridge + ticket number), verify `Container No.`, `Seal No.`, signatory, declaration date, and status (`submitted` | `verified`).
+   - Select SOLAS `Method 2` (auto-calculates `Cargo + Tare = VGM` per container) or `Method 1` (enter the weighed VGM directly), verify `Container No.`, carrier `Seal No.`, authorised signatory and date of weighing. VGM status (Complete / Pending) is derived from the rows.
    - Saving updates `booking.vgm`, displays the VGM status badge and total KG in the ledger, logs `booking.vgm_submitted`, and populates `container_no`, `seal_no`, `tare_weight`, and `gross_weight` onto linked B/Ls.
    - Click **VGM Cert** to print or Save PDF of `VgmCertificateDoc`.
 

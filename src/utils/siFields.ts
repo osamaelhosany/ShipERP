@@ -32,7 +32,6 @@ export const SI_SECTIONS: Array<{ id: SiSectionId; title: string }> = [
   { id: 'containers', title: 'Containers, Seals & Weights' },
   { id: 'customs', title: 'Egyptian Customs & Commercial Documents' },
   { id: 'special', title: 'Reefer & Dangerous Goods' },
-  { id: 'vgm', title: 'VGM (SOLAS)' },
   { id: 'declaration', title: 'Shipper Declaration' },
 ];
 
@@ -221,19 +220,7 @@ export const SI_FIELDS: SiFieldDef[] = [
   },
   { key: 'dg_emergency_contact', label: '24h Emergency Contact', section: 'special', kind: 'text', required: hasDangerousGoods },
 
-  // VGM
-  {
-    key: 'vgm_method',
-    label: 'VGM Method',
-    section: 'vgm',
-    kind: 'select',
-    options: opt([
-      ['method_1', 'Method 1 (weigh packed container)'],
-      ['method_2', 'Method 2 (sum of contents + tare)'],
-    ]),
-    required: isFcl,
-  },
-  { key: 'vgm_responsible', label: 'VGM Responsible Person', section: 'vgm', kind: 'text', required: isFcl },
+  // VGM is entered once per booking (Containers & VGM) and is not repeated on the SI.
 
   // Declaration
   { key: 'declarant_name', label: 'Declarant Name', section: 'declaration', kind: 'text', required: true },
@@ -244,7 +231,7 @@ export const SI_FIELDS: SiFieldDef[] = [
   {
     key: 'declaration_confirmed',
     label:
-      'I declare that the particulars above are true and correct, that the cargo is properly described, packed, marked and labelled, and that the VGM declared is accurate.',
+      'I declare that the particulars above are true and correct, that the cargo is properly described, packed, marked and labelled',
     section: 'declaration',
     kind: 'checkbox',
     required: true,
@@ -266,7 +253,6 @@ export const CONTAINER_COLUMNS: Array<{ key: keyof SiContainerLine; label: strin
   { key: 'packages', label: 'Pkgs', width: 46 },
   { key: 'package_kind', label: 'Kind', width: 62 },
   { key: 'cargo_weight_kg', label: 'Cargo Gross KG', width: 72 },
-  { key: 'tare_weight_kg', label: 'Tare KG', width: 56 },
   { key: 'cbm', label: 'CBM', width: 46 },
 ];
 
@@ -404,11 +390,7 @@ export function validateSi(d: SiData): SiValidationResult {
     }
     if (!c.seal_no) setErr(p + 'seal_no', 'Required');
     if (!(num(c.cargo_weight_kg) > 0)) setErr(p + 'cargo_weight_kg', 'Required (> 0)');
-    if (!isBlank(c.tare_weight_kg) && !(num(c.tare_weight_kg) > 0)) setErr(p + 'tare_weight_kg', 'Must be > 0');
     if (!isBlank(c.packages) && !(num(c.packages) > 0)) setErr(p + 'packages', 'Must be > 0');
-    if ((d.vgm_method || '') !== '' && isBlank(c.tare_weight_kg)) {
-      setErr(p + 'tare_weight_kg', 'Tare required for VGM');
-    }
   });
 
   // Cross-checks (warnings only)
