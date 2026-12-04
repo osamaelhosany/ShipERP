@@ -545,6 +545,7 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onPrintReport={handlePrintStatement}
             />
           )}
 

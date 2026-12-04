@@ -373,6 +373,30 @@ export interface ReferenceItem extends BaseEntity {
   type: 'liner' | 'charter' | 'nvocc' | 'other';
   status: 'open' | 'closed';
   extra?: string; // extra other expenses in EGP
+  notes?: string;
+  closed_on?: string;
+  /** Manual commissions (agent / sales / broker), deducted in the reference profit report. */
+  commissions?: RefCommission[];
+}
+
+/**
+ * Manual commission on an operational reference.
+ * basis: fixed amount in `currency`, or a % of ocean freight, total revenue or gross profit
+ * (revenue net of VAT minus direct costs, before commission).
+ */
+export interface RefCommission {
+  id: string;
+  payee: string;
+  payee_type?: 'agent' | 'sales' | 'broker' | 'customer' | 'other';
+  basis: 'fixed' | 'pct_freight' | 'pct_revenue' | 'pct_profit';
+  value: string;
+  currency?: string;
+  /** Limit to one shipment (booking id); empty = whole reference. */
+  booking_id?: string;
+  status?: 'accrued' | 'paid';
+  notes?: string;
+  created_at?: string;
+  created_by?: string;
 }
 
 export type UcrScheme = 'eg_nafeza' | 'wco' | 'acid' | 'internal';

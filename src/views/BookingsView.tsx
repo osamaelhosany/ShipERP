@@ -420,7 +420,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       lines: [
         {
           desc: `Ocean Freight ${bkg.no} (${bkg.pol} to ${bkg.pod})`,
-          qty: bkg.qty || 1,
+          qty: 1, // freightAmount is already the total for all units
           unit: freightAmount,
           tx: false,
         },
@@ -629,7 +629,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               lines: [
                 {
                   desc: `Freight ${updated.no} (${updated.pol} to ${updated.pod})`,
-                  qty: updated.qty,
+                  qty: 1, // newFreight is already the total for all units
                   unit: newFreight,
                   tx: false,
                 },
