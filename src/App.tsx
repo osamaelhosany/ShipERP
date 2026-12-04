@@ -373,11 +373,6 @@ export default function App() {
         <Header
           title={VIEW_TITLES[currentView] || currentView.toUpperCase()}
           user={currentUser}
-          branches={db.branches}
-          selectedBranch={selectedBranch}
-          onBranchChange={setSelectedBranch}
-          currentTheme={currentTheme}
-          onThemeChange={handleThemeChange}
           onSignOut={handleSignOut}
         />
 
