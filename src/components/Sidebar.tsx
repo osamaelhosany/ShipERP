@@ -186,7 +186,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   return (
-    <nav className="w-64 min-h-screen bg-[var(--nav)] text-[var(--navt)] flex flex-col shrink-0 sticky top-0 shadow-xl select-none overflow-y-auto">
+    <nav className="w-full md:w-64 max-h-[35dvh] md:max-h-none md:h-full bg-[var(--nav)] text-[var(--navt)] flex flex-col shrink-0 shadow-xl select-none overflow-y-auto">
       {/* Brand logo */}
       <div className="flex items-center gap-3 p-5 border-b border-white/10">
         {brand?.logo ? (
