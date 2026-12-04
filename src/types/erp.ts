@@ -387,6 +387,25 @@ export interface Receipt extends BaseEntity {
   void_reason?: string;
 }
 
+/** Payment to a vendor from a bank account or cash box. */
+export interface BillPayment extends BaseEntity {
+  no: string;
+  date: string;
+  vendor_id: string;
+  vendor_name: string;
+  acct: string;
+  currency: string;
+  amount: string;
+  rate: string;
+  method?: 'cash' | 'transfer' | 'cheque';
+  cheque_id?: string;
+  allocations: Allocation[];
+  notes?: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
+}
+
 /** Debit or credit note issued to a client or agent. */
 export interface ArNote extends BaseEntity {
   no: string;
@@ -1001,6 +1020,7 @@ export interface ShipERPDatabase {
   journals?: JournalEntry[];
   receipts?: Receipt[];
   arnotes?: ArNote[];
+  billpays?: BillPayment[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];
