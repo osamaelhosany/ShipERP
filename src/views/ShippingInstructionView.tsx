@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine } from '../types/erp';
+import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso, PORTS_LIST, VESSELS_LIST, IMDG_CLASSES } from '../services/db';
 import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
 import {
@@ -21,7 +21,7 @@ import {
 import { downloadSiPdf, parseSiPdf } from '../utils/siPdf';
 import {
   AlertTriangle,
-  ArrowRight,
+
   CheckCircle2,
   Edit3,
   FileDown,
@@ -39,7 +39,8 @@ interface ShippingInstructionViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
-  onUseForBooking: (si: Partial<ShippingInstructionDoc>) => void;
+  /** Kept for compatibility; SIs are now created against an existing booking. */
+  onUseForBooking?: (si: Partial<ShippingInstructionDoc>) => void;
 }
 
 const inputCls =
@@ -49,20 +50,67 @@ const docLabel = (t?: string) => (t === 'shipping_declaration' ? 'Shipping Decla
 
 const makeDefaults = (docType: SiDocType, branchId: string): SiData => ({
   doc_type: docType,
-  service: 'liner',
   branch_id: branchId,
-  cargo_mode: 'fcl',
-  freight_terms: 'prepaid',
-  pol: PORTS_LIST[0],
-  pod: '',
-  vessel: '',
   bl_type: 'original',
   bl_originals: '3',
-  haulage_pol: 'Merchant Haulage',
   vgm_method: 'method_2',
   marine_pollutant: 'no',
   containers: [emptyContainer(uid())],
 });
+
+/** Booking-stage particulars copied onto the SI (read-only on the SI screen). */
+export function bookingToSi(b: Booking): SiData {
+  return {
+    booking_id: b.id,
+    booking_no: b.no,
+    branch_id: b.branch_id,
+    service: b.service,
+    customer: b.customer,
+    requestor: b.requestor,
+    service_contract: b.service_contract,
+    edi_ref: b.edi_ref,
+    po_no: b.po_no,
+    freight_terms: b.freight_terms,
+    payable_at: b.payable_at,
+    place_origin: b.place_origin,
+    pol: b.pol,
+    pod: b.pod,
+    final_dest: b.final_dest,
+    transshipment_port: [b.tr1, b.tr2].filter(Boolean).join(' / '),
+    vessel: b.vessel,
+    voyage_no: b.voyage_no,
+    etd: b.etd_pol,
+    cargo_mode: b.cargo_mode,
+    container_type: b.container_type,
+    qty: b.qty,
+    gate_in: b.gate_in,
+    gate_contact: b.gate_contact,
+    first_receiving: b.first_receiving,
+    cutoff_dry: b.cutoff_dry,
+    si_cutoff: b.si_cutoff,
+    vgm_cutoff: b.vgm_cutoff,
+  };
+}
+
+const fmtDt = (v?: string) => (v ? v.replace('T', ' ').slice(0, 16) : '');
+
+export function bookingSummaryRows(d: SiData): Array<[string, string]> {
+  return [
+    ['Customer', String(d.customer || '')],
+    ['Vessel / Voyage', [d.vessel, d.voyage_no].filter(Boolean).join(' / ')],
+    ['Service', d.service === 'charter' ? 'Charter' : 'Liner'],
+    ['Place of receipt', String(d.place_origin || '')],
+    ['Port of loading', String(d.pol || '')],
+    ['Port of discharge', String(d.pod || '')],
+    ['Place of delivery', String(d.final_dest || '')],
+    ['Transhipment', String(d.transshipment_port || '')],
+    ['Equipment', d.cargo_mode === 'lcl' ? `LCL ${d.cbm || ''} CBM` : `${d.qty || ''} x ${d.container_type || ''}`],
+    ['Freight', [d.freight_terms === 'collect' ? 'Collect' : d.freight_terms ? 'Prepaid' : '', d.payable_at].filter(Boolean).join(', payable at ')],
+    ['ETD', fmtDt(d.etd)],
+    ['SI cut-off', fmtDt(d.si_cutoff)],
+    ['VGM cut-off', fmtDt(d.vgm_cutoff)],
+  ];
+}
 
 /** Most frequent container type in the list. */
 function dominantType(lines: SiContainerLine[], fallback: string) {
@@ -82,7 +130,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   selectedBranch,
   onSaveDb,
   onNotify,
-  onUseForBooking,
 }) => {
   const allowedBranches =
     user.role === 'admin'
@@ -108,6 +155,34 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   const formTopRef = useRef<HTMLDivElement>(null);
 
   const docType = (form.doc_type || 'shipping_instruction') as SiDocType;
+  const allowedBranchIds = new Set(allowedBranches.map((b) => b.id));
+  const bookingOptions = db.bookings.filter(
+    (b) => b.status !== 'cancelled' && (!b.branch_id || allowedBranchIds.has(b.branch_id))
+  );
+  const otherSiForBooking = (bookingId?: string) =>
+    bookingId ? savedList.find((x) => x.booking_id === bookingId && x.id !== editingId) : undefined;
+
+  const selectBooking = (id: string) => {
+    const b = bookingOptions.find((x) => x.id === id);
+    setForm((f) => {
+      if (!b) return { ...f, booking_id: undefined, booking_no: '' };
+      return {
+        ...f,
+        ...bookingToSi(b),
+        // Parties default from the booking but stay editable for the B/L
+        shipper_name: f.shipper_name || b.shipper_name || b.customer,
+        consignee: f.consignee || b.consignee,
+        notify_party: f.notify_party || b.notify_party,
+        imo_class: f.imo_class || b.imo_class,
+        containers:
+          (f.containers || []).some((c) => c.container_no || c.seal_no || c.cargo_weight_kg)
+            ? f.containers
+            : Array.from({ length: b.cargo_mode === 'fcl' ? Math.max(1, b.qty || 1) : 1 }, () =>
+                emptyContainer(uid(), b.container_type || '40HC')
+              ),
+      };
+    });
+  };
   const validation = useMemo(() => validateSi(form), [form]);
   const errorCount = Object.keys(validation.errors).length;
   const pct = validation.requiredTotal
@@ -194,15 +269,15 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
       vessel: String(form.vessel || ''),
       voyage_no: String(form.voyage_no || '').trim(),
       cargo_mode: form.cargo_mode === 'lcl' ? 'lcl' : 'fcl',
-      container_type: dominantType(lines, fallbackType),
-      qty: lines.length || Number(form.qty) || 1,
+      container_type: String(form.container_type || dominantType(lines, fallbackType)),
+      qty: Number(form.qty) || lines.length || 1,
       cbm: num(form.cbm) || 0,
       imo_haz: form.imo_class ? lines.length || 1 : 0,
       reefer: lines.filter((c) => REEFER_TYPES.includes(c.container_type)).length,
       soc: num(form.soc) || 0,
       containers: (form.containers || []).filter((c) => c.container_no || c.seal_no || c.cargo_weight_kg || c.packages),
       status,
-      booking_id: existing?.booking_id,
+      booking_id: form.booking_id || existing?.booking_id,
       created_at: existing?.created_at || nowIso(),
       created_by: existing?.created_by || user.email,
       updated_at: nowIso(),
@@ -219,7 +294,52 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
       ? savedList.map((x) => (x.id === editingId ? payload : x))
       : [payload, ...savedList];
     logAudit(db, 'si.saved', `${no} (${docType}, ${finalStatus})`, user.email);
-    onSaveDb({ ...db, shipping_instructions: nextList });
+    let bookings = db.bookings;
+    let bls = db.bls;
+    if (payload.booking_id && status === 'complete') {
+      const pk = [payload.packages, payload.package_kind].filter(Boolean).join(' ');
+      const lines = payload.containers || [];
+      bookings = db.bookings.map((b) =>
+        b.id === payload.booking_id
+          ? {
+              ...b,
+              shipper_name: payload.shipper_name,
+              consignee: payload.consignee,
+              notify_party: payload.notify_party,
+              cargo_desc: payload.cargo_desc,
+              packages: pk,
+              hs_code: payload.hs_code,
+              gross_weight: payload.gross_weight,
+              net_weight: payload.net_weight,
+              imo_class: payload.imo_class || b.imo_class,
+              si_doc: { name: no, doc_type: docType, uploaded_at: nowIso(), si_id: payload.id },
+            }
+          : b
+      );
+      const bkg = bookings.find((b) => b.id === payload.booking_id);
+      bls = db.bls.map((l) => {
+        if (l.booking_id !== payload.booking_id || l.status !== 'draft' || !bkg) return l;
+        const equip = bkg.cargo_mode === 'fcl' ? `${bkg.qty} x ${bkg.container_type}` : `${bkg.cbm} CBM LCL`;
+        const blType = ['original', 'telex_release', 'seaway_bill'].includes(String(payload.bl_type))
+          ? (payload.bl_type as 'original' | 'telex_release' | 'seaway_bill')
+          : l.bl_type;
+        return {
+          ...l,
+          shipper: payload.shipper_name || l.shipper,
+          consignee: payload.consignee || l.consignee,
+          notify: payload.notify_party || l.notify,
+          cargo: payload.cargo_desc ? `${equip} - ${payload.cargo_desc}` : l.cargo,
+          packages: pk || l.packages,
+          hs_code: payload.hs_code || l.hs_code,
+          gross_weight: payload.gross_weight || l.gross_weight,
+          net_weight: payload.net_weight || l.net_weight,
+          container_no: lines.map((c) => c.container_no).filter(Boolean).join(', ') || l.container_no,
+          seal_no: lines.map((c) => c.seal_no).filter(Boolean).join(', ') || l.seal_no,
+          bl_type: blType,
+        };
+      });
+    }
+    onSaveDb({ ...db, bookings, bls, shipping_instructions: nextList });
     setEditingId(payload.id);
     setForm((f) => ({ ...f, no }));
     return payload;
@@ -235,9 +355,9 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   };
 
   const handleSaveDraft = () => {
-    if (!String(form.customer || form.shipper_name || '').trim()) {
+    if (!form.booking_id && !String(form.shipper_name || '').trim()) {
       setShowErrors(true);
-      setImportError('Enter at least the Client or Shipper name to save a draft.');
+      setImportError('Select the booking or enter the shipper name to save a draft.');
       return;
     }
     setImportError(null);
@@ -257,23 +377,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     setShowErrors(false);
     onNotify?.(`${p.no} saved and validated.`);
   };
-
-  const handleToBooking = () => {
-    setShowErrors(true);
-    if (errorCount > 0) {
-      onNotify?.('Complete all mandatory fields before creating a booking.');
-      setTimeout(scrollToFirstError, 50);
-      return;
-    }
-    const p = persist('complete');
-    onUseForBooking(bookingPayload(p));
-  };
-
-  const bookingPayload = (item: ShippingInstructionDoc): Partial<ShippingInstructionDoc> => ({
-    ...item,
-    packages: [item.packages, item.package_kind].filter(Boolean).join(' '),
-    notify_party: item.notify_party,
-  });
 
   // ------------------------------------------------------------------ import
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -307,17 +410,24 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
         const v = (fields as Record<string, unknown>)[k];
         return k !== 'doc_type' && k !== 'containers' && v !== '' && v != null && v !== false;
       });
+      const bkNo = String(fields.booking_no || '').trim().toUpperCase().replace(/\s+/g, '');
+      const linked = bkNo ? bookingOptions.find((b) => b.no.toUpperCase() === bkNo) : undefined;
       setForm((prev) => {
         const base = editingId ? prev : makeDefaults((fields.doc_type as SiDocType) || docType, defaultBranch);
-        return {
+        const merged: SiData = {
           ...base,
           ...fields,
           containers: fields.containers?.length ? fields.containers : base.containers,
-          customer: fields.customer || base.customer || fields.shipper_name,
           source_kind: kind,
           source_file: file.name,
         };
+        if (linked) return { ...merged, ...bookingToSi(linked) };
+        // Unknown booking number: keep what was typed so the user can see it, but unlink
+        return bkNo ? { ...merged, booking_id: undefined } : merged;
       });
+      if (bkNo && !linked) {
+        setImportError(`Booking "${fields.booking_no}" from the customer file was not found. Select the correct booking below.`);
+      }
       setImportedKeys(new Set(keys));
       setShowErrors(true);
       setImportInfo(
@@ -347,7 +457,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   const handleFilledPdf = async (item?: ShippingInstructionDoc) => {
     const data = item || buildPayload(String(form.no || 'DRAFT'), 'draft');
     await downloadSiPdf(
-      { docType: data.doc_type, companyName: brandName, data, includeLineFields: true },
+      { docType: data.doc_type, companyName: brandName, data, bookingSummary: bookingSummaryRows(data) },
       `${data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_${data.no || 'DRAFT'}.pdf`
     );
   };
@@ -606,12 +716,79 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     );
   };
 
+  const renderBooking = (fields: SiFieldDef[]) => {
+    const e = err('booking_no');
+    const dup = otherSiForBooking(form.booking_id);
+    const siCut = form.si_cutoff ? new Date(String(form.si_cutoff)) : null;
+    const late = siCut && !isNaN(siCut.getTime()) && siCut.getTime() < Date.now();
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <label className="flex flex-col text-[11px] font-semibold text-[var(--mut)] sm:col-span-2">
+            <span>
+              Booking No.<span className="text-[var(--rd)] font-bold"> *</span>
+            </span>
+            <select
+              id="si-f-booking_no"
+              value={String(form.booking_id || '')}
+              onChange={(ev) => selectBooking(ev.target.value)}
+              className={`${inputCls} ${e ? 'border-[var(--rd)]' : form.booking_id ? 'border-[var(--ok)]' : 'border-[var(--ln)]'}`}
+            >
+              <option value="">
+                {form.booking_no && !form.booking_id ? `"${form.booking_no}" not found: select booking` : '— Select booking —'}
+              </option>
+              {bookingOptions.map((b) => {
+                const si = otherSiForBooking(b.id);
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.no} · {b.customer} · {b.vessel} / {b.voyage_no} · {b.pol.slice(0, 5)} → {b.pod.slice(0, 5)}
+                    {b.status === 'requested' ? ' (pending approval)' : ''}
+                    {si ? ` · has ${si.no}` : ''}
+                  </option>
+                );
+              })}
+            </select>
+            <span className="block mt-0.5 min-h-[14px] text-[10px] text-[var(--rd)]">{e || ''}</span>
+          </label>
+          {fields.filter((f) => f.key !== 'booking_no').map(renderField)}
+        </div>
+        {form.booking_id ? (
+          <div className="rounded-xl border border-[var(--ln)] bg-[var(--bg)] p-3 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--mut)]">
+              From booking {form.booking_no} (edit these on the Booking screen)
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-2 text-xs">
+              {bookingSummaryRows(form).map(([k, v]) => (
+                <div key={k}>
+                  <div className="text-[10px] text-[var(--mut)]">{k}</div>
+                  <div className="font-semibold text-[var(--ink)] truncate">{v || '—'}</div>
+                </div>
+              ))}
+            </div>
+            {dup && (
+              <div className="text-[11px] text-[var(--ac2)] font-semibold">
+                {dup.no} is already linked to this booking. Edit that one instead unless this is an amendment.
+              </div>
+            )}
+            {late && (
+              <div className="text-[11px] text-[var(--rd)] font-semibold">SI cut-off has passed for this booking.</div>
+            )}
+          </div>
+        ) : (
+          <div className="text-[11px] text-[var(--mut)]">
+            Vessel, voyage, ports, equipment, freight terms and cut-offs are taken from the booking. Create the booking first on the Bookings screen.
+          </div>
+        )}
+      </div>
+    );
+  };
+
   // ------------------------------------------------------------------ list
   const filteredList = savedList.filter((x) => {
     if (statusFilter !== 'all' && x.status !== statusFilter) return false;
     if (!search.trim()) return true;
     const q = search.toLowerCase();
-    return [x.no, x.customer, x.shipper_name, x.consignee, x.vessel, x.voyage_no, x.customs_decl_no, ...(x.containers || []).map((c) => c.container_no)]
+    return [x.no, x.booking_no, x.customer, x.shipper_name, x.consignee, x.vessel, x.voyage_no, x.customs_decl_no, ...(x.containers || []).map((c) => c.container_no)]
       .filter(Boolean)
       .some((s) => String(s).toLowerCase().includes(q));
   });
@@ -674,10 +851,10 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
           {[
-            ['1', 'Send blank PDF form to the customer'],
+            ['1', 'Create the booking, then send the blank PDF form to the customer'],
             ['2', 'Customer fills it electronically and returns it'],
-            ['3', 'Upload the PDF: data is extracted automatically'],
-            ['4', 'Complete the mandatory fields, validate & save'],
+            ['3', 'Upload the PDF: data is extracted and linked to the booking'],
+            ['4', 'Complete mandatory fields and save: booking and draft B/L are updated'],
           ].map(([n, en]) => (
             <div key={n} className={stepCls}>
               <span className="w-5 h-5 shrink-0 rounded-full bg-[var(--ac)] text-[var(--onac)] flex items-center justify-center text-[10px] font-bold">{n}</span>
@@ -794,6 +971,8 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                   </div>
                   {sec.id === 'containers' ? (
                     renderContainers()
+                  ) : sec.id === 'booking' ? (
+                    renderBooking(fields)
                   ) : (
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">{fields.map(renderField)}</div>
                   )}
@@ -822,14 +1001,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ac)] text-[var(--ac)] hover:bg-[var(--ac)]/10 cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4" /> Validate &amp; save
-            </button>
-            <button
-              type="button"
-              onClick={handleToBooking}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-md cursor-pointer"
-            >
-              <span>Save &amp; create booking</span>
-              <ArrowRight className="w-4 h-4" />
             </button>
           </div>
         </form>
@@ -882,6 +1053,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                   <tr key={item.id} className={`hover:bg-[var(--ln)]/15 ${editingId === item.id ? 'bg-[var(--ac)]/5' : ''}`}>
                     <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">
                       {item.no}
+                      <div className="text-[10px] font-sans font-semibold text-[var(--ink)]">{item.booking_no || 'No booking'}</div>
                       {item.source_kind && item.source_kind !== 'manual' && (
                         <div className="text-[9px] font-sans font-semibold text-[var(--mut)] uppercase">via {item.source_kind}</div>
                       )}
@@ -934,14 +1106,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                           title="Download as Word"
                         >
                           .docx
-                        </button>
-                        <button
-                          onClick={() => onUseForBooking(bookingPayload(item))}
-                          disabled={item.status === 'draft'}
-                          title={item.status === 'draft' ? 'Complete the mandatory fields first' : 'Create booking from this SI'}
-                          className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--ac)] text-[var(--onac)] text-[11px] font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          <Plus className="w-3.5 h-3.5" /> To Booking
                         </button>
                         {canWrite && (
                           <>

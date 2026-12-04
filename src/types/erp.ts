@@ -183,6 +183,7 @@ export interface ShippingInstructionDoc extends BaseEntity {
   vgm_cutoff?: string;
   notes?: string;
   booking_id?: string;
+  booking_no?: string;
   status: 'draft' | 'complete' | 'used';
   // Full export shipment data set (all optional for backward compatibility)
   shipper_address?: string;

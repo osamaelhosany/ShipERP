@@ -10,33 +10,29 @@ export type SiDocType = 'shipping_instruction' | 'shipping_declaration';
 export type SiData = Partial<ShippingInstructionDoc>;
 
 export type SiSectionId =
-  | 'general'
+  | 'booking'
   | 'shipper'
   | 'consignee'
   | 'notify'
-  | 'routing'
   | 'freight'
   | 'cargo'
   | 'containers'
   | 'customs'
   | 'special'
   | 'vgm'
-  | 'line'
   | 'declaration';
 
 export const SI_SECTIONS: Array<{ id: SiSectionId; title: string }> = [
-  { id: 'general', title: 'Booking Party & References' },
+  { id: 'booking', title: 'Booking Reference' },
   { id: 'shipper', title: 'Shipper / Exporter' },
   { id: 'consignee', title: 'Consignee' },
   { id: 'notify', title: 'Notify Party' },
-  { id: 'routing', title: 'Routing & Vessel' },
-  { id: 'freight', title: 'Freight & Bill of Lading' },
+  { id: 'freight', title: 'Bill of Lading Instructions' },
   { id: 'cargo', title: 'Cargo Particulars' },
   { id: 'containers', title: 'Containers, Seals & Weights' },
   { id: 'customs', title: 'Egyptian Customs & Commercial Documents' },
   { id: 'special', title: 'Reefer & Dangerous Goods' },
   { id: 'vgm', title: 'VGM (SOLAS)' },
-  { id: 'line', title: 'Line Use Only: Terminal & Cut-offs' },
   { id: 'declaration', title: 'Shipper Declaration' },
 ];
 
@@ -108,24 +104,16 @@ const isFcl = (d: SiData) => (d.cargo_mode || 'fcl') === 'fcl';
 const isDeclaration = (d: SiData) => d.doc_type === 'shipping_declaration';
 
 export const SI_FIELDS: SiFieldDef[] = [
-  // General
+  // Booking reference: vessel, routing, equipment, freight terms and cut-offs come from the booking
   {
-    key: 'service',
-    label: 'Service Type',
-    section: 'general',
-    kind: 'select',
-    options: opt([
-      ['liner', 'Liner (Containerized)'],
-      ['charter', 'Charter Party'],
-    ]),
+    key: 'booking_no',
+    label: 'Booking No.',
+    section: 'booking',
+    kind: 'text',
     required: true,
+    placeholder: 'BKG-ALY-2026-00001',
   },
-  { key: 'customer', label: 'Booking Party / Client', section: 'general', kind: 'text', required: true },
-  { key: 'requestor', label: 'Contact Person (name, phone, email)', section: 'general', kind: 'text', required: true },
-  { key: 'customer_ref', label: 'Shipper Reference', section: 'general', kind: 'text' },
-  { key: 'po_no', label: 'PO Number', section: 'general', kind: 'text' },
-  { key: 'service_contract', label: 'Service Contract / Quotation No.', section: 'general', kind: 'text' },
-  { key: 'edi_ref', label: 'Booking / EDI Reference', section: 'general', kind: 'text', customer: false },
+  { key: 'customer_ref', label: 'Shipper Reference', section: 'booking', kind: 'text' },
 
   // Shipper
   { key: 'shipper_name', label: 'Shipper / Exporter Name', section: 'shipper', kind: 'text', required: true, span: 2 },
@@ -145,39 +133,7 @@ export const SI_FIELDS: SiFieldDef[] = [
   { key: 'notify_contact', label: 'Notify Phone / Email', section: 'notify', kind: 'text', span: 2 },
   { key: 'notify_address', label: 'Notify Full Address', section: 'notify', kind: 'textarea', span: 4 },
 
-  // Routing
-  { key: 'place_origin', label: 'Place of Receipt', section: 'routing', kind: 'text' },
-  { key: 'pol', label: 'Port of Loading (POL)', section: 'routing', kind: 'port', required: true },
-  { key: 'transshipment_port', label: 'Transshipment Port', section: 'routing', kind: 'text' },
-  { key: 'pod', label: 'Port of Discharge (POD)', section: 'routing', kind: 'port', required: true },
-  { key: 'final_dest', label: 'Place of Delivery / Final Destination', section: 'routing', kind: 'text', required: true },
-  { key: 'vessel', label: 'Vessel', section: 'routing', kind: 'vessel', required: true },
-  { key: 'voyage_no', label: 'Voyage No.', section: 'routing', kind: 'text', required: true },
-  { key: 'etd', label: 'ETD (YYYY-MM-DD)', section: 'routing', kind: 'date' },
-  {
-    key: 'haulage_pol',
-    label: 'Haulage at POL',
-    section: 'routing',
-    kind: 'select',
-    options: opt([
-      ['Merchant Haulage', 'Merchant Haulage'],
-      ['Carrier Haulage', 'Carrier Haulage'],
-    ]),
-  },
-
   // Freight & B/L
-  {
-    key: 'freight_terms',
-    label: 'Freight Terms',
-    section: 'freight',
-    kind: 'select',
-    options: opt([
-      ['prepaid', 'Prepaid'],
-      ['collect', 'Collect'],
-    ]),
-    required: true,
-  },
-  { key: 'payable_at', label: 'Freight Payable At', section: 'freight', kind: 'text', required: true },
   {
     key: 'incoterms',
     label: 'Incoterms 2020',
@@ -203,17 +159,6 @@ export const SI_FIELDS: SiFieldDef[] = [
   { key: 'bl_issue_place', label: 'B/L Place of Issue', section: 'freight', kind: 'text' },
 
   // Cargo
-  {
-    key: 'cargo_mode',
-    label: 'Cargo Mode',
-    section: 'cargo',
-    kind: 'select',
-    options: opt([
-      ['fcl', 'FCL'],
-      ['lcl', 'LCL'],
-    ]),
-    required: true,
-  },
   { key: 'hs_code', label: 'HS Code(s), comma separated', section: 'cargo', kind: 'text', required: true },
   { key: 'packages', label: 'Total No. of Packages', section: 'cargo', kind: 'number', required: true },
   { key: 'package_kind', label: 'Kind of Packages', section: 'cargo', kind: 'select', options: opt(PACKAGE_KINDS.map((x) => [x, x])), required: true },
@@ -246,7 +191,6 @@ export const SI_FIELDS: SiFieldDef[] = [
   { key: 'temperature', label: 'Reefer Set Temp (°C)', section: 'special', kind: 'number', required: hasReefer },
   { key: 'ventilation', label: 'Ventilation (CBM/h)', section: 'special', kind: 'text' },
   { key: 'humidity', label: 'Humidity (%)', section: 'special', kind: 'text' },
-  { key: 'soc', label: 'No. of SOC Containers', section: 'special', kind: 'number' },
   { key: 'imo_class', label: 'IMDG Class (blank = non-hazardous)', section: 'special', kind: 'imo', span: 2 },
   { key: 'un_no', label: 'UN No.', section: 'special', kind: 'text', required: hasDangerousGoods },
   {
@@ -290,14 +234,6 @@ export const SI_FIELDS: SiFieldDef[] = [
     required: isFcl,
   },
   { key: 'vgm_responsible', label: 'VGM Responsible Person', section: 'vgm', kind: 'text', required: isFcl },
-
-  // Line use only
-  { key: 'gate_in', label: 'Gate-In Terminal / Depot', section: 'line', kind: 'text', customer: false },
-  { key: 'gate_contact', label: 'Terminal Contact', section: 'line', kind: 'text', customer: false },
-  { key: 'first_receiving', label: 'First Receiving', section: 'line', kind: 'datetime', customer: false },
-  { key: 'cutoff_dry', label: 'Dry Cut-Off', section: 'line', kind: 'datetime', customer: false },
-  { key: 'si_cutoff', label: 'SI Cut-Off', section: 'line', kind: 'datetime', customer: false },
-  { key: 'vgm_cutoff', label: 'VGM Cut-Off', section: 'line', kind: 'datetime', customer: false },
 
   // Declaration
   { key: 'declarant_name', label: 'Declarant Name', section: 'declaration', kind: 'text', required: true },
@@ -429,8 +365,8 @@ export function validateSi(d: SiData): SiValidationResult {
   if (num(d.net_weight) > num(d.gross_weight)) {
     setErr('net_weight', 'Net weight cannot exceed gross weight');
   }
-  if (d.pol && d.pod && d.pol === d.pod) setErr('pod', 'POD must differ from POL');
-  for (const k of ['etd', 'customs_decl_date', 'invoice_date', 'declaration_date'] as const) {
+  if (d.booking_no && !d.booking_id) setErr('booking_no', 'Booking not found. Select an existing booking.');
+  for (const k of ['customs_decl_date', 'invoice_date', 'declaration_date'] as const) {
     const v = String(d[k] || '').trim();
     if (v && !isIsoDate(v)) setErr(k, 'Use date format YYYY-MM-DD');
   }
@@ -488,6 +424,16 @@ export function validateSi(d: SiData): SiValidationResult {
     const pk = num(d.packages);
     if (sumP > 0 && pk > 0 && sumP !== pk) {
       warnings.push(`Container packages total ${sumP} but declared total packages is ${pk}.`);
+    }
+  }
+  if (d.booking_id && (d.cargo_mode || 'fcl') === 'fcl' && d.service !== 'charter' && lines.length) {
+    const booked = Number(d.qty) || 0;
+    if (booked && lines.length !== booked) {
+      warnings.push(`Booking is for ${booked} x ${d.container_type || 'container'} but ${lines.length} container(s) are declared.`);
+    }
+    const other = lines.filter((c) => c.container_type && d.container_type && c.container_type !== d.container_type);
+    if (other.length) {
+      warnings.push(`${other.length} container(s) differ from the booked type ${d.container_type}.`);
     }
   }
   if (d.freight_terms === 'prepaid' && d.incoterms && ['EXW', 'FCA', 'FAS', 'FOB'].includes(String(d.incoterms))) {

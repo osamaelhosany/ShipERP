@@ -83,8 +83,8 @@ export interface GenerateSiPdfOptions {
   docType: SiDocType;
   companyName?: string;
   data?: SiData;
-  /** Include fields reserved for the shipping line (cut-offs, terminal). */
-  includeLineFields?: boolean;
+  /** Read-only booking particulars (vessel, routing, equipment...) printed under the booking reference. */
+  bookingSummary?: Array<[string, string]>;
   /** Blank container rows in the customer form. */
   containerRows?: number;
 }
@@ -241,7 +241,6 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
   };
 
   for (const sec of SI_SECTIONS) {
-    if (sec.id === 'line' && !opts.includeLineFields) continue;
 
     if (sec.id === 'containers') {
       const lines: SiContainerLine[] = data.containers && data.containers.length ? data.containers : [];
@@ -289,7 +288,7 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
     }
 
     const fields = SI_FIELDS.filter(
-      (f) => f.section === sec.id && (opts.includeLineFields || f.customer !== false)
+      (f) => f.section === sec.id && f.customer !== false
     );
     if (!fields.length) continue;
     sectionHeader(sec.id === 'special' ? `${sec.title} (mandatory if applicable)` : sec.title);
@@ -361,6 +360,23 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
       used += span;
     }
     flush();
+    if (sec.id === 'booking' && opts.bookingSummary?.length) {
+      const cols = 3;
+      const cw = CONTENT_W / cols;
+      opts.bookingSummary.forEach(([label, value], i) => {
+        if (i % cols === 0) ensure(20);
+        const x = MARGIN + (i % cols) * cw;
+        page.drawText(fit(latin(label).toUpperCase(), font, 6.4, cw - 6), { x, y: y - 6, size: 6.4, font, color: muted });
+        page.drawText(fit(latin(value || '-'), bold, 8, cw - 6), { x, y: y - 16, size: 8, font: bold, color: ink });
+        if (i % cols === cols - 1 || i === opts.bookingSummary!.length - 1) y -= 21;
+      });
+    } else if (sec.id === 'booking') {
+      page.drawText(
+        'Vessel, voyage, ports, equipment, freight terms and cut-offs are taken from the booking confirmation.',
+        { x: MARGIN, y: y - 6, size: 6.6, font, color: muted }
+      );
+      y -= 12;
+    }
     y -= 2;
   }
 
