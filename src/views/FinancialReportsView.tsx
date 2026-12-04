@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { RefReportView } from './ReferenceViews';
 import { ShipERPDatabase, User } from '../types/erp';
 import {
   toMinor,
@@ -522,7 +523,6 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
   const totalTrialDebits = accountRows.reduce((s, r) => s + (r.closingEgp >= 0 ? r.closingEgp : 0), 0);
   const totalTrialCredits = accountRows.reduce((s, r) => s + (r.closingEgp < 0 ? Math.abs(r.closingEgp) : 0), 0);
 
-  const refs = (db.refs || []).filter((r) => branchOk(r.branch_id));
 
   const printableDoc = (
     <div className="bl max-w-[920px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
@@ -841,99 +841,15 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
         </div>
       )}
 
-      {/* 4. REFERENCE PROFITABILITY */}
+      {/* 4. REFERENCE PROFITABILITY (shared engine with Operations > Reference report) */}
       {activeTab === 'refs' && (
-        <div className="space-y-4">
-          <div className="p-4 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] grid grid-cols-1 sm:grid-cols-3 gap-4 items-center text-xs">
-            <label className="font-semibold text-[var(--mut)]">
-              Overhead % of Gross Revenue
-              <input
-                type="number"
-                min="0"
-                max="50"
-                step="0.5"
-                value={overheadPct}
-                onChange={(e) => setOverheadPct(parseFloat(e.target.value) || 0)}
-                onBlur={() =>
-                  onSaveDb && onSaveDb({ ...db, rpt: { oh: overheadPct, tax: taxPct } })
-                }
-                className="w-full mt-1 px-3 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono"
-              />
-            </label>
-            <label className="font-semibold text-[var(--mut)]">
-              Corporate Income Tax %
-              <input
-                type="number"
-                min="0"
-                max="50"
-                step="0.5"
-                value={taxPct}
-                onChange={(e) => setTaxPct(parseFloat(e.target.value) || 0)}
-                onBlur={() =>
-                  onSaveDb && onSaveDb({ ...db, rpt: { oh: overheadPct, tax: taxPct } })
-                }
-                className="w-full mt-1 px-3 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono"
-              />
-            </label>
-            <div className="text-[var(--mut)]">
-              Profitability per operational reference file including Invoices, Vendor Bills, and Direct Costs in EGP.
-            </div>
-          </div>
-
-          <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                  <th className="py-2 px-3">Ref No.</th>
-                  <th className="py-2 px-3">Client / File</th>
-                  <th className="py-2 px-3 text-right">Revenue (EGP)</th>
-                  <th className="py-2 px-3 text-right">Bills &amp; Costs (EGP)</th>
-                  <th className="py-2 px-3 text-right">Gross Profit</th>
-                  <th className="py-2 px-3 text-right">Overhead</th>
-                  <th className="py-2 px-3 text-right">Tax</th>
-                  <th className="py-2 px-3 text-right">Net Profit (EGP)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--ln)]">
-                {refs.map((r) => {
-                  const rInvs = db.invoices.filter((i) => i.ref_id === r.id || i.ref_id === r.no);
-                  const rCosts = (db.costs || []).filter((c) => c.ref_id === r.id || c.ref_id === r.no);
-                  const rBills = (db.bills || []).filter((b) => b.ref_id === r.id || b.ref_id === r.no);
-                  const revMinor = rInvs.reduce(
-                    (s, i) => s + convertToEgp(i.subtotal || i.amount, i.currency, i.rate, rates),
-                    0
-                  );
-                  const costMinor =
-                    rCosts.reduce((s, c) => s + convertToEgp(c.amount, c.currency, undefined, rates), 0) +
-                    rBills.reduce((s, b) => s + convertToEgp(b.subtotal || b.amount, b.currency, b.rate, rates), 0);
-                  const extraMinor = toMinor(r.extra || '0');
-                  const prof = calculateNetProfit(revMinor, costMinor, overheadPct, extraMinor, taxPct);
-                  return (
-                    <tr key={r.id}>
-                      <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{r.no}</td>
-                      <td className="py-2.5 px-3 font-semibold">{r.customer}</td>
-                      <td className="py-2.5 px-3 text-right font-mono">{fromMinor(revMinor)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[var(--rd)]">{fromMinor(costMinor)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold">{fromMinor(prof.gross)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[var(--mut)]">{fromMinor(prof.oh)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono text-[var(--ac2)]">{fromMinor(prof.tx)}</td>
-                      <td className={`py-2.5 px-3 text-right font-mono font-black ${prof.net >= 0 ? 'text-[var(--ok)]' : 'text-[var(--rd)]'}`}>
-                        {fromMinor(prof.net)}
-                      </td>
-                    </tr>
-                  );
-                })}
-                {refs.length === 0 && (
-                  <tr>
-                    <td colSpan={8} className="py-6 text-center text-[var(--mut)] italic">
-                      No operational references found.
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        <RefReportView
+          db={db}
+          user={user}
+          selectedBranch={selectedBranch}
+          onSaveDb={(d) => onSaveDb && onSaveDb(d)}
+          onPrintReport={onPrintReport}
+        />
       )}
     </div>
   );
