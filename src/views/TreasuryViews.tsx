@@ -8,6 +8,7 @@ import { TabBar } from './ReceivablesView';
 import { Plus, Printer, X, Ban, AlertTriangle } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate, fmtDateOr } from '../utils/dates';
+import { TreasuryDayBook } from './TreasuryDayBook';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -262,7 +263,7 @@ export const TreasuryView: React.FC<LedgerPanelProps & { onPrint?: (node: React.
   const canWrite = canWriteFinance(user);
   const all = db.acct || [];
   const money = all.filter((a) => isMoneyAccount(a) && !a.is_group);
-  const [tab, setTab] = useState<'summary' | 'ledger' | 'voucher'>('summary');
+  const [tab, setTab] = useState<'daybook' | 'summary' | 'ledger' | 'voucher'>('daybook');
   const [acctId, setAcctId] = useState(money[0]?.id || all[0]?.id || '');
   const [from, setFrom] = useState(`${today().slice(0, 8)}01`);
   const [to, setTo] = useState(today());
@@ -340,8 +341,9 @@ export const TreasuryView: React.FC<LedgerPanelProps & { onPrint?: (node: React.
 
   return (
     <div className="space-y-5">
-      <TabBar active={tab} onChange={(k) => setTab(k as typeof tab)} tabs={[{ key: 'summary', label: 'Treasury summary' }, { key: 'ledger', label: 'General ledger (debit / credit)' }, { key: 'voucher', label: 'Cash receipt & payment vouchers' }]} />
-      {tab !== 'voucher' && (
+      <TabBar active={tab} onChange={(k) => setTab(k as typeof tab)} tabs={[{ key: 'daybook', label: 'Treasury day book' }, { key: 'summary', label: 'Treasury summary' }, { key: 'ledger', label: 'General ledger (debit / credit)' }, { key: 'voucher', label: 'Cash receipt & payment vouchers' }]} />
+      {tab === 'daybook' && <TreasuryDayBook db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} onPrint={onPrint} />}
+      {tab !== 'voucher' && tab !== 'daybook' && (
         <div className="flex flex-wrap items-end gap-3">
           {tab === 'ledger' && <label className={`${labelCls} min-w-[280px]`}>Account<select value={acctId} onChange={(e) => setAcctId(e.target.value)} className={inputCls}><AccountOptions accounts={all} /></select></label>}
           <label className={labelCls}>From<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
