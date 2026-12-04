@@ -9,6 +9,7 @@ import {
   ShippingInstructionDoc,
 } from './types/erp';
 import { loadDatabase, saveDatabase, subscribeToDb } from './services/db';
+import { applyFont } from './utils/appearance';
 
 // Navigation & Layout
 import { Header } from './components/Header';
@@ -108,6 +109,8 @@ export default function App() {
         setCurrentTheme(savedTheme);
         localStorage.setItem('shiperp.theme', savedTheme);
         document.documentElement.setAttribute('data-theme', savedTheme);
+        const savedFont = localStorage.getItem('shiperp.font') || initialDb.users[0]?.prefs?.font;
+        if (savedFont) applyFont(savedFont);
       }
     });
 
@@ -225,6 +228,7 @@ export default function App() {
           voyageKey={voyageKey}
           bls={voyageBls}
           isDgOnly={isDg}
+          voyData={db.voy?.[voyageKey]}
           brand={db.brand}
         />
       ),

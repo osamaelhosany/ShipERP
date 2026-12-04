@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
 import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
+import { applyFont } from '../utils/appearance';
 import { 
   Building2, GitBranch, ShieldCheck, History, Palette, 
   Plus, KeyRound, Check, RefreshCw
@@ -43,6 +44,7 @@ export const CompanyView: React.FC<AdminViewProps> = ({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const nextBrand: CompanyBrand = {
+      ...db.brand,
       name,
       tag,
       address,
@@ -506,15 +508,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
 
   const handleSelectFont = (fid: string) => {
     localStorage.setItem('shiperp.font', fid);
-    document.body.style.fontFamily = fid === 'system' 
-      ? 'system-ui, -apple-system, sans-serif'
-      : fid === 'inter' 
-      ? 'Inter, sans-serif' 
-      : fid === 'poppins' 
-      ? 'Poppins, sans-serif' 
-      : fid === 'ibm' 
-      ? '"IBM Plex Sans", sans-serif' 
-      : 'Merriweather, serif';
+    applyFont(fid);
     if (onNotify) onNotify(`Typography font changed to [${fid}]`);
   };
 
