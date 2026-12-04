@@ -22,6 +22,8 @@ import {
   IMDG_CLASSES,
 } from '../services/db';
 import { BookingContainersModal, containerProgress } from '../components/BookingContainersModal';
+import { MasterSelect, QuickAddButton } from '../components/MasterForm';
+import { masterOptions } from '../utils/masterData';
 import {
   calculateLinerFreight,
   calculateCharterFreight,
@@ -69,7 +71,7 @@ function matchListOption(value: string | undefined, list: string[], fallback: st
 const bkInput =
   'w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]';
 
-const BF: React.FC<{ label: string; children: React.ReactNode; wide?: boolean }> = ({ label, children, wide }) => (
+const BF: React.FC<{ label: React.ReactNode; children: React.ReactNode; wide?: boolean }> = ({ label, children, wide }) => (
   <div className={wide ? 'sm:col-span-2' : ''}>
     <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">{label}</label>
     {children}
@@ -199,10 +201,14 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     if (fields.payable_at) setPayableAt(fields.payable_at);
     if (fields.place_origin) setPlaceOrigin(fields.place_origin);
     if (fields.haulage_pol) setHaulagePol(fields.haulage_pol);
-    if (fields.pol) setPol(matchListOption(fields.pol, PORTS_LIST, PORTS_LIST[0]));
-    if (fields.pod) setPod(matchListOption(fields.pod, PORTS_LIST, PORTS_LIST[3]));
+    const masterPorts = masterOptions(db, 'ports').map((o) => o.value);
+    const portList = masterPorts.length ? masterPorts : PORTS_LIST;
+    if (fields.pol) setPol(matchListOption(fields.pol, portList, portList[0]));
+    if (fields.pod) setPod(matchListOption(fields.pod, portList, portList[3] || portList[0]));
     if (fields.final_dest) setFinalDest(fields.final_dest);
-    if (fields.vessel) setVessel(matchListOption(fields.vessel, VESSELS_LIST, VESSELS_LIST[0]));
+    const masterVessels = masterOptions(db, 'vessels').map((o) => o.value);
+    const vesselList = masterVessels.length ? masterVessels : VESSELS_LIST;
+    if (fields.vessel) setVessel(matchListOption(fields.vessel, vesselList, vesselList[0]));
     if (fields.voyage_no) setVoyageNo(fields.voyage_no);
     if (fields.cargo_mode) setCargoMode(fields.cargo_mode === 'lcl' ? 'lcl' : 'fcl');
     if (fields.container_type) setContainerType(fields.container_type);
@@ -781,8 +787,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     return b.branch_id === selectedBranch;
   });
 
-  const portOptions = Array.from(new Set([...PORTS_LIST, pol, pod].filter(Boolean)));
-  const vesselOptions = Array.from(new Set([...VESSELS_LIST, vessel].filter(Boolean)));
+  const masterProps = { db, user, onSaveDb, onNotify };
   const imdgOptions = Array.from(new Set([...IMDG_CLASSES, imoClass].filter(Boolean)));
 
   return (
@@ -867,10 +872,18 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 ))}
               </select>
             </BF>
-            <BF label="Customer *" wide>
+            <BF
+              label={
+                <span className="flex items-center justify-between gap-2">
+                  <span>Customer *</span>
+                  <QuickAddButton {...masterProps} category="customers" prefill={{ name: customer }} onCreated={setCustomer} />
+                </span>
+              }
+              wide
+            >
               <input type="text" list="bkg-customers-list" value={customer} onChange={(e) => setCustomer(e.target.value)} required className={`${bkInput} font-semibold`} />
               <datalist id="bkg-customers-list">
-                {(db.m.customers || []).map((c) => (
+                {(db.m.customers || []).filter((c) => c.active !== false).map((c) => (
                   <option key={c.id} value={c.name} />
                 ))}
               </datalist>
@@ -885,14 +898,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               <input type="text" value={requestor} onChange={(e) => setRequestor(e.target.value)} className={bkInput} />
             </BF>
             <BF label="Agent" wide>
-              <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className={bkInput}>
-                <option value="">No agent (direct client)</option>
-                {db.m.agents?.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
+              <MasterSelect {...masterProps} category="agents" value={agentId} onChange={setAgentId} emptyLabel="No agent (direct client)" className={bkInput} />
             </BF>
             <BF label="Reference">
               <select value={refId} onChange={(e) => setRefId(e.target.value)} className={bkInput}>
@@ -943,13 +949,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
           <BkSection n={2} title="Vessel, routing & schedule">
             <BF label="Vessel *">
-              <select value={vessel} onChange={(e) => setVessel(e.target.value)} className={bkInput}>
-                {vesselOptions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+              <MasterSelect {...masterProps} category="vessels" value={vessel} onChange={setVessel} className={bkInput} />
             </BF>
             <BF label="Voyage no. *">
               <input type="text" value={voyageNo} onChange={(e) => setVoyageNo(e.target.value)} required className={`${bkInput} font-mono`} />
@@ -957,26 +957,11 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             <BF label="Place of origin">
               <input type="text" value={placeOrigin} onChange={(e) => setPlaceOrigin(e.target.value)} className={bkInput} />
             </BF>
-            <BF label="Carrier haulage by">
-              <input type="text" value={haulagePol} onChange={(e) => setHaulagePol(e.target.value)} placeholder="Merchant haulage if blank" className={bkInput} />
-            </BF>
             <BF label="Port of loading *">
-              <select value={pol} onChange={(e) => setPol(e.target.value)} className={bkInput}>
-                {portOptions.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+              <MasterSelect {...masterProps} category="ports" value={pol} onChange={setPol} className={bkInput} />
             </BF>
             <BF label="Port of discharge *">
-              <select value={pod} onChange={(e) => setPod(e.target.value)} className={bkInput}>
-                {portOptions.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+              <MasterSelect {...masterProps} category="ports" value={pod} onChange={setPod} className={bkInput} />
             </BF>
             <BF label="Est. arrival at POL">
               <input type="datetime-local" value={etaPol} onChange={(e) => setEtaPol(e.target.value)} className={bkInput} />
@@ -1016,11 +1001,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 {cargoMode === 'fcl' ? (
                   <>
                     <BF label="Container">
-                      <select value={containerType} onChange={(e) => setContainerType(e.target.value)} className={bkInput}>
-                        <option value="20GP">20GP</option>
-                        <option value="40GP">40GP</option>
-                        <option value="40HC">40HC</option>
-                      </select>
+                      <MasterSelect {...masterProps} category="container_types" value={containerType} onChange={setContainerType} className={bkInput} />
                     </BF>
                     <BF label="Quantity *">
                       <input type="number" min={1} value={qty} onChange={(e) => setQty(parseInt(e.target.value, 10) || 1)} className={`${bkInput} font-mono`} />
@@ -1084,9 +1065,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           <BkSection n={4} title="Terminal & cut-offs">
             <BF label="Gate-in terminal / depot" wide>
               <input type="text" value={gateIn} onChange={(e) => setGateIn(e.target.value)} className={bkInput} />
-            </BF>
-            <BF label="Depot contact details" wide>
-              <input type="text" value={gateContact} onChange={(e) => setGateContact(e.target.value)} className={bkInput} />
             </BF>
             <BF label="First receiving (gate-in)">
               <input type="datetime-local" value={firstReceiving} onChange={(e) => setFirstReceiving(e.target.value)} className={bkInput} />

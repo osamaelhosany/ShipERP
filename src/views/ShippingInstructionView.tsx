@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
+import { MasterSelect } from '../components/MasterForm';
 import { seq, getBranchCode, logAudit, uid, nowIso, PORTS_LIST, VESSELS_LIST, IMDG_CLASSES } from '../services/db';
 import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
 import {
@@ -53,7 +54,6 @@ const makeDefaults = (docType: SiDocType, branchId: string): SiData => ({
   branch_id: branchId,
   bl_type: 'original',
   bl_originals: '3',
-  vgm_method: 'method_2',
   marine_pollutant: 'no',
   containers: [emptyContainer(uid())],
 });
@@ -92,6 +92,8 @@ export function bookingToSi(b: Booking): SiData {
   };
 }
 
+const normCtr = (v?: string) => String(v || '').replace(/[\s-]/g, '').toUpperCase();
+
 /** Containers, seals and weights already recorded on the booking (Containers & VGM). */
 export function bookingContainers(b: Booking): SiContainerLine[] {
   return (b.vgm?.containers || [])
@@ -120,8 +122,6 @@ function bookingDefaults(b: Booking, f: SiData): SiData {
     cargo_desc: f.cargo_desc || b.commodity,
     imo_class: f.imo_class || b.imo_class,
     temperature: f.temperature || b.reefer_temp,
-    vgm_method: b.vgm?.method || f.vgm_method,
-    vgm_responsible: f.vgm_responsible || b.vgm?.authorized_person,
     containers: hasLines
       ? f.containers
       : fromBooking.length
@@ -241,18 +241,23 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   const removeContainer = (idx: number) =>
     setForm((f) => ({ ...f, containers: (f.containers || []).filter((_, i) => i !== idx) }));
 
+  // VGM is entered once on the booking (Containers & VGM); the SI only shows it.
+  const bookingVgm = useMemo(() => {
+    const bk = db.bookings.find((b) => b.id === form.booking_id);
+    return new Map((bk?.vgm?.containers || []).filter((c) => c.container_no).map((c) => [normCtr(c.container_no), c.vgm_weight_kg]));
+  }, [db.bookings, form.booking_id]);
+
   const ctrTotals = useMemo(() => {
     const lines = filledLines(form);
     const cargo = lines.reduce((s, c) => s + (num(c.cargo_weight_kg) || 0), 0);
-    const tare = lines.reduce((s, c) => s + (num(c.tare_weight_kg) || 0), 0);
     return {
       count: lines.length,
       pkgs: lines.reduce((s, c) => s + (num(c.packages) || 0), 0),
       cargo,
-      vgm: cargo + tare,
+      vgm: lines.reduce((s, c) => s + (num(bookingVgm.get(normCtr(c.container_no)) || '') || 0), 0),
       cbm: lines.reduce((s, c) => s + (num(c.cbm) || 0), 0),
     };
-  }, [form]);
+  }, [form, bookingVgm]);
 
   const applyTotals = () =>
     setForm((f) => ({
@@ -515,6 +520,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
 
   // ------------------------------------------------------------------ rendering helpers
   const err = (key: string) => (showErrors ? validation.errors[key] : undefined);
+  const masterProps = { db, user, onSaveDb, onNotify };
 
   const renderInput = (f: SiFieldDef) => {
     const key = String(f.key);
@@ -554,9 +560,9 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
           </select>
         );
       case 'port':
-        return listSelect(PORTS_LIST);
+        return <MasterSelect {...masterProps} id={id} category="ports" value={value} onChange={(v) => set(key, v)} emptyLabel="— Select —" className={cls} />;
       case 'vessel':
-        return listSelect(VESSELS_LIST);
+        return <MasterSelect {...masterProps} id={id} category="vessels" value={value} onChange={(v) => set(key, v)} emptyLabel="— Select —" className={cls} />;
       case 'imo':
         return (
           <select id={id} value={value} onChange={onChange} className={cls}>
@@ -642,13 +648,13 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                     )}
                   </th>
                 ))}
-                <th className="py-1.5 px-1 text-right">VGM KG</th>
+                <th className="py-1.5 px-1 text-right" title="From the booking's Containers & VGM">VGM KG (booking)</th>
                 <th className="w-6" />
               </tr>
             </thead>
             <tbody>
               {lines.map((c, i) => {
-                const vgm = (num(c.cargo_weight_kg) || 0) + (num(c.tare_weight_kg) || 0);
+                const vgm = num(bookingVgm.get(normCtr(c.container_no)) || '') || 0;
                 return (
                   <tr key={c.id} className="align-top">
                     <td className="py-1 px-1 text-[var(--mut)] font-mono">{i + 1}</td>
@@ -656,22 +662,22 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                       const ek = `ctr.${i}.${col.key}`;
                       const e = err(ek);
                       const cls = `${inputCls} mt-0 ${e ? 'border-[var(--rd)]' : 'border-[var(--ln)]'} ${
-                        ['container_no', 'seal_no', 'cargo_weight_kg', 'tare_weight_kg', 'packages', 'cbm'].includes(col.key) ? 'font-mono' : ''
+                        ['container_no', 'seal_no', 'cargo_weight_kg', 'packages', 'cbm'].includes(col.key) ? 'font-mono' : ''
                       }`;
                       const id = `si-ctr-${i}-${col.key}`;
                       const val = String(c[col.key] ?? '');
                       return (
                         <td key={col.key} className="py-1 px-1">
                           {col.key === 'container_type' ? (
-                            <select id={id} value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value)} className={`${cls} min-w-[76px]`}>
-                              <option value="">—</option>
-                              {val && !CONTAINER_TYPES.includes(val) && <option value={val}>{val}</option>}
-                              {CONTAINER_TYPES.map((t) => (
-                                <option key={t} value={t}>
-                                  {t}
-                                </option>
-                              ))}
-                            </select>
+                            <MasterSelect
+                              {...masterProps}
+                              id={id}
+                              category="container_types"
+                              value={val}
+                              onChange={(v) => setContainer(i, col.key, v)}
+                              emptyLabel="—"
+                              className={`${cls} min-w-[76px]`}
+                            />
                           ) : col.key === 'package_kind' ? (
                             <>
                               <input id={id} list="si-pkg-kinds" value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value.toUpperCase())} className={cls} />
@@ -716,7 +722,6 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                 <td className="py-1.5 px-1 font-mono">{ctrTotals.pkgs || ''}</td>
                 <td />
                 <td className="py-1.5 px-1 font-mono">{ctrTotals.cargo ? ctrTotals.cargo.toLocaleString() : ''}</td>
-                <td />
                 <td className="py-1.5 px-1 font-mono">{ctrTotals.cbm ? ctrTotals.cbm.toFixed(2) : ''}</td>
                 <td className="py-1.5 px-1 font-mono text-right">{ctrTotals.vgm ? ctrTotals.vgm.toLocaleString() : ''}</td>
                 <td />

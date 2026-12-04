@@ -276,7 +276,7 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
         }
         y -= BOX_H + 3;
       }
-      page.drawText('Weights per container in KG. VGM = Cargo Gross + Tare. Attach a separate sheet if more containers.', {
+      page.drawText('Cargo weight per container in KG. VGM is declared separately to the line. Attach a separate sheet if more containers.', {
         x: MARGIN,
         y: y - 7,
         size: 6.5,

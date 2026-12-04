@@ -680,6 +680,8 @@ export interface ShipERPDatabase {
     tax?: string | number;
   };
   voy?: Record<string, any>;
+  /** Chosen print layout per document (Admin > Appearance). */
+  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C' };
   m: Record<string, MasterGenericItem[]>;
   audit: AuditEntry[];
   seeded_items?: number;
