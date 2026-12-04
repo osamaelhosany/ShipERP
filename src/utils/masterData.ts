@@ -170,7 +170,7 @@ export const DEFAULT_CONTAINER_TYPES: MasterGenericItem[] = [
   { code: '20TK', iso: '22T1', size: '20', desc: "20' tank", teu: '1', tare_kg: '3700', mgw_kg: '36000', cbm: '', reefer: 'no' },
 ].map((t) => ({ ...t, id: `ctype-${t.code}`, created_at: '2026-01-01T00:00:00.000Z' }));
 
-const BANK_TYPES = ['bank_boxes', 'bank', 'cash', 'custody'];
+const BANK_TYPES = ['bank_boxes', 'bank', 'cash'];
 
 /* --------------------------------------------------------------- categories */
 
@@ -675,12 +675,23 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
     label: 'Bank accounts',
     singular: 'bank account',
     group: 'Accounting department',
-    description: 'Bank accounts and cash boxes. These are the same records as "Bank and Boxes" in the chart of accounts.',
+    description: 'Bank accounts and cash boxes. These are the same records as "Banks" and "Cash boxes" in the chart of accounts.',
     alsoManagedIn: 'Chart of accounts',
     unique: 'name',
-    fixed: { type: 'bank_boxes' },
     fields: [
       { key: 'name', label: 'Account name', required: true, col: true, wide: true },
+      {
+        key: 'type',
+        label: 'Kind',
+        kind: 'select',
+        required: true,
+        options: [
+          { value: 'bank', label: 'Bank account' },
+          { value: 'cash', label: 'Cash box' },
+        ],
+        defaultValue: 'bank',
+        col: true,
+      },
       { key: 'code', label: 'GL code', mono: true, col: true },
       { key: 'bank_name', label: 'Bank', col: true },
       { key: 'currency', label: 'Currency', kind: 'select', required: true, options: currencyOptions, defaultValue: 'EGP', col: true },
@@ -709,7 +720,8 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
       return { errors, warnings: [] };
     },
     usage: (db, a) => [
-      ...count('journal entry', (db.txns || []).filter((t) => t.acct === a.id).length),
+      ...count('journal entry', (db.txns || []).filter((t) => t.acct === a.id).length +
+        (db.journals || []).reduce((n, j) => n + j.lines.filter((l) => l.acct === a.id).length, 0)),
       ...count('vendor bill', (db.bills || []).filter((b) => b.account_id === a.id || b.paid_account_id === a.id).length),
     ],
   },

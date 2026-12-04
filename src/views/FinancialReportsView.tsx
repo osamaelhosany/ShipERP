@@ -7,6 +7,7 @@ import {
   convertToEgp,
   calculateNetProfit,
 } from '../utils/calculations';
+import { postings as ledgerPostings, isDebitNormal } from '../utils/ledger';
 import {
   normalizeAccountType,
   getAccountTypeMeta,
@@ -478,27 +479,25 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
   // Account Balances in EGP
   const accountRows = accounts.map((acc) => {
     const normType = normalizeAccountType(acc.type);
-    const accTxns = periodTxns.filter((t) => t.acct === acc.id);
+    // Ledger postings (journal lines and legacy cash movements) in EGP at their posting rate.
+    const accPostings = ledgerPostings(db, { acct: acc.id, from: fromDate || undefined, to: toDate || undefined }).filter((p) => branchOk(p.branch_id));
     const openingEgp = convertToEgp(acc.opening || '0', acc.currency, undefined, rates);
-    const debitsEgp = accTxns
-      .filter((t) => t.dir === 'in')
-      .reduce((s, t) => s + convertToEgp(t.amount, acc.currency, undefined, rates), 0);
-    const creditsEgp = accTxns
-      .filter((t) => t.dir === 'out')
-      .reduce((s, t) => s + convertToEgp(t.amount, acc.currency, undefined, rates), 0);
-    const closingEgp = openingEgp + debitsEgp - creditsEgp;
+    const debitsEgp = accPostings.filter((p) => p.base > 0).reduce((s, p) => s + p.base, 0);
+    const creditsEgp = accPostings.filter((p) => p.base < 0).reduce((s, p) => s - p.base, 0);
+    const closingEgp = isDebitNormal(acc.type) ? openingEgp + debitsEgp - creditsEgp : openingEgp + creditsEgp - debitsEgp;
     return { acc, normType, openingEgp, debitsEgp, creditsEgp, closingEgp };
   });
 
   // Balance Sheet Components (EGP minor)
   const bankAndBoxesEgp = accountRows
-    .filter((r) => r.normType === 'bank_boxes')
+    .filter((r) => r.normType === 'bank' || r.normType === 'cash' || r.normType === 'custody')
     .reduce((s, r) => s + r.closingEgp, 0);
   const arControlEgp = accountRows
     .filter((r) => r.normType === 'accounts_receivable')
     .reduce((s, r) => s + r.closingEgp, 0);
   const unpaidReceivablesEgp = db.invoices
-    .filter((i) => branchOk(i.branch_id) && i.status === 'unpaid')
+    // Invoices posted to the ledger are already in the receivables control accounts.
+    .filter((i) => branchOk(i.branch_id) && i.status === 'unpaid' && i.legacy_gl !== false && !!i.legacy_gl)
     .reduce((s, i) => s + convertToEgp(i.amount, i.currency, i.rate, rates), 0);
   const totalArEgp = arControlEgp + unpaidReceivablesEgp;
   const fixedAssetsEgp = accountRows

@@ -17,7 +17,7 @@ import {
   getRateOfForDate,
   convertToEgp,
 } from '../utils/calculations';
-import { normalizeAccountType } from './AccountingView';
+import { normalizeAccountType, isMoneyAccount } from '../utils/ledger';
 import {
   Receipt,
   Plus,
@@ -67,7 +67,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
     (a) => normalizeAccountType(a.type) === 'expenses' || normalizeAccountType(a.type) === 'accounts_payable'
   );
   const bankBoxesAccounts = accounts.filter(
-    (a) => normalizeAccountType(a.type) === 'bank_boxes'
+    (a) => isMoneyAccount(a)
   );
 
   // Bill Form State

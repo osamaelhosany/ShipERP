@@ -15,6 +15,9 @@ import {
   getRateOf,
   getRateOfForDate,
 } from '../utils/calculations';
+import { ReceiptForm } from './ReceivablesView';
+import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/receivables';
+import { fmtMoney } from '../utils/ledger';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
 
 interface InvoicesViewProps {
@@ -23,6 +26,7 @@ interface InvoicesViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onPrintInvoice: (inv: Invoice) => void;
+  onNotify?: (msg: string) => void;
 }
 
 export const InvoicesView: React.FC<InvoicesViewProps> = ({
@@ -31,7 +35,9 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   selectedBranch,
   onSaveDb,
   onPrintInvoice,
+  onNotify,
 }) => {
+  const [payInv, setPayInv] = useState<Invoice | null>(null);
   const allowedBranches =
     user.role === 'admin'
       ? db.branches.filter((b) => b.active)
@@ -157,7 +163,19 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       return;
     }
 
-    const newDb = { ...db };
+    if (editingId) {
+      const settled = allocatedTo(db, editingId) + creditedTo(db, editingId);
+      if (settled > totals.total) {
+        alert(`This invoice already has ${fromMinor(settled)} received or credited; the new total cannot be lower. Issue a credit note instead.`);
+        return;
+      }
+      const orig = db.invoices.find((i) => i.id === editingId);
+      if (settled > 0 && orig && (orig.currency !== currency || (orig.agent_id || '') !== (agentId || '') || (!orig.agent_id && orig.customer !== customer))) {
+        alert('This invoice has receipts or credit notes: its currency and bill-to party cannot change. Void them first or issue a credit note.');
+        return;
+      }
+    }
+    const newDb = { ...db, invoices: [...db.invoices] };
     const bCode = getBranchCode(newDb, branchId);
 
     const invoiceNumber = invNo.trim() || seq(newDb, 'INV', bCode);
@@ -213,14 +231,11 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   };
 
   const handlePayInvoice = (inv: Invoice) => {
-    const newDb = { ...db };
-    const target = newDb.invoices.find((i) => i.id === inv.id);
-    if (!target) return;
-
-    target.status = 'paid';
-    target.paid_on = nowIso().slice(0, 10);
-    logAudit(newDb, 'invoice.paid', target.no, user.email);
-    onSaveDb(newDb);
+    if (inv.legacy_gl) {
+      alert('This invoice was created before the general ledger. Post earlier invoices first (Accounting › Client & agent reports).');
+      return;
+    }
+    setPayInv(inv);
   };
 
   const handleDeleteInvoice = (invId: string) => {
@@ -230,6 +245,11 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       return;
     }
 
+    if (allocatedTo(db, invId) + creditedTo(db, invId) > 0) {
+      setDeleteArmId(null);
+      alert('This invoice has receipts or credit notes. Void them first, or issue a credit note instead of deleting.');
+      return;
+    }
     const newDb = { ...db };
     const target = newDb.invoices.find((i) => i.id === invId);
     newDb.invoices = newDb.invoices.filter((i) => i.id !== invId);
@@ -559,6 +579,10 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                   </td>
                   <td className="py-3 px-3 text-right font-mono font-bold text-[var(--ink)]">
                     {inv.currency} {inv.amount}
+                    {inv.status === 'unpaid' && !inv.legacy_gl && invoiceOpen(db, inv) !== toMinor(inv.amount) && (
+                      <div className="text-[9px] text-amber-500">open {fmtMoney(invoiceOpen(db, inv))}</div>
+                    )}
+                    {inv.legacy_gl && <div className="text-[9px] text-[var(--mut)]">not in ledger</div>}
                   </td>
                   <td className="py-3 px-3 text-center">
                     <span
@@ -593,7 +617,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                           className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-xs shadow-sm hover:bg-emerald-500"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>Record Payment</span>
+                          <span>Receive payment</span>
                         </button>
                       )}
 
@@ -634,6 +658,22 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           </table>
         </div>
       </div>
+      {payInv && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-6 overflow-y-auto" onClick={() => setPayInv(null)}>
+          <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+            <ReceiptForm
+              db={db}
+              user={user}
+              selectedBranch={selectedBranch}
+              onSaveDb={onSaveDb}
+              onNotify={onNotify}
+              initialParty={`${invoiceParty(db, payInv).kind}|${invoiceParty(db, payInv).id}`}
+              initialDocId={payInv.id}
+              onDone={() => setPayInv(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };

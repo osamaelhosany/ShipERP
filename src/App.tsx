@@ -39,6 +39,8 @@ import { pendingGateCount } from './utils/nafeza';
 import { InvoicesView } from './views/InvoicesView';
 import { BillsView } from './views/BillsView';
 import { StatementsView } from './views/StatementsView';
+import { ReceivablesView, ArReportsView } from './views/ReceivablesView';
+import { syncInvoices } from './utils/receivables';
 import { AccountingView } from './views/AccountingView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
@@ -71,15 +73,17 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   fees: 'AMEND & CANCEL FEES',
   vendors: 'ACCOUNTING — VENDORS',
   clients: 'ACCOUNTING — CLIENTS & AGENTS',
-  accounting: 'ACCOUNTING — CHART OF ACCOUNTS',
+  accounting: 'ACCOUNTING — CHART OF ACCOUNTS & GENERAL LEDGER',
   invoices: 'ACCOUNTING — INVOICES',
-  bills: 'ACCOUNTING — VENDOR BILLS',
+  receipts: 'ACCOUNTING — RECEIPTS, DEBIT & CREDIT NOTES',
+  arreports: 'ACCOUNTING — CLIENT & AGENT REPORTS',
+  bills: 'ACCOUNTING — BILLS & PAYMENTS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
-  taxreports: 'ACCOUNTING — TAXES REPORTS',
+  taxreports: 'ACCOUNTING — TAX REPORTS',
   finreports: 'ACCOUNTING — FINANCIAL REPORTS',
   invlayout: 'INVOICE LAYOUT CUSTOMIZER',
-  stmt: 'CLIENT STATEMENTS',
-  agstmt: 'AGENT STATEMENTS',
+  stmt: 'ACCOUNTING — CLIENT STATEMENTS',
+  agstmt: 'ACCOUNTING — AGENT STATEMENTS',
   costs: 'DIRECT COSTS',
   refreport: 'REFERENCE PROFITABILITY REPORT',
   hr: 'HUMAN RESOURCES & KPI',
@@ -143,8 +147,11 @@ export default function App() {
   };
 
   const handleSaveDb = (newDb: ShipERPDatabase) => {
-    setDb(newDb);
-    saveDatabase(newDb);
+    // Keep the general ledger in step with invoices (post / re-post / reverse, paid status).
+    const synced = syncInvoices(newDb, currentUser?.email || 'system');
+    if (synced.errors.length) notify(`Not posted to the ledger: ${synced.errors.join('; ')}`);
+    setDb(synced.db);
+    saveDatabase(synced.db);
   };
 
   const handleThemeChange = (themeKey: string) => {
@@ -497,7 +504,16 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onPrintInvoice={handlePrintInvoice}
+              onNotify={notify}
             />
+          )}
+
+          {currentView === 'receipts' && (
+            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {currentView === 'arreports' && (
+            <ArReportsView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
           )}
 
           {currentView === 'bills' && (

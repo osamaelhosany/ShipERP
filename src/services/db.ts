@@ -21,6 +21,7 @@ import {
 } from '../types/erp';
 import { calculateLinerFreight, calculateCharterFreight } from '../utils/calculations';
 import { defaultsForBooking } from '../utils/ucr';
+import { ensureLedger } from '../utils/ledger';
 
 export const KEY = 'shiperp.v1';
 
@@ -396,7 +397,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     id: uid(),
     code: '1010',
     name: 'Alexandria HQ Cash Box',
-    type: 'bank_boxes',
+    type: 'cash',
     currency: 'EGP',
     opening: '50000.00',
     description: 'Main cash box at Alexandria HQ',
@@ -408,7 +409,8 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     id: uid(),
     code: '1020',
     name: 'CIB Marine Operations USD',
-    type: 'bank_boxes',
+    type: 'bank',
+    bank_name: 'Commercial International Bank (CIB)',
     currency: 'USD',
     opening: '18500.00',
     description: 'Commercial International Bank USD operating account',
@@ -422,7 +424,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     id: uid(),
     code: '1030',
     name: 'Port Captain Petty Custody',
-    type: 'bank_boxes',
+    type: 'custody',
     currency: 'EGP',
     opening: '10000.00',
     description: 'Port operations petty cash custody box',
@@ -472,7 +474,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     name: 'Paid-In Share Capital',
     type: 'equities',
     currency: 'EGP',
-    opening: '2197250.00',
+    opening: '2207250.00',
     description: 'Shareholders equity capital',
     branch_id: b1.id,
     created_at: nowIso(),
@@ -802,6 +804,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
   };
   db.bills = [sampleBill];
 
+  ensureLedger(db);
   logAudit(db, 'system.init', 'ShipERP initialized with sample data', adminUser.email);
 
   return db;
@@ -831,6 +834,7 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
             }));
         }
         if (!parsed.shipping_instructions) parsed.shipping_instructions = [];
+        ensureLedger(parsed);
         cachedDb = parsed;
         return parsed;
       }

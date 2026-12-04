@@ -353,6 +353,63 @@ export interface Invoice extends BaseEntity {
   lines?: InvoiceLine[];
   subtotal?: string;
   tax?: string;
+  /** Created before the general ledger existed: not posted until backfilled. */
+  legacy_gl?: boolean;
+}
+
+/** A receipt or payment allocation against an open document. */
+export interface Allocation {
+  doc_id: string;
+  doc_kind: 'invoice' | 'debit_note' | 'bill';
+  /** Amount in the document currency. */
+  amount: string;
+}
+
+/** Money received from a client or agent into a bank account or cash box. */
+export interface Receipt extends BaseEntity {
+  no: string;
+  date: string;
+  party_kind: 'client' | 'agent';
+  party_id: string;
+  party_name: string;
+  /** Bank / cash account (or cheques under collection) receiving the money. */
+  acct: string;
+  /** Currency of the receiving account. */
+  currency: string;
+  amount: string;
+  rate: string;
+  method?: 'cash' | 'transfer' | 'cheque';
+  cheque_id?: string;
+  allocations: Allocation[];
+  notes?: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
+}
+
+/** Debit or credit note issued to a client or agent. */
+export interface ArNote extends BaseEntity {
+  no: string;
+  kind: 'debit' | 'credit';
+  date: string;
+  party_kind: 'client' | 'agent';
+  party_id: string;
+  party_name: string;
+  /** Original invoice the note adjusts (credit notes reduce its open balance). */
+  invoice_id?: string;
+  ref_id?: string;
+  currency: string;
+  rate: string;
+  lines: InvoiceLine[];
+  taxable?: boolean;
+  tax_rate?: string;
+  subtotal: string;
+  tax: string;
+  amount: string;
+  reason: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
 }
 
 export interface CostRecord extends BaseEntity {
@@ -518,16 +575,41 @@ export interface AcidRecord extends BaseEntity {
   }>;
 }
 
+/**
+ * Chart of accounts types. `bank_boxes` is the legacy combined bank/cash type: it is migrated to
+ * `bank` or `cash` on load (see utils/ledger.ts ensureLedger) and only kept here for old data.
+ */
 export type ChartAccountType =
-  | 'accounts_payable'
   | 'accounts_receivable'
-  | 'bank_boxes'
+  | 'accounts_payable'
+  | 'bank'
+  | 'cash'
   | 'expenses'
   | 'fixed_assets'
   | 'equities'
-  | 'cash'
-  | 'bank'
-  | 'custody';
+  | 'cogs'
+  | 'revenue'
+  | 'liabilities'
+  | 'custody'
+  | 'current_assets'
+  | 'bank_boxes';
+
+/** Control / posting accounts the system posts to automatically. */
+export type SystemAccountKey =
+  | 'ar'
+  | 'agent_ar'
+  | 'ap'
+  | 'vat_out'
+  | 'vat_in'
+  | 'revenue'
+  | 'cogs'
+  | 'expenses'
+  | 'custody'
+  | 'cheques_receivable'
+  | 'cheques_payable'
+  | 'fx'
+  | 'bank_charges'
+  | 'opening_equity';
 
 export interface AccountItem extends BaseEntity {
   code?: string;
@@ -536,8 +618,78 @@ export interface AccountItem extends BaseEntity {
   currency: string;
   opening: string;
   description?: string;
+  /** Parent (group) account; children roll up into it. */
+  parent_id?: string;
+  /** Header account used only for grouping: no postings allowed. */
+  is_group?: boolean;
+  /** System control account key (AR, AP, VAT...). */
+  sys?: SystemAccountKey;
+  active?: boolean;
+  /** Bank details (bank accounts only). */
+  bank_name?: string;
+  iban?: string;
+  swift?: string;
   stm_date?: string;
   stm_bal?: string;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+export type PartyKind = 'client' | 'agent' | 'vendor' | 'employee';
+
+export type JournalSource =
+  | 'manual'
+  | 'invoice'
+  | 'receipt'
+  | 'debit_note'
+  | 'credit_note'
+  | 'bill'
+  | 'bill_payment'
+  | 'custody'
+  | 'treasury'
+  | 'bank'
+  | 'cheque'
+  | 'reversal';
+
+/**
+ * One side of a double-entry journal. Amounts are decimal strings.
+ * `amount_fc` is in the account currency; `debit` / `credit` are in the base currency (EGP)
+ * at `fx_rate` (EGP per 1 unit of `currency`).
+ */
+export interface JournalLine {
+  id: string;
+  acct: string;
+  debit: string;
+  credit: string;
+  currency: string;
+  fx_rate: string;
+  amount_fc: string;
+  party_kind?: PartyKind;
+  party_id?: string;
+  party_name?: string;
+  memo?: string;
+  cleared?: boolean;
+  rec?: string;
+  rec_on?: string;
+}
+
+export interface JournalEntry extends BaseEntity {
+  no: string;
+  date: string;
+  memo: string;
+  source: JournalSource;
+  /** Id / number of the document that produced this entry. */
+  source_id?: string;
+  source_no?: string;
+  ref_id?: string;
+  status: 'posted' | 'reversed';
+  /** Set on a reversal entry: the entry it reverses. */
+  reversal_of?: string;
+  reversed_by?: string;
+  reverse_reason?: string;
+  /** Snapshot of the source document's posted values; a change triggers re-posting. */
+  sig?: string;
+  lines: JournalLine[];
 }
 
 export interface VendorBillLine {
@@ -568,6 +720,8 @@ export interface VendorBill extends BaseEntity {
   paid_on?: string;
   paid_account_id?: string;
   notes?: string;
+  /** Created before the general ledger existed: not posted until backfilled. */
+  legacy_gl?: boolean;
 }
 
 export interface JournalTransaction extends BaseEntity {
@@ -841,7 +995,12 @@ export interface ShipERPDatabase {
   ucrs?: UcrItem[];
   acids?: AcidRecord[];
   acct?: AccountItem[];
+  /** Legacy single-sided cash movements (kept read-only for history). */
   txns?: JournalTransaction[];
+  /** Double-entry general ledger. */
+  journals?: JournalEntry[];
+  receipts?: Receipt[];
+  arnotes?: ArNote[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];
