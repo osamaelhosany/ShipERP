@@ -18,6 +18,8 @@ import {
   convertToEgp,
 } from '../utils/calculations';
 import { normalizeAccountType, isMoneyAccount } from '../utils/ledger';
+import { billAllocated, billVendor } from '../utils/payables';
+import { BillPaymentForm, BillPaymentsList } from './PayablesView';
 import {
   Receipt,
   Plus,
@@ -46,12 +48,11 @@ export const BillsView: React.FC<BillsViewProps> = ({
   onNotify,
   onPrintBill,
 }) => {
-  const [activeTab, setActiveTab] = useState<'bills' | 'costs'>('bills');
+  const [activeTab, setActiveTab] = useState<'bills' | 'payments' | 'costs'>('bills');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteArmId, setDeleteArmId] = useState<string | null>(null);
   const [payModalBill, setPayModalBill] = useState<VendorBill | null>(null);
-  const [payAccountId, setPayAccountId] = useState('');
 
   const allowedBranches =
     user.role === 'admin'
@@ -194,6 +195,10 @@ export const BillsView: React.FC<BillsViewProps> = ({
     const assignedNo = billNo.trim() || seq(db, 'BILL', bCode);
     const existingBills = db.bills || [];
 
+    if (editingId && billAllocated(db, editingId) > totals.total) {
+      alert(`This bill already has ${fromMinor(billAllocated(db, editingId))} paid; the new total cannot be lower.`);
+      return;
+    }
     if (editingId) {
       const nextBills = existingBills.map((b) =>
         b.id === editingId
@@ -254,70 +259,15 @@ export const BillsView: React.FC<BillsViewProps> = ({
     resetForm();
   };
 
-  const handleConfirmPayBill = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!payModalBill) return;
-    const bCode = getBranchCode(db, payModalBill.branch_id || branchId);
-    const nextBills = (db.bills || []).map((b) =>
-      b.id === payModalBill.id
-        ? {
-            ...b,
-            status: 'paid' as const,
-            paid_on: nowIso().slice(0, 10),
-            paid_account_id: payAccountId || undefined,
-          }
-        : b
-    );
-
-    let nextTxns = db.txns || [];
-    if (payAccountId) {
-      const targetAcct = accounts.find((a) => a.id === payAccountId);
-      const billAmountEgpMinor = convertToEgp(
-        payModalBill.amount,
-        payModalBill.currency,
-        payModalBill.rate,
-        rates
-      );
-      const acctRate = getRateOfForDate(
-        targetAcct?.currency || 'EGP',
-        nowIso().slice(0, 10),
-        rates,
-        rateHistory
-      );
-      const txnAmount =
-        targetAcct?.currency === payModalBill.currency
-          ? payModalBill.amount
-          : acctRate > 0
-          ? fromMinor(Math.round(billAmountEgpMinor / acctRate))
-          : payModalBill.amount;
-
-      const jv: JournalTransaction = {
-        id: uid(),
-        vno: seq(db, 'PV', bCode),
-        acct: payAccountId,
-        date: nowIso().slice(0, 10),
-        dir: 'out',
-        amount: txnAmount,
-        cat: 'Vendor Bill Settlement',
-        desc: `Payment for Bill ${payModalBill.no} (${payModalBill.vendor})`,
-        ref_id: payModalBill.ref_id,
-        branch_id: payModalBill.branch_id,
-        created_at: nowIso(),
-        created_by: user.email,
-      };
-      nextTxns = [jv, ...nextTxns];
-    }
-
-    logAudit(db, 'bills.paid', `${payModalBill.no} settled`, user.email);
-    onSaveDb({ ...db, bills: nextBills, txns: nextTxns });
-    if (onNotify) onNotify(`Bill ${payModalBill.no} marked as PAID!`);
-    setPayModalBill(null);
-  };
-
   const handleDeleteBill = (id: string) => {
     if (deleteArmId !== id) {
       setDeleteArmId(id);
       setTimeout(() => setDeleteArmId(null), 3000);
+      return;
+    }
+    if (billAllocated(db, id) > 0) {
+      setDeleteArmId(null);
+      alert('This bill has payments. Void them first.');
       return;
     }
     const target = (db.bills || []).find((b) => b.id === id);
@@ -384,6 +334,16 @@ export const BillsView: React.FC<BillsViewProps> = ({
           <Receipt className="w-4 h-4" /> Vendor Bills ({(db.bills || []).length})
         </button>
         <button
+          onClick={() => setActiveTab('payments')}
+          className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeTab === 'payments'
+              ? 'bg-[var(--ac)] text-[var(--onac)] shadow-sm'
+              : 'bg-[var(--sf)] text-[var(--ink)] border border-[var(--ln)]'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4" /> Bill payments ({(db.billpays || []).length})
+        </button>
+        <button
           onClick={() => setActiveTab('costs')}
           className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${
             activeTab === 'costs'
@@ -394,6 +354,13 @@ export const BillsView: React.FC<BillsViewProps> = ({
           <DollarSign className="w-4 h-4" /> Direct Operational Costs ({(db.costs || []).length})
         </button>
       </div>
+
+      {activeTab === 'payments' && (
+        <div className="space-y-5">
+          {canWrite && <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} />}
+          <BillPaymentsList db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} />
+        </div>
+      )}
 
       {activeTab === 'bills' && (
         <>
@@ -816,8 +783,11 @@ export const BillsView: React.FC<BillsViewProps> = ({
                             {canWrite && b.status === 'unpaid' && (
                               <button
                                 onClick={() => {
+                                  if (b.legacy_gl) {
+                                    alert('This bill was created before the general ledger. Post earlier bills first (Accounting › Vendor reports).');
+                                    return;
+                                  }
                                   setPayModalBill(b);
-                                  setPayAccountId(bankBoxesAccounts[0]?.id || accounts[0]?.id || '');
                                 }}
                                 className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-bold text-[11px] cursor-pointer hover:bg-emerald-500"
                               >
@@ -999,60 +969,11 @@ export const BillsView: React.FC<BillsViewProps> = ({
         </div>
       )}
 
-      {/* Pay Bill Modal */}
       {payModalBill && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form
-            onSubmit={handleConfirmPayBill}
-            className="w-full max-w-md p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--ln)] pb-2">
-              <h4 className="font-bold text-sm text-[var(--ink)] m-0">
-                Settle Vendor Bill {payModalBill.no}
-              </h4>
-              <button
-                type="button"
-                onClick={() => setPayModalBill(null)}
-                className="p-1 text-[var(--mut)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="text-xs space-y-1 text-[var(--mut)]">
-              <div>Vendor: <strong className="text-[var(--ink)]">{payModalBill.vendor}</strong></div>
-              <div>Amount Due: <strong className="text-[var(--rd)] font-mono">{payModalBill.currency} {payModalBill.amount}</strong></div>
-            </div>
-            <label className="block text-xs font-semibold text-[var(--mut)]">
-              Pay From Bank / Cash Box Account (Posts Payment Voucher)
-              <select
-                value={payAccountId}
-                onChange={(e) => setPayAccountId(e.target.value)}
-                className="w-full mt-1 px-3 py-2 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-sm text-[var(--ink)]"
-              >
-                <option value="">-- Mark paid without journal entry --</option>
-                {bankBoxesAccounts.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name} ({a.currency})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPayModalBill(null)}
-                className="px-4 py-2 rounded-xl text-xs border border-[var(--ln)] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white cursor-pointer"
-              >
-                Confirm Payment
-              </button>
-            </div>
-          </form>
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-6 overflow-y-auto" onClick={() => setPayModalBill(null)}>
+          <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
+            <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} initialVendor={billVendor(payModalBill).id} initialBillId={payModalBill.id} onDone={() => setPayModalBill(null)} />
+          </div>
         </div>
       )}
     </div>
