@@ -1,43 +1,35 @@
-# FEAT-06: Egyptian Nafeza ACID Tracking
+# FEAT-06: NAFEZA ACID (Egypt Advance Cargo Information)
 
 ## Feature Information
-- **Feature Name:** Egyptian Nafeza ACID Tracking
+- **Feature Name:** NAFEZA ACID
 - **Feature ID:** `FEAT-06`
-- **Description:** Compliance tracking for Egypt's Nafeza Advanced Cargo Information (ACI) system: 19-digit ACID registration, missing-ACID detection for Egyptian discharge ports (`EG*`), automatic 48h/72h manifest deadline countdowns, 8-stage lifecycle tracking with audit history, and bidirectional B/L enrichment.
-- **Business Purpose:** Prevent customs rejection and port penalties on Egyptian import cargo by enforcing ACID registration and timely manifest filing prior to vessel arrival.
-- **Target User / Actor:** Operations (`ops`) and System Admin (`admin`) for write actions; all roles read-only.
-- **Implementation Status:** Partially Implemented (core CRUD, deadline math, history, and B/L sync work; **Print Details Sheet** button only triggers a toast notification).
+- **Description:** Carrier-side compliance for Egypt's Nafeza single window and the ACI / ACID regime: ACID register with format checks, Nafeza verification log, loading gate, CargoX document checklist, per-voyage e-manifest filing tracker with the 48h-before-berthing deadline, D/O and customs release cycle, manifest amendments, exemptions and agency onboarding.
+- **Integration:** None. ShipERP is not connected to the Nafeza or CargoX APIs. Every status is a tracked workflow: staff record what Nafeza / CargoX show (including VerifyACIDs request and response ids). The UI says so.
+- **Target User / Actor:** `ops` and `admin` write; other roles read.
 
-## User Experience
-- **Accessibility:** Sidebar -> **Operations** -> **ACID tracking** (`currentView === 'acid'`), or Dashboard -> **Egyptian Nafeza ACID**.
-- **Available Actions:**
-  - Open external Nafeza portal (`https://www.nafeza.gov.eg/en`) in a new tab.
-  - Register or edit a 19-digit ACID linked to an existing B/L.
-  - Expand/Collapse individual ACID cards or **Expand All Details** / **Collapse All**.
-  - Advance status sequentially (`Advance to Next Step`), mark **Verified on Nafeza Today**, flag **Correction Needed**, **Edit**, or 2-click armed **Delete**.
-  - Click **Print Details Sheet** (currently shows toast only).
-- **Input Fields & Validation:**
-  - `Linked Bill of Lading *` (`blId`)
-  - `ACID (Exactly 19 Digits) *`: Input strips non-digits (`replace(/\D/g, '')`), enforces `pattern="\d{19}"` and `maxLength={19}`; JS validation rejects non-19-digit strings and duplicate ACID numbers.
-  - `Egyptian Importer Tax No.`, `Foreign Exporter VAT / Reg No.`, `Exporter Country Code (2 Letters)`, `Foreign Exporter Legal Name`.
-  - `Voyage Type`: `other` (72h prior to ETA) or `short` (48h prior to ETA).
-  - `ETA at Egyptian Port` (`datetime-local`), `Current ACID Lifecycle Status` (8 statuses), `Manifest Submission Reference`, `Customs & Filing Notes`.
-- **Alerts:**
-  - Amber banner lists any B/L with `pod` matching `/^EG/` that lacks a matching `AcidRecord`.
-  - Each card renders a color-coded deadline badge (`red` overdue, `amber` due <24h, `emerald` due >=24h) until status reaches `manifest_submitted`, `accepted`, or `cleared`.
+## Rules applied (src/utils/nafeza.ts)
+| Rule | Value | Source |
+| --- | --- | --- |
+| ACID | 19 digits, unsegmented | ECA ACI Shipping Lines Guide v1.5 |
+| Importer tax no. | 9 digits (EG prefix tolerated) | same |
+| Exporter ID | ISO country + type 01 (registry) / 02 (VAT) + number, XML `ExporterNumber` = `CC-TT-NNN` | same |
+| E-manifest | on Nafeza ≥ 48h before berthing; CUSCAR D95B, ECA XML or direct entry | same |
+| ACID validity | 3 months if unused | same |
+| Loading | no loading with missing / invalid ACID | ECA guide, carrier advisories (Maersk, ONE) |
+| Exemptions | personal effects, diplomatic, MoD, MoI, other sovereign bodies | forwarder advisories |
 
-## Technical Implementation
-- **Source Files:** `src/views/AcidView.tsx`, `src/utils/calculations.ts` (`calculateAcidDeadline`), `src/components/documents/MaritimeDocuments.tsx`.
-- **Key Functions:**
-  - `handleSubmit` (`AcidView.tsx:106`): Validates `/^\d{19}$/`, prevents duplicates, creates/updates `AcidRecord` with `hist` entry, and on creation copies `acid_no`, `importer_tax`, `exporter_vat`, `exporter_cc` onto the linked `BillOfLading`. Logs `acid.created` / `acid.edited`.
-  - `calculateAcidDeadline(eta, vtype, status)` (`calculations.ts:135`): Computes `deadlineMs = etaMs - (vtype === 'short' ? 48 : 72) * 3600 * 1000`.
-  - `handleNextStatus`, `handleMarkVerifiedToday`, `handleMarkCorrection`, `handleDelete`.
-- **Data Model:** `AcidRecord` (`src/types/erp.ts:218`) — `status` enum: `'requested' | 'issued' | 'verified' | 'on_bl' | 'manifest_submitted' | 'accepted' | 'correction' | 'cleared'`.
+The old 72h "deep-sea" lead time was removed: `calculateAcidDeadline` now uses 48h for every voyage.
 
-## Feature Dependencies
-- Depends on `db.bls` for linking and `EG*` missing-ACID detection.
-- `BillOfLadingDoc` reads `db.acids` to print ACID/Tax/VAT boxes on the B/L.
+## Sections of the tab
+1. **Services & alerts** – KPIs, compliance alerts (missing ACID, blocked loads, manifest due/overdue, rejected manifests, expiring ACIDs, open amendments), services analysis table, deadlines and consequences, agency readiness checklist (`db.nafeza.setup`).
+2. **ACID register** – create/edit (exemption + reference, exporter ID type), search/filter, per-record ACI checklist, CargoX docs (`missing → uploaded → shared`), verification log (`AcidRecord.checks`), history, print details sheet. Create **and** edit sync ACID / tax / exporter onto the B/L.
+3. **Loading gate** – every B/L with an `EG*` POD: Clear / Blocked / ACID missing / Exempt with reasons. Sidebar badge = unloaded Egypt-bound B/Ls failing the gate.
+4. **E-manifest filing** – one card per Egypt-bound vessel/voyage, respecting the manifest selection `db.voy[k].bl_ids`; ETA from `db.voy[k].date_arr/time_arr`, else booking `eta_pod`. Filing state in `db.voy[k].nafeza` (`status`, `method`, `ref`, `hist`). Submitted / accepted roll onto each B/L's ACID record.
+5. **D/O & release** – arrival notice, charges, OBL, D/O, customs release, gate-out (`AcidRecord.release`). D/O is blocked by unpaid invoices, un-surrendered original B/L or a manifest line not accepted.
+6. **Amendments** – requests per B/L (`AcidRecord.amendments`), warning for consignee / ACI / destination changes after loading.
 
-## Developer Notes
-- **Incomplete Action:** `onShowDetailsSheet` in `App.tsx:318` only calls `notify(...)` instead of opening `PrintModal` with a printable ACID Details Sheet component.
-- **Edit Sync Gap:** Creating an ACID copies tax/VAT/ACID fields onto `selectedBl`, whereas editing an ACID does **not** re-sync those fields back to `selectedBl`.
+## Out of scope
+Air-cargo ACI (from 1 Jan 2026, airlines), the importer's ACI request and the broker's customs declaration (other parties), live Nafeza / CargoX APIs (need ECA credentials and e-Tokens).
+
+## Tests
+`npx tsx --test src/utils/nafeza.test.ts`

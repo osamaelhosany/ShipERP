@@ -70,7 +70,7 @@ test('calculateNetProfit correctly calculates gross profit, overhead, other expe
   assert.equal(res.net, 2000000);
 });
 
-test('calculateAcidDeadline computes short-sea (48h) and standard (72h) lead times', () => {
+test('calculateAcidDeadline uses the 48h-before-berthing manifest deadline', () => {
   const now = new Date('2026-10-10T12:00:00Z').getTime();
   // Short sea ETA in 60 hours -> deadline was 48h before ETA, which is 12 hours from now
   const etaFuture = new Date('2026-10-13T00:00:00Z').toISOString();
