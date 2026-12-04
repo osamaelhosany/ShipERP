@@ -494,6 +494,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   treasury: 'Treasury',
   bank: 'Bank',
   cheque: 'Cheque',
+  commission: 'Commission',
   asset: 'Fixed asset',
   depreciation: 'Depreciation',
   reversal: 'Reversal',

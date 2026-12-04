@@ -608,6 +608,8 @@ export interface RefCommission {
   booking_id?: string;
   status?: 'accrued' | 'paid';
   notes?: string;
+  /** Set when the line mirrors an employee commission from HR › Commissions (managed there). */
+  hr_id?: string;
   created_at?: string;
   created_by?: string;
 }
@@ -766,6 +768,8 @@ export type SystemAccountKey =
   | 'fx'
   | 'bank_charges'
   | 'opening_equity'
+  | 'commission_payable'
+  | 'commission_exp'
   | 'accum_dep'
   | 'depreciation'
   | 'asset_disposal';
@@ -808,6 +812,7 @@ export type JournalSource =
   | 'treasury'
   | 'bank'
   | 'cheque'
+  | 'commission'
   | 'asset'
   | 'depreciation'
   | 'reversal';
@@ -1066,6 +1071,76 @@ export interface Employee extends BaseEntity {
   user_id?: string;
   address?: string;
   notes?: string;
+  /** Monthly allowances (transport, housing, mobile) on top of the basic salary. */
+  allowances?: string;
+  pay_method?: 'bank' | 'cash';
+  bank_name?: string;
+  iban?: string;
+  contract_end?: string;
+  end_date?: string;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+/**
+ * KPI line for an employee or a department in one period (month "2026-11", quarter "2026-Q4", year "2026").
+ * Score = actual / target (higher is better) or target / actual (lower is better, e.g. DSO), capped at 150%.
+ */
+export interface KpiRecord extends BaseEntity {
+  name: string;
+  /** Template key (see utils/hr.ts KPI_TEMPLATES); lets the screen suggest the actual from system data. */
+  metric?: string;
+  category?: string;
+  owner_kind: 'employee' | 'department';
+  emp_id?: string;
+  emp_name?: string;
+  dept?: string;
+  period_type: 'month' | 'quarter' | 'year';
+  period: string;
+  direction: 'higher' | 'lower';
+  target: string;
+  actual: string;
+  unit: string;
+  /** Weight in the owner's scorecard for the period, in % (all weights need not add up to 100). */
+  weight: string;
+  notes?: string;
+  updated_at?: string;
+  updated_by?: string;
+}
+
+/**
+ * Employee (sales / operations) commission.
+ * Accrued: Dr Sales & agency commissions  Cr Commissions payable (employee)
+ * Paid:    Dr Commissions payable (employee)  Cr bank / cash
+ * When linked to a reference, it is mirrored into that reference's commissions (hr_id) so the
+ * reference profit report deducts it once.
+ */
+export interface EmpCommission extends BaseEntity {
+  no: string;
+  emp_id: string;
+  emp_name: string;
+  period: string;
+  date: string;
+  basis: 'fixed' | 'pct_freight' | 'pct_revenue' | 'pct_profit';
+  /** Fixed amount, or the % rate. */
+  value: string;
+  /** Manual base for a % commission without a reference (in `currency`). */
+  base_amount?: string;
+  ref_id?: string;
+  booking_id?: string;
+  amount: string;
+  currency: string;
+  rate?: string;
+  status: 'accrued' | 'approved' | 'paid';
+  accrual_journal_id?: string;
+  approved_at?: string;
+  approved_by?: string;
+  pay_date?: string;
+  pay_acct?: string;
+  pay_journal_id?: string;
+  notes?: string;
+  updated_at?: string;
+  updated_by?: string;
 }
 
 export interface KpiSettings {
@@ -1178,6 +1253,10 @@ export interface ShipERPDatabase {
   emps?: Employee[];
   empdocs?: EmployeeDoc[];
   kpi?: Partial<KpiSettings>;
+  /** KPI scorecards (HR › KPIs). */
+  kpis?: KpiRecord[];
+  /** Employee commissions register (HR › Commissions). */
+  commissions?: EmpCommission[];
   rates?: ExchangeRate[];
   rate_history?: ExchangeRateHistoryEntry[];
   shipping_instructions?: ShippingInstructionDoc[];

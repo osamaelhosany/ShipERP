@@ -101,7 +101,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   agstmt: 'ACCOUNTING — AGENT STATEMENTS',
   costs: 'DIRECT COSTS',
   refreport: 'REFERENCE PROFITABILITY REPORT',
-  hr: 'HUMAN RESOURCES & KPI',
+  hr: 'HUMAN RESOURCES, KPI & COMMISSIONS',
   masters: 'MASTER DATA CATALOGS',
   company: 'COMPANY PROFILE',
   branches: 'BRANCHES',

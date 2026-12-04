@@ -129,6 +129,8 @@ export const SYSTEM_ACCOUNTS: SysDef[] = [
   { key: 'depreciation', code: '6200', name: 'Depreciation expense', type: 'expenses', description: 'Periodic depreciation of fixed assets' },
   { key: 'expenses', code: '6110', name: 'General & administrative expenses', type: 'expenses', description: 'Office, salaries and general overheads' },
   { key: 'bank_charges', code: '6120', name: 'Bank charges', type: 'expenses', description: 'Bank fees and commissions' },
+  { key: 'commission_payable', code: '2310', name: 'Commissions payable - employees', type: 'liabilities', description: 'Employee sales / operations commissions accrued, not yet paid' },
+  { key: 'commission_exp', code: '6130', name: 'Sales & agency commissions', type: 'expenses', description: 'Commission expense on bookings, freight and profit' },
 ];
 
 let idCounter = 0;
@@ -334,6 +336,7 @@ const SOURCE_PREFIX: Record<JournalSource, string> = {
   treasury: 'TV',
   bank: 'BV',
   cheque: 'CQ',
+  commission: 'CM',
   asset: 'FA',
   depreciation: 'DP',
   reversal: 'RJ',

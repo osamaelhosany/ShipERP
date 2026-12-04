@@ -353,11 +353,12 @@ const ReferenceDetail: React.FC<{
     updateRef({ commissions: [...(refItem.commissions || []), c] }, `commission added for ${c.payee}`);
     setCm({ ...cm, payee: '', value: '', notes: '' });
   };
+  // Employee commissions (hr_id) are posted to the ledger from Admin › HR › Commissions and are read-only here.
   const removeCommission = (id: string) =>
-    updateRef({ commissions: (refItem.commissions || []).filter((c) => c.id !== id) }, 'commission removed');
+    updateRef({ commissions: (refItem.commissions || []).filter((c) => c.id !== id || c.hr_id) }, 'commission removed');
   const toggleCommissionPaid = (id: string) =>
     updateRef({
-      commissions: (refItem.commissions || []).map((c) => (c.id === id ? { ...c, status: c.status === 'paid' ? 'accrued' : 'paid' } : c)),
+      commissions: (refItem.commissions || []).map((c) => (c.id === id && !c.hr_id ? { ...c, status: c.status === 'paid' ? 'accrued' : 'paid' } : c)),
     });
 
   const bkNo = (id?: string) => db.bookings.find((b) => b.id === id)?.no || '';
@@ -507,7 +508,7 @@ const ReferenceDetail: React.FC<{
           {/* Commissions */}
           <section className="p-4 rounded-xl border border-[var(--ln)]">
             <h4 className="text-sm font-bold text-[var(--ink)] mb-1 flex items-center gap-2"><Percent className="w-4 h-4 text-[var(--ac)]" /> Commissions (manual)</h4>
-            <p className="text-[var(--mut)] mb-3">Agent, sales or broker commission deducted from this reference's profit. A % of gross profit is taken on revenue minus direct costs, before commission. Do not also enter the same commission as a vendor bill on this reference, or it is counted twice.</p>
+            <p className="text-[var(--mut)] mb-3">Agent, sales or broker commission deducted from this reference's profit. A % of gross profit is taken on revenue minus direct costs, before commission. Do not also enter the same commission as a vendor bill on this reference, or it is counted twice. Employee (sales) commissions are entered under Admin › HR › Commissions, which posts them to the ledger and shows them here marked HR.</p>
             <table className="w-full text-left border-collapse mb-3">
               <thead>
                 <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
@@ -526,8 +527,17 @@ const ReferenceDetail: React.FC<{
                     <td className="py-1.5 px-2">{c.booking_id ? bkNo(c.booking_id) || 'removed booking' : 'Whole reference'}</td>
                     <td className="py-1.5 px-2 text-right font-mono">{c.basis === 'fixed' ? '—' : fromMinor(base)}</td>
                     <td className="py-1.5 px-2 text-right font-mono font-bold">{fromMinor(amount)}</td>
-                    <td className="py-1.5 px-2"><button type="button" className={pill(c.status === 'paid')} onClick={() => toggleCommissionPaid(c.id)} title="Toggle paid / accrued">{(c.status || 'accrued').toUpperCase()}</button></td>
-                    <td className="py-1.5 px-2"><button type="button" onClick={() => removeCommission(c.id)} className="text-[var(--rd)]" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                    {c.hr_id ? (
+                      <>
+                        <td className="py-1.5 px-2"><span className={pill(c.status === 'paid')} title="Employee commission, posted to the ledger">{(c.status || 'accrued').toUpperCase()}</span></td>
+                        <td className="py-1.5 px-2 text-[10px] text-[var(--mut)] whitespace-nowrap" title="Edit, approve or pay it under Admin › HR › Commissions">HR</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="py-1.5 px-2"><button type="button" className={pill(c.status === 'paid')} onClick={() => toggleCommissionPaid(c.id)} title="Toggle paid / accrued">{(c.status || 'accrued').toUpperCase()}</button></td>
+                        <td className="py-1.5 px-2"><button type="button" onClick={() => removeCommission(c.id)} className="text-[var(--rd)]" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button></td>
+                      </>
+                    )}
                   </tr>
                 ))}
               </tbody>
