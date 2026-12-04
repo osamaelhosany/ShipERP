@@ -194,7 +194,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Admin',
       icon: '🏢',
       items: [
-        { key: 'hr', label: 'HR', icon: <Briefcase className="w-4 h-4" />, hrOnly: true },
+        { key: 'hr', label: 'HR, KPIs & commissions', icon: <Briefcase className="w-4 h-4" />, hrOnly: true },
         { key: 'masters', label: 'All categories', icon: <Layers className="w-4 h-4" /> },
         { key: 'appearance', label: 'Appearance', icon: <Paintbrush className="w-4 h-4" /> },
         { key: 'company', label: 'Company profile', icon: <Building className="w-4 h-4" />, adminOnly: true },
