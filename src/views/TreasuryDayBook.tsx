@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Download, Plus, Printer, Undo2 } from 'lucide-react';
-import { LedgerError, fmtMoney, reverseEntry } from '../utils/ledger';
-import { DayBookRow, Party, dayBookCsv, isCashBox, postTreasuryRow, treasuryCurrencies, treasuryDayBook } from '../utils/treasury';
+import { Check, Download, Lock, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
+import { fmtMoney } from '../utils/ledger';
+import { TreasuryRowInput, dayBookCsv, deleteTreasuryRow, editTreasuryRow, isCashBox, postTreasuryRow, treasuryCurrencies, treasuryDayBook, treasuryRowInput } from '../utils/treasury';
 import { arParties } from '../utils/receivables';
 import { vendorList } from '../utils/payables';
 import { fmtDate } from '../utils/dates';
@@ -16,6 +16,8 @@ const head = 'border border-[var(--ln)] px-2 py-2 text-left font-bold uppercase 
 const gridInput = 'w-full min-w-0 bg-transparent border border-[var(--ln)] rounded-md px-1.5 py-1 text-[11px] text-[var(--ink)] focus:outline-none focus:border-[var(--ac)]';
 
 const blank = (date: string, acct: string) => ({ date, acct, employee: '', party: '', vendor: '', counter: '', description: '', ref_id: '', booking_id: '', bl_id: '', debit: '', credit: '' });
+type Row = ReturnType<typeof blank>;
+const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 
 /** Treasury day book: one Excel-like register per currency, rows typed in place, running balance. */
 export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
@@ -29,9 +31,15 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
   const [q, setQ] = useState('');
   const [r, setR] = useState(blank(today(), boxes[0]?.id || ''));
   const [error, setError] = useState('');
+  const [history, setHistory] = useState(false);
+  const [editId, setEditId] = useState('');
+  const [er, setEr] = useState<Row>(blank(today(), ''));
+  const [editError, setEditError] = useState('');
+  const [delId, setDelId] = useState('');
+  const [delReason, setDelReason] = useState('');
   const branch = selectedBranch;
 
-  const book = useMemo(() => treasuryDayBook(db, { currency, acct: boxId || undefined, from: from || undefined, to: to || undefined, branch }), [db, currency, boxId, from, to, branch]);
+  const book = useMemo(() => treasuryDayBook(db, { currency, acct: boxId || undefined, from: from || undefined, to: to || undefined, branch, history }), [db, currency, boxId, from, to, branch, history]);
   const needle = q.trim().toLowerCase();
   const shown = needle
     ? book.rows.filter((x) => [x.no, x.box, x.employee, x.party, x.vendor, x.account, x.account_type, x.description, x.reference, x.booking, x.bl].join(' ').toLowerCase().includes(needle))
@@ -40,8 +48,6 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
   const emps = (db.emps || []).filter((e) => e.status !== 'terminated');
   const parties = arParties(db);
   const vendors = vendorList(db);
-  const counterAccts = (db.acct || []).filter((a) => !a.is_group && a.active !== false && a.id !== r.acct);
-  const rowBox = (db.acct || []).find((a) => a.id === r.acct);
 
   const pickCurrency = (c: string) => {
     setCurrency(c);
@@ -51,51 +57,87 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
     setError('');
   };
 
+  const toInput = (v: Row): TreasuryRowInput => {
+    const emp = emps.find((e) => e.id === v.employee);
+    const [pk, ...pid] = v.party.split('|');
+    const party = parties.find((p) => p.kind === pk && p.id === pid.join('|'));
+    const vendor = vendors.find((x) => x.id === v.vendor);
+    return {
+      date: v.date,
+      acct: v.acct,
+      employee: emp ? { kind: 'employee', id: emp.id, name: emp.name } : undefined,
+      party: party ? { kind: party.kind, id: party.id, name: party.name } : undefined,
+      vendor: vendor ? { kind: 'vendor', id: vendor.id, name: vendor.name } : undefined,
+      counter: v.counter || undefined,
+      description: v.description,
+      ref_id: v.ref_id,
+      booking_id: v.booking_id,
+      bl_id: v.bl_id,
+      debit: v.debit,
+      credit: v.credit,
+      branch_id: branch === 'all' ? undefined : branch,
+    };
+  };
+
   const post = () => {
     setError('');
     try {
-      const emp = emps.find((e) => e.id === r.employee);
-      const [pk, ...pid] = r.party.split('|');
-      const party = parties.find((p) => p.kind === pk && p.id === pid.join('|'));
-      const vendor = vendors.find((v) => v.id === r.vendor);
-      const { db: next, entry } = postTreasuryRow(
-        db,
-        {
-          date: r.date,
-          acct: r.acct,
-          employee: emp ? ({ kind: 'employee', id: emp.id, name: emp.name } as Party) : undefined,
-          party: party ? { kind: party.kind, id: party.id, name: party.name } : undefined,
-          vendor: vendor ? { kind: 'vendor', id: vendor.id, name: vendor.name } : undefined,
-          counter: r.counter || undefined,
-          description: r.description,
-          ref_id: r.ref_id,
-          booking_id: r.booking_id,
-          bl_id: r.bl_id,
-          debit: r.debit,
-          credit: r.credit,
-          branch_id: branch === 'all' ? undefined : branch,
-        },
-        user.email
-      );
+      const { db: next, entry } = postTreasuryRow(db, toInput(r), user.email);
       onSaveDb(next);
       onNotify?.(`${entry.no} posted to the ${currency} day book.`);
       // Keep date and cash box so the next line of the same day is quick to type.
       setR(blank(r.date, r.acct));
     } catch (err) {
-      setError(err instanceof LedgerError || err instanceof Error ? err.message : String(err));
+      setError(errText(err));
     }
   };
 
-  const reverse = (row: DayBookRow) => {
-    if (!row.entry_id) return;
-    const reason = window.prompt(`Reverse ${row.no}? Enter the reason:`);
-    if (!reason?.trim()) return;
+  const startEdit = (entryId: string) => {
     try {
-      const { db: next, entry } = reverseEntry(db, row.entry_id, reason.trim(), user.email, today());
-      onSaveDb(next);
-      onNotify?.(`${row.no} reversed by ${entry.no}.`);
+      const v = treasuryRowInput(db, entryId);
+      setEr({
+        date: v.date,
+        acct: v.acct,
+        employee: v.employee?.id || '',
+        party: v.party ? `${v.party.kind}|${v.party.id}` : '',
+        vendor: v.vendor?.id || '',
+        counter: v.counter || '',
+        description: v.description,
+        ref_id: v.ref_id || '',
+        booking_id: v.booking_id || '',
+        bl_id: v.bl_id || '',
+        debit: v.debit || '',
+        credit: v.credit || '',
+      });
+      setEditId(entryId);
+      setEditError('');
+      setDelId('');
     } catch (err) {
-      onNotify?.(err instanceof Error ? err.message : String(err));
+      onNotify?.(errText(err));
+    }
+  };
+
+  const saveEdit = () => {
+    setEditError('');
+    try {
+      const old = (db.journals || []).find((j) => j.id === editId);
+      const { db: next, entry } = editTreasuryRow(db, editId, { ...toInput(er), branch_id: old?.branch_id }, user.email);
+      onSaveDb(next);
+      onNotify?.(`${old?.no || 'Row'} updated (now ${entry.no}).`);
+      setEditId('');
+    } catch (err) {
+      setEditError(errText(err));
+    }
+  };
+
+  const confirmDelete = (no: string) => {
+    try {
+      onSaveDb(deleteTreasuryRow(db, delId, delReason, user.email));
+      onNotify?.(`${no} deleted.`);
+      setDelId('');
+      setDelReason('');
+    } catch (err) {
+      onNotify?.(errText(err));
     }
   };
 
@@ -109,27 +151,113 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
+  /** The input cells of an editable grid line (the new row at the bottom, or a row being edited). */
+  const editorCells = (v: Row, set: (v: Row) => void, action: React.ReactNode) => {
+    const others = (db.acct || []).filter((a) => !a.is_group && a.active !== false && a.id !== v.acct);
+    const box = (db.acct || []).find((a) => a.id === v.acct);
+    return (
+      <>
+        <td className={cell}><DateInput value={v.date} onChange={(e) => set({ ...v, date: e.target.value })} className={gridInput} /></td>
+        <td className={cell}><select value={v.employee} onChange={(e) => set({ ...v, employee: e.target.value })} className={gridInput}><option value="">—</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></td>
+        <td className={cell}>
+          <select value={v.party} onChange={(e) => set({ ...v, party: e.target.value })} className={gridInput}>
+            <option value="">—</option>
+            {(['client', 'agent'] as const).map((k) => {
+              const list = parties.filter((p) => p.kind === k);
+              return list.length ? <optgroup key={k} label={k === 'client' ? 'Clients' : 'Agents'}>{list.map((p) => <option key={`${p.kind}|${p.id}`} value={`${p.kind}|${p.id}`}>{p.name}</option>)}</optgroup> : null;
+            })}
+          </select>
+        </td>
+        <td className={cell}><select value={v.vendor} onChange={(e) => set({ ...v, vendor: e.target.value })} className={gridInput}><option value="">—</option>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>
+        <td className={cell}><select value={v.counter} onChange={(e) => set({ ...v, counter: e.target.value })} className={gridInput}><option value="">Auto (party's account)</option><AccountOptions accounts={others} /></select></td>
+        <td className={cell}><input value={v.description} onChange={(e) => set({ ...v, description: e.target.value })} placeholder="Description *" className={gridInput} /></td>
+        <td className={cell}><select value={v.ref_id} onChange={(e) => set({ ...v, ref_id: e.target.value })} className={gridInput}><option value="">—</option>{(db.refs || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}</select></td>
+        <td className={cell}>
+          <select value={v.booking_id} onChange={(e) => { const b = (db.bookings || []).find((x) => x.id === e.target.value); set({ ...v, booking_id: e.target.value, ref_id: v.ref_id || b?.ref_id || '' }); }} className={gridInput}>
+            <option value="">—</option>{(db.bookings || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}
+          </select>
+        </td>
+        <td className={cell}>
+          <select value={v.bl_id} onChange={(e) => { const b = (db.bls || []).find((x) => x.id === e.target.value); set({ ...v, bl_id: e.target.value, booking_id: v.booking_id || b?.booking_id || '', ref_id: v.ref_id || b?.ref_id || '' }); }} className={gridInput}>
+            <option value="">—</option>{(db.bls || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}
+          </select>
+        </td>
+        <td className={cell}><input type="number" step="0.01" min="0" value={v.debit} onChange={(e) => set({ ...v, debit: e.target.value, credit: e.target.value ? '' : v.credit })} placeholder="In" className={`${gridInput} text-right font-mono`} /></td>
+        <td className={cell}><input type="number" step="0.01" min="0" value={v.credit} onChange={(e) => set({ ...v, credit: e.target.value, debit: e.target.value ? '' : v.debit })} placeholder="Out" className={`${gridInput} text-right font-mono`} /></td>
+        <td className={cell}><select value={v.acct} onChange={(e) => set({ ...v, acct: e.target.value })} title="Cash box" className={gridInput}>{boxes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></td>
+        <td className={`${cell} text-center font-semibold`}>{box?.currency || currency}</td>
+        <td className={`${cell} text-center whitespace-nowrap`}>{action}</td>
+      </>
+    );
+  };
+
+  const enterTo = (fn: () => void, cancel?: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && cancel) cancel();
+    if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') {
+      e.preventDefault();
+      fn();
+    }
+  };
+
   // Rows with a subtotal line after each day.
   const body: React.ReactNode[] = [];
   shown.forEach((x, i) => {
-    body.push(
-      <tr key={x.id} className="hover:bg-[var(--ln)]/10">
-        <td className={`${cell} whitespace-nowrap`}>{fmtDate(x.date)}<div className="text-[9px] font-mono text-[var(--mut)]">{x.no}</div></td>
-        <td className={cell}>{x.employee}</td>
-        <td className={cell}>{x.party}</td>
-        <td className={cell}>{x.vendor}</td>
-        <td className={cell}><div className="font-semibold">{x.account_type}</div><div className="text-[9px] text-[var(--mut)]">{x.account}</div></td>
-        <td className={cell}>{x.description}<div className="text-[9px] text-[var(--mut)]">{[SOURCE_LABELS[x.source] || x.source, boxId ? '' : x.box].filter(Boolean).join(' · ')}</div></td>
-        <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.reference}</td>
-        <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.booking}</td>
-        <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.bl}</td>
-        <td className={`${cell} text-right font-mono text-[var(--ok)]`}>{x.debit ? fmtMoney(x.debit) : ''}</td>
-        <td className={`${cell} text-right font-mono text-red-400`}>{x.credit ? fmtMoney(x.credit) : ''}</td>
-        <td className={`${cell} text-right font-mono font-semibold ${x.balance < 0 ? 'text-red-500' : ''}`}>{fmtMoney(x.balance)}</td>
-        <td className={`${cell} text-center`}>{x.currency}</td>
-        <td className={`${cell} text-center`}>{canWrite && x.reversible && <button title="Reverse this row" className={btnGhost} onClick={() => reverse(x)}><Undo2 className="w-3 h-3" /></button>}</td>
-      </tr>
-    );
+    if (x.entry_id && x.entry_id === editId) {
+      body.push(
+        <tr key={x.id} className="bg-amber-500/10" onKeyDown={enterTo(saveEdit, () => setEditId(''))}>
+          {editorCells(er, setEr, (
+            <span className="inline-flex gap-1">
+              <button onClick={saveEdit} title="Save (Enter)" data-save-row className={btnPrimary}><Check className="w-3 h-3" /></button>
+              <button onClick={() => setEditId('')} title="Cancel (Esc)" className={btnGhost}><X className="w-3 h-3" /></button>
+            </span>
+          ))}
+        </tr>
+      );
+      if (editError) body.push(<tr key={`${x.id}-err`}><td colSpan={14} className={`${cell} text-xs font-semibold text-red-500`}>{editError}</td></tr>);
+    } else {
+      const gone = x.status !== 'posted';
+      body.push(
+        <tr key={x.id} className={`hover:bg-[var(--ln)]/10 ${gone ? 'opacity-60' : ''} ${x.status === 'deleted' ? 'line-through' : ''}`}>
+          <td className={`${cell} whitespace-nowrap`}>{fmtDate(x.date)}<div className="text-[9px] font-mono text-[var(--mut)]">{x.no}</div></td>
+          <td className={cell}>{x.employee}</td>
+          <td className={cell}>{x.party}</td>
+          <td className={cell}>{x.vendor}</td>
+          <td className={cell}><div className="font-semibold">{x.account_type}</div><div className="text-[9px] text-[var(--mut)]">{x.account}</div></td>
+          <td className={cell}>{x.description}<div className="text-[9px] text-[var(--mut)]">{[SOURCE_LABELS[x.source] || x.source, boxId ? '' : x.box].filter(Boolean).join(' · ')}</div></td>
+          <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.reference}</td>
+          <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.booking}</td>
+          <td className={`${cell} font-mono text-[10px] whitespace-nowrap`}>{x.bl}</td>
+          <td className={`${cell} text-right font-mono text-[var(--ok)]`}>{x.debit ? fmtMoney(x.debit) : ''}</td>
+          <td className={`${cell} text-right font-mono text-red-400`}>{x.credit ? fmtMoney(x.credit) : ''}</td>
+          <td className={`${cell} text-right font-mono font-semibold ${x.balance < 0 ? 'text-red-500' : ''}`}>{fmtMoney(x.balance)}</td>
+          <td className={`${cell} text-center`}>{x.currency}</td>
+          <td className={`${cell} text-center whitespace-nowrap`}>
+            {canWrite && !x.locked && x.entry_id ? (
+              <span className="inline-flex gap-1">
+                <button title="Edit row" data-edit-row onClick={() => startEdit(x.entry_id!)} className={btnGhost}><Pencil className="w-3 h-3" /></button>
+                <button title="Delete row" data-delete-row onClick={() => { setDelId(x.entry_id!); setDelReason(''); setEditId(''); }} className={btnGhost}><Trash2 className="w-3 h-3 text-red-500" /></button>
+              </span>
+            ) : canWrite && !gone ? (
+              <span title={x.locked} className="inline-flex text-[var(--mut)] cursor-help"><Lock className="w-3 h-3" /></span>
+            ) : null}
+          </td>
+        </tr>
+      );
+      if (x.entry_id && x.entry_id === delId)
+        body.push(
+          <tr key={`${x.id}-del`} className="bg-red-500/10" onKeyDown={enterTo(() => confirmDelete(x.no), () => setDelId(''))}>
+            <td className={cell} colSpan={14}>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-semibold text-red-500">Delete {x.no}?</span>
+                <span className="text-[var(--mut)]">It is reversed on its own date and kept in the audit log.</span>
+                <input value={delReason} onChange={(e) => setDelReason(e.target.value)} placeholder="Reason (optional)" className={`${gridInput} !w-64`} autoFocus />
+                <button onClick={() => confirmDelete(x.no)} data-confirm-delete className={`${btnPrimary} !bg-red-600`}>Delete</button>
+                <button onClick={() => setDelId('')} className={btnGhost}>Cancel</button>
+              </div>
+            </td>
+          </tr>
+        );
+    }
     const last = i === shown.length - 1 || shown[i + 1].date !== x.date;
     if (last && !needle) {
       const d = book.days.find((y) => y.date === x.date);
@@ -170,13 +298,6 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
     </div>
   );
 
-  const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && (e.target as HTMLElement).tagName !== 'BUTTON') {
-      e.preventDefault();
-      post();
-    }
-  };
-
   if (!currencies.length) return <div className={cardCls}><p className="text-xs italic text-[var(--mut)] m-0">No cash box in the chart of accounts. Add an account of type Cash first.</p></div>;
 
   return (
@@ -189,6 +310,7 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
         <label className={`${labelCls} min-w-[200px]`}>Search<input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, description, B/L…" className={inputCls} /></label>
         {onPrint && <button onClick={() => onPrint(printNode)} className={`${btnPrimary} mb-0.5`}><Printer className="w-3.5 h-3.5 inline" /> Print</button>}
         <button onClick={exportCsv} className={`${btnGhost} mb-0.5`}><Download className="w-3.5 h-3.5 inline" /> Excel (CSV)</button>
+        <label className="flex items-center gap-1.5 text-xs text-[var(--ink)] mb-2 cursor-pointer"><input type="checkbox" checked={history} onChange={(e) => setHistory(e.target.checked)} /> Show edited and deleted rows</label>
       </div>
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -220,38 +342,9 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
             {body.length ? body : <tr><td className={`${cell} italic text-[var(--mut)]`} colSpan={14}>{needle ? 'No row matches the search.' : 'No movement in this period.'}</td></tr>}
           </tbody>
           {canWrite && (
-            <tfoot onKeyDown={onKey}>
+            <tfoot onKeyDown={enterTo(post)}>
               <tr className="bg-[var(--ac)]/5">
-                <td className={cell}><DateInput value={r.date} onChange={(e) => setR({ ...r, date: e.target.value })} className={gridInput} /></td>
-                <td className={cell}><select value={r.employee} onChange={(e) => setR({ ...r, employee: e.target.value })} className={gridInput}><option value="">—</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></td>
-                <td className={cell}>
-                  <select value={r.party} onChange={(e) => setR({ ...r, party: e.target.value })} className={gridInput}>
-                    <option value="">—</option>
-                    {(['client', 'agent'] as const).map((k) => {
-                      const list = parties.filter((p) => p.kind === k);
-                      return list.length ? <optgroup key={k} label={k === 'client' ? 'Clients' : 'Agents'}>{list.map((p) => <option key={`${p.kind}|${p.id}`} value={`${p.kind}|${p.id}`}>{p.name}</option>)}</optgroup> : null;
-                    })}
-                  </select>
-                </td>
-                <td className={cell}><select value={r.vendor} onChange={(e) => setR({ ...r, vendor: e.target.value })} className={gridInput}><option value="">—</option>{vendors.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}</select></td>
-                <td className={cell}><select value={r.counter} onChange={(e) => setR({ ...r, counter: e.target.value })} className={gridInput}><option value="">Auto (party's account)</option><AccountOptions accounts={counterAccts} /></select></td>
-                <td className={cell}><input value={r.description} onChange={(e) => setR({ ...r, description: e.target.value })} placeholder="Description *" className={gridInput} /></td>
-                <td className={cell}><select value={r.ref_id} onChange={(e) => setR({ ...r, ref_id: e.target.value })} className={gridInput}><option value="">—</option>{(db.refs || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}</select></td>
-                <td className={cell}>
-                  <select value={r.booking_id} onChange={(e) => { const b = (db.bookings || []).find((x) => x.id === e.target.value); setR({ ...r, booking_id: e.target.value, ref_id: r.ref_id || b?.ref_id || '' }); }} className={gridInput}>
-                    <option value="">—</option>{(db.bookings || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}
-                  </select>
-                </td>
-                <td className={cell}>
-                  <select value={r.bl_id} onChange={(e) => { const b = (db.bls || []).find((x) => x.id === e.target.value); setR({ ...r, bl_id: e.target.value, booking_id: r.booking_id || b?.booking_id || '', ref_id: r.ref_id || b?.ref_id || '' }); }} className={gridInput}>
-                    <option value="">—</option>{(db.bls || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}
-                  </select>
-                </td>
-                <td className={cell}><input type="number" step="0.01" min="0" value={r.debit} onChange={(e) => setR({ ...r, debit: e.target.value, credit: e.target.value ? '' : r.credit })} placeholder="In" className={`${gridInput} text-right font-mono`} /></td>
-                <td className={cell}><input type="number" step="0.01" min="0" value={r.credit} onChange={(e) => setR({ ...r, credit: e.target.value, debit: e.target.value ? '' : r.debit })} placeholder="Out" className={`${gridInput} text-right font-mono`} /></td>
-                <td className={cell}><select value={r.acct} onChange={(e) => setR({ ...r, acct: e.target.value })} title="Cash box" className={gridInput}>{boxes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></td>
-                <td className={`${cell} text-center font-semibold`}>{rowBox?.currency || currency}</td>
-                <td className={`${cell} text-center`}><button onClick={post} title="Post row (Enter)" data-post-row className={btnPrimary}><Plus className="w-3 h-3" /></button></td>
+                {editorCells(r, setR, <button onClick={post} title="Post row (Enter)" data-post-row className={btnPrimary}><Plus className="w-3 h-3" /></button>)}
               </tr>
             </tfoot>
           )}
@@ -261,8 +354,9 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
       <p className="text-[10px] text-[var(--mut)] m-0">
         Type a row in the last line and press Enter. Debit is money into the cash box, credit is money out; the balance column of the new line picks the cash box. With
         account type on Auto, the row posts to the party's control account (vendor: payables, client or agent: receivables, employee: custodies) as an on-account movement; use
-        Receipts, Bill payments or Custodies when the amount must be matched to an invoice, bill or custody. Rows posted from other screens show here too; only rows typed in
-        the day book can be reversed from it.
+        Receipts, Bill payments or Custodies when the amount must be matched to an invoice, bill or custody. Use the pencil to edit a row in place and the bin to delete it: the
+        old entry is reversed on its own date and the change is kept in the audit log ("Show edited and deleted rows" brings that history back). Rows posted from other screens
+        (receipts, bill payments, custodies, cheques) show a lock: change those in their own screen. Bank-reconciled rows are locked too.
       </p>
     </div>
   );
