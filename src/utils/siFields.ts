@@ -5,6 +5,7 @@
  */
 import { ShippingInstructionDoc, SiContainerLine } from '../types/erp';
 import { IMDG_CLASSES, PORTS_LIST, VESSELS_LIST } from '../services/db';
+import { parseDmy, toIsoDate } from './dates';
 
 export type SiDocType = 'shipping_instruction' | 'shipping_declaration';
 export type SiData = Partial<ShippingInstructionDoc>;
@@ -177,10 +178,10 @@ export const SI_FIELDS: SiFieldDef[] = [
 
   // Customs
   { key: 'customs_decl_no', label: 'Export Customs Declaration No.', section: 'customs', kind: 'text', required: true },
-  { key: 'customs_decl_date', label: 'Declaration Date (YYYY-MM-DD)', section: 'customs', kind: 'date' },
+  { key: 'customs_decl_date', label: 'Declaration Date (DD/MM/YYYY)', section: 'customs', kind: 'date' },
   { key: 'customs_broker', label: 'Customs Broker', section: 'customs', kind: 'text' },
   { key: 'invoice_no', label: 'Commercial Invoice No.', section: 'customs', kind: 'text', required: true },
-  { key: 'invoice_date', label: 'Invoice Date (YYYY-MM-DD)', section: 'customs', kind: 'date' },
+  { key: 'invoice_date', label: 'Invoice Date (DD/MM/YYYY)', section: 'customs', kind: 'date' },
   { key: 'cert_origin_no', label: 'Certificate of Origin No.', section: 'customs', kind: 'text' },
   { key: 'export_license_no', label: 'Export License / Permit No.', section: 'customs', kind: 'text' },
   { key: 'acid_no', label: 'ACID No. (if applicable)', section: 'customs', kind: 'text' },
@@ -226,7 +227,7 @@ export const SI_FIELDS: SiFieldDef[] = [
   { key: 'declarant_name', label: 'Declarant Name', section: 'declaration', kind: 'text', required: true },
   { key: 'declarant_title', label: 'Title / Capacity', section: 'declaration', kind: 'text', required: isDeclaration },
   { key: 'declaration_place', label: 'Place', section: 'declaration', kind: 'text' },
-  { key: 'declaration_date', label: 'Date (YYYY-MM-DD)', section: 'declaration', kind: 'date', required: true },
+  { key: 'declaration_date', label: 'Date (DD/MM/YYYY)', section: 'declaration', kind: 'date', required: true },
   { key: 'notes', label: 'Special Instructions / Remarks', section: 'declaration', kind: 'textarea', span: 4 },
   {
     key: 'declaration_confirmed',
@@ -354,7 +355,7 @@ export function validateSi(d: SiData): SiValidationResult {
   if (d.booking_no && !d.booking_id) setErr('booking_no', 'Booking not found. Select an existing booking.');
   for (const k of ['customs_decl_date', 'invoice_date', 'declaration_date'] as const) {
     const v = String(d[k] || '').trim();
-    if (v && !isIsoDate(v)) setErr(k, 'Use date format YYYY-MM-DD');
+    if (v && !isIsoDate(v)) setErr(k, 'Use date format DD/MM/YYYY');
   }
   if (d.un_no && !/^(UN)?\s?\d{4}$/i.test(String(d.un_no).trim())) setErr('un_no', 'UN No. must be 4 digits');
   if (hasReefer(d) && !isBlank(d.temperature) && isNaN(num(d.temperature))) {
@@ -464,6 +465,11 @@ export function normalizeImported(raw: Record<string, string | boolean>): SiData
         break;
       case 'imo':
         out[k] = fuzzyPick(s, IMDG_CLASSES) || s;
+        break;
+      case 'date':
+      case 'datetime':
+        // Customers type dd/mm/yyyy on the PDF form; ISO is still accepted.
+        out[k] = parseDmy(s) || toIsoDate(s) || s;
         break;
       case 'select': {
         const o = f.options || [];

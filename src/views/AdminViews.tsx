@@ -9,6 +9,7 @@ import {
   Building2, GitBranch, ShieldCheck, History, Palette, 
   Plus, KeyRound, Check, RefreshCw, Printer
 } from 'lucide-react';
+import { fmtDate } from '../utils/dates';
 
 interface AdminViewProps {
   db: ShipERPDatabase;
@@ -463,7 +464,7 @@ export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
             {audit.map((a, i) => (
               <tr key={i}>
                 <td className="py-2.5 px-3 font-mono text-[var(--mut)] whitespace-nowrap">
-                  {a.at.replace('T', ' ').slice(0, 19)}
+                  {fmtDate(a.at)}
                 </td>
                 <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{a.user}</td>
                 <td className="py-2.5 px-3">

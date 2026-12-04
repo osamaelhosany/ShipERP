@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ShipERPDatabase, User } from '../types/erp';
 import { StatementDoc } from '../components/documents/StatementDoc';
 import { Printer } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
 
 interface StatementsViewProps {
   db: ShipERPDatabase;
@@ -97,8 +98,7 @@ export const StatementsView: React.FC<StatementsViewProps> = ({
 
           <div>
             <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">From Date</label>
-            <input
-              type="date"
+            <DateInput
               value={startDate}
               onChange={(e) => setStartDate(e.target.value)}
               className="px-2.5 py-1.5 rounded-xl border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
@@ -107,8 +107,7 @@ export const StatementsView: React.FC<StatementsViewProps> = ({
 
           <div>
             <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">To Date</label>
-            <input
-              type="date"
+            <DateInput
               value={endDate}
               onChange={(e) => setEndDate(e.target.value)}
               className="px-2.5 py-1.5 rounded-xl border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"

@@ -9,6 +9,7 @@ import {
   AcidRecord,
 } from '../../types/erp';
 import { fromMinor, toMinor } from '../../utils/calculations';
+import { fmtDate, fmtDateOr } from '../../utils/dates';
 
 interface DocHeaderProps {
   brand?: Partial<CompanyBrand>;
@@ -223,7 +224,7 @@ export const BillOfLadingDoc: React.FC<{
           </div>
           <div className="mt-2 text-[9px]">
             <div>SHIPPED ON BOARD</div>
-            <div className="font-mono font-semibold">{bl.on_board_date || '-'}</div>
+            <div className="font-mono font-semibold">{fmtDateOr(bl.on_board_date)}</div>
           </div>
         </div>
       </div>
@@ -236,11 +237,11 @@ export const BillOfLadingDoc: React.FC<{
         </div>
         <div className="col-span-3 bx p-1.5 border-r border-black">
           <small>Place and date of issue</small>
-          <div>{branch?.city || 'Alexandria'}, {bl.created_at.slice(0, 10)}</div>
+          <div>{branch?.city || 'Alexandria'}, {fmtDate(bl.created_at)}</div>
         </div>
         <div className="col-span-3 bx p-1.5">
           <small>Shipped on board date</small>
-          <div className="font-bold">{bl.on_board_date || '-'}</div>
+          <div className="font-bold">{fmtDateOr(bl.on_board_date)}</div>
         </div>
       </div>
 
@@ -284,7 +285,7 @@ export const BillOfLadingDoc: React.FC<{
         {isDraft && (
           <span className="font-bold text-black block mt-0.5">
             {bl.doc_kind === 'proforma' ? 'PROFORMA' : 'DRAFT'} for client confirmation. Not valid for release of cargo.
-            {bl.confirmed_by ? ` Confirmed by ${bl.confirmed_by} on ${bl.confirmed_on}.` : ''}
+            {bl.confirmed_by ? ` Confirmed by ${bl.confirmed_by} on ${fmtDate(bl.confirmed_on)}.` : ''}
           </span>
         )}
       </p>
@@ -411,7 +412,7 @@ export const InvoiceDoc: React.FC<{
         </div>
         <div className="col-span-3 bx p-2">
           <small>Date</small>
-          <div>{invoice.created_at.slice(0, 10)}</div>
+          <div>{fmtDate(invoice.created_at)}</div>
         </div>
 
         <div className="col-span-12 bx p-2 border-t border-black">

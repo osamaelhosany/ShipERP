@@ -38,6 +38,8 @@ import {
   ShieldCheck,
   Ban,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 export type FeePrefill = { type: 'booking' | 'bl' | 'manifest' | 'cancel'; id: string };
 
@@ -863,10 +865,10 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                 {(fBk || fBl) && (
                   <div className="text-[10px] text-[var(--mut)] flex flex-wrap gap-x-4 gap-y-1">
                     {(fBl || fBk) && <span>Lane: {(fBl || fBk)!.pol} → {(fBl || fBk)!.pod}</span>}
-                    {fBk?.si_cutoff && <span>SI cut-off: {fBk.si_cutoff.slice(0, 16).replace('T', ' ')}</span>}
-                    {fBk?.vgm_cutoff && <span>VGM cut-off: {fBk.vgm_cutoff.slice(0, 16).replace('T', ' ')}</span>}
-                    {fBk?.etd_pol && <span>ETD: {fBk.etd_pol.slice(0, 10)}</span>}
-                    {fBl?.on_board_date && <span>On board: {fBl.on_board_date.slice(0, 10)}</span>}
+                    {fBk?.si_cutoff && <span>SI cut-off: {fmtDate(fBk.si_cutoff)}</span>}
+                    {fBk?.vgm_cutoff && <span>VGM cut-off: {fmtDate(fBk.vgm_cutoff)}</span>}
+                    {fBk?.etd_pol && <span>ETD: {fmtDate(fBk.etd_pol)}</span>}
+                    {fBl?.on_board_date && <span>On board: {fmtDate(fBl.on_board_date)}</span>}
                     {fBl && <span>B/L status: {fBl.status}</span>}
                   </div>
                 )}
@@ -913,8 +915,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                   </div>
                   <div>
                     <label className={labelCls}>Requested on</label>
-                    <input
-                      type="date"
+                    <DateInput
                       value={form.requested_on}
                       onChange={(e) => set({ requested_on: e.target.value })}
                       className={inputCls}
@@ -932,7 +933,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                 )}
                 {form.kind === 'late_si' && fBk?.si_cutoff && form.requested_on <= fBk.si_cutoff.slice(0, 10) && (
                   <div className="text-[11px] text-amber-500 flex items-center gap-1">
-                    <AlertTriangle className="w-3.5 h-3.5" /> The request date is not after the SI cut-off ({fBk.si_cutoff.slice(0, 10)}).
+                    <AlertTriangle className="w-3.5 h-3.5" /> The request date is not after the SI cut-off ({fmtDate(fBk.si_cutoff)}).
                   </div>
                 )}
                 {form.kind === 'switch_bl' && fBl && fBl.status !== 'issued' && fBl.status !== 'released' && (
@@ -951,7 +952,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                         <option value="new">File a new manifest / ACI amendment with these details</option>
                         {openAcidAmends.map((a) => (
                           <option key={a.id} value={a.id}>
-                            Link existing: {a.at.slice(0, 10)} {a.field} {a.from || '-'} → {a.to} ({a.status})
+                            Link existing: {fmtDate(a.at)} {a.field} {a.from || '-'} → {a.to} ({a.status})
                           </option>
                         ))}
                       </select>
@@ -1174,7 +1175,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                         </td>
                         <td className={td}>
                           <div className="font-mono font-bold text-[var(--ac)] whitespace-nowrap">{f.no || f.id.slice(0, 8)}</div>
-                          <div className="text-[10px] text-[var(--mut)]">{(f.requested_on || f.created_at || '').slice(0, 10)}</div>
+                          <div className="text-[10px] text-[var(--mut)]">{fmtDate(f.requested_on || f.created_at)}</div>
                         </td>
                         <td className={td}>
                           <Chip cls="border-[var(--ln)] text-[var(--ink)]">{def.label}</Chip>
@@ -1278,7 +1279,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-[11px] text-[var(--ink)]">
                               <dl className="m-0 space-y-1">
                                 <div><span className="text-[var(--mut)]">Requested by:</span> {f.requested_by || '-'}</div>
-                                <div><span className="text-[var(--mut)]">Recorded by:</span> {f.by} on {(f.created_at || '').slice(0, 10)}</div>
+                                <div><span className="text-[var(--mut)]">Recorded by:</span> {f.by} on {fmtDate(f.created_at)}</div>
                                 <div><span className="text-[var(--mut)]">Approval:</span> {f.approval || 'approved (legacy)'} {f.approved_by ? `by ${f.approved_by}` : ''}</div>
                                 {f.waived && <div><span className="text-[var(--mut)]">Waiver reason:</span> {f.waive_reason || '-'}</div>}
                               </dl>
@@ -1293,7 +1294,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                                 <ul className="m-0 p-0 list-none space-y-0.5">
                                   {(f.hist || [{ at: f.created_at, user: f.by, action: 'created' }]).map((h, i) => (
                                     <li key={i}>
-                                      <span className="font-mono text-[var(--mut)]">{(h.at || '').slice(0, 16).replace('T', ' ')}</span> {h.action} · {h.user}
+                                      <span className="font-mono text-[var(--mut)]">{fmtDate(h.at)}</span> {h.action} · {h.user}
                                       {h.detail ? <span className="text-[var(--mut)]"> · {h.detail}</span> : null}
                                     </li>
                                   ))}

@@ -120,3 +120,14 @@ Two remaining legacy view modules (`OperationsViews.tsx` and `AdminViews.tsx`) p
 
 - **Responsive Breakpoints:** Desktop uses side-by-side layout (`md:flex-row`, sticky `w-64` sidebar); narrow screens (`<md`) stack the sidebar vertically above `main` (`flex-col`). Forms rely on `grid-cols-1 sm:grid-cols-*` or `md:grid-cols-*`.
 - **Accessibility Gaps:** Several icon-only action buttons (e.g., modal close `<button>` in `PrintModal.tsx:37`, reconciliation checkbox buttons in `AccountingView.tsx`) lack `aria-label` attributes, and native `window.alert`/`window.confirm` dialogs are used in four operational/finance views instead of accessible inline modals.
+
+## Dates
+
+Every date a user sees, types, prints or exports is `dd/mm/yyyy`, with no time.
+
+- Show a date with `fmtDate()` (or `fmtDateOr(v, '-')`) from `src/utils/dates.ts`. It accepts a plain ISO date, a stored `YYYY-MM-DDTHH:mm` value or a full ISO timestamp and never prints the time.
+- Enter a date with `<DateInput>` from `src/components/DateInput.tsx`, never `<input type="date">` or `type="datetime-local"` (the browser shows those in its own locale, e.g. mm/dd/yyyy). It types as dd/mm/yyyy, has a calendar button, and its `onChange` gives the ISO value in `e.target.value`.
+- Storage stays ISO (`YYYY-MM-DD`) so sorting, range filters and Nafeza / ACI interchange keep working. Older records that hold a time keep it until the field is edited; screens and prints ignore it.
+- Date-only deadlines (cut-offs) count as passed from the next day: use `isDayPast()`.
+- Download file names keep `YYYY-MM-DD` because `/` is not allowed in file names.
+- The manifest's separate "Arrival time" field stays, because the Nafeza e-manifest needs it.

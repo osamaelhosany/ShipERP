@@ -24,6 +24,8 @@ import {
   UserPlus,
   FileText,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface EntityViewProps {
   db: ShipERPDatabase;
@@ -756,8 +758,7 @@ export const ClientsView: React.FC<EntityViewProps> = ({
             <div className="flex flex-wrap items-end gap-2">
               <label className="text-[11px] font-semibold text-[var(--mut)]">
                 From
-                <input
-                  type="date"
+                <DateInput
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
                   className="ml-1.5 px-2 py-1 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -765,8 +766,7 @@ export const ClientsView: React.FC<EntityViewProps> = ({
               </label>
               <label className="text-[11px] font-semibold text-[var(--mut)]">
                 To
-                <input
-                  type="date"
+                <DateInput
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
                   className="ml-1.5 px-2 py-1 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -1441,8 +1441,7 @@ export const VendorsView: React.FC<EntityViewProps> = ({
             <div className="flex flex-wrap items-end gap-3">
               <label className="font-semibold text-[var(--mut)]">
                 From Date
-                <input
-                  type="date"
+                <DateInput
                   value={fromDate}
                   onChange={(e) => setFromDate(e.target.value)}
                   className="block mt-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -1450,8 +1449,7 @@ export const VendorsView: React.FC<EntityViewProps> = ({
               </label>
               <label className="font-semibold text-[var(--mut)]">
                 To Date
-                <input
-                  type="date"
+                <DateInput
                   value={toDate}
                   onChange={(e) => setToDate(e.target.value)}
                   className="block mt-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -1467,7 +1465,7 @@ export const VendorsView: React.FC<EntityViewProps> = ({
                         {db.brand?.name || 'ShipERP'} — VENDORS PAYABLES & SPEND REPORT
                       </h2>
                       <p className="text-[11px] text-gray-600 mb-4">
-                        Period: {fromDate || 'Inception'} to {toDate || 'Present'} | Consolidated in EGP
+                        Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Consolidated in EGP
                       </p>
                       <table className="w-full border-collapse border border-black text-[11px]">
                         <thead>
@@ -1706,8 +1704,7 @@ export const HrView: React.FC<EntityViewProps> = ({
         </label>
         <label className="text-xs font-semibold text-[var(--mut)]">
           Document Expiry Date
-          <input
-            type="date"
+          <DateInput
             value={docExpiry}
             onChange={(e) => setDocExpiry(e.target.value)}
             className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"

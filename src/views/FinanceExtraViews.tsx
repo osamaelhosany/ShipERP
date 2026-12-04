@@ -24,6 +24,8 @@ import {
   Trash2,
   Coins,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate, fmtDateOr } from '../utils/dates';
 
 interface FinanceExtraViewProps {
   db: ShipERPDatabase;
@@ -220,7 +222,7 @@ export const CostsView: React.FC<FinanceExtraViewProps> = ({
                   <td className="py-2 px-3 font-semibold">{c.vendor}</td>
                   <td className="py-2 px-3">{c.category}</td>
                   <td className="py-2 px-3 font-mono text-[var(--ac)]">{c.ref_id || '—'}</td>
-                  <td className="py-2 px-3">{c.date}</td>
+                  <td className="py-2 px-3">{fmtDate(c.date)}</td>
                   <td className="py-2 px-3 text-right font-mono font-bold">
                     {c.currency} {c.amount}
                   </td>
@@ -323,9 +325,9 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
         : r
     );
 
-    logAudit(db, 'rates.dated_updated', `${rateCode} on ${rateDate} = ${formattedRate} EGP`, user.email);
+    logAudit(db, 'rates.dated_updated', `${rateCode} on ${fmtDate(rateDate)} = ${formattedRate} EGP`, user.email);
     onSaveDb({ ...db, rates: nextRates, rate_history: nextHistory });
-    if (onNotify) onNotify(`${rateCode} rate for ${rateDate} saved (${formattedRate} EGP)`);
+    if (onNotify) onNotify(`${rateCode} rate for ${fmtDate(rateDate)} saved (${formattedRate} EGP)`);
     setRateNote('');
   };
 
@@ -462,8 +464,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
 
                 <label className="block text-xs font-semibold text-[var(--mut)]">
                   Effective Date
-                  <input
-                    type="date"
+                  <DateInput
                     value={rateDate}
                     onChange={(e) => setRateDate(e.target.value)}
                     required
@@ -537,8 +538,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                   </label>
                   <label className="text-xs font-semibold text-[var(--mut)]">
                     Valuation Date
-                    <input
-                      type="date"
+                    <DateInput
                       value={calcDate}
                       onChange={(e) => setCalcDate(e.target.value)}
                       className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
@@ -548,7 +548,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
 
                 <div className="pt-3 border-t border-[var(--ln)] flex flex-wrap justify-between items-center gap-3">
                   <span className="text-xs text-[var(--mut)]">
-                    Applied Rate on {calcDate}: <strong className="font-mono text-[var(--ink)]">1 {calcCurr} = {effectiveCalcRate} EGP</strong>
+                    Applied Rate on {fmtDate(calcDate)}: <strong className="font-mono text-[var(--ink)]">1 {calcCurr} = {effectiveCalcRate} EGP</strong>
                   </span>
                   <div className="text-2xl font-black font-mono text-[var(--ac)]">
                     EGP {fromMinor(calculatedEgpMinor)}
@@ -571,7 +571,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                       <div className="text-base font-black font-mono text-[var(--ac)] mt-0.5">
                         {r.rate} EGP
                       </div>
-                      <div className="text-[10px] text-[var(--mut)]">As of {r.date || '—'}</div>
+                      <div className="text-[10px] text-[var(--mut)]">As of {fmtDateOr(r.date, '—')}</div>
                     </div>
                   ))}
               </div>
@@ -599,14 +599,12 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                       </option>
                     ))}
                 </select>
-                <input
-                  type="date"
+                <DateInput
                   value={filterFromDate}
                   onChange={(e) => setFilterFromDate(e.target.value)}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
                 />
-                <input
-                  type="date"
+                <DateInput
                   value={filterToDate}
                   onChange={(e) => setFilterToDate(e.target.value)}
                   className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -629,7 +627,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                 <tbody className="divide-y divide-[var(--ln)]">
                   {filteredHistory.map((h) => (
                     <tr key={h.id} className="hover:bg-[var(--ln)]/15">
-                      <td className="py-2.5 px-3 font-mono font-semibold">{h.date}</td>
+                      <td className="py-2.5 px-3 font-mono font-semibold">{fmtDate(h.date)}</td>
                       <td className="py-2.5 px-3 font-bold text-[var(--ac)]">{h.code}</td>
                       <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--ink)]">
                         {h.rate} EGP
@@ -758,7 +756,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                       </td>
                       <td className="py-3 px-3 font-mono">{r.symbol || r.code}</td>
                       <td className="py-3 px-3 text-right font-mono font-bold">{r.rate}</td>
-                      <td className="py-3 px-3 text-[var(--mut)]">{r.date || '—'}</td>
+                      <td className="py-3 px-3 text-[var(--mut)]">{fmtDateOr(r.date, '—')}</td>
                       <td className="py-3 px-3 text-center">
                         <button
                           type="button"

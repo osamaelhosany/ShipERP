@@ -4,6 +4,7 @@
  */
 import type { ContainerMove, ShipERPDatabase } from '../types/erp';
 import { checkContainerNo } from './siFields';
+import { fmtDate } from './dates';
 
 export const MOVE_EVENTS: Array<{ value: ContainerMove['event']; label: string }> = [
   { value: 'gate_in', label: 'Gate-In (Depot Arrival)' },
@@ -130,7 +131,7 @@ export function validateMove(
     }
     if (d.event === 'gate_in') {
       const prior = others.filter((m) => m.date <= d.date).sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (prior?.event === 'gate_in') warnings.push(`Container was already gated in on ${prior.date} with no gate-out since.`);
+      if (prior?.event === 'gate_in') warnings.push(`Container was already gated in on ${fmtDate(prior.date)} with no gate-out since.`);
     }
   }
 

@@ -37,6 +37,8 @@ import {
   Info,
   Wand2,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface UcrViewProps {
   db: ShipERPDatabase;
@@ -178,7 +180,7 @@ export const UcrView: React.FC<UcrViewProps> = ({ db, user, selectedBranch, onSa
           <p className="text-xs text-[var(--mut)] m-0 mt-1">
             One customs reference per consignment (WCO), linking booking, export declaration, B/L, ACID, containers and invoices from
             registration to delivery. Egyptian sea exports need the 19-digit Nafeza UCR and exporter tax ID at booking (since{' '}
-            {UCR_RULES.egyptExportMandatoryFrom}); imports into Egypt are tracked by ACID.
+            {fmtDate(UCR_RULES.egyptExportMandatoryFrom)}); imports into Egypt are tracked by ACID.
           </p>
         </div>
         <div className="flex gap-2">
@@ -297,7 +299,7 @@ export const UcrView: React.FC<UcrViewProps> = ({ db, user, selectedBranch, onSa
                       <td className={`${tdCls} font-mono`}>{acids.join(', ') || '—'}</td>
                       <td className={`${tdCls} font-mono`}>
                         {u.decl_no || '—'}
-                        {u.decl_date && <div className="text-[10px] text-[var(--mut)]">{u.decl_date}</div>}
+                        {u.decl_date && <div className="text-[10px] text-[var(--mut)]">{fmtDate(u.decl_date)}</div>}
                       </td>
                       <td className={tdCls}>
                         <span className={`inline-block px-2 py-0.5 rounded-full border text-[10px] font-bold whitespace-nowrap ${stageTone(stage)}`}>{stageLabel(stage)}</span>
@@ -434,8 +436,8 @@ const UcrDetail: React.FC<{
           <div className="text-[11px] text-[var(--mut)] font-semibold">UCR file {d.no}{refNo ? ` · Ref ${refNo}` : ''}</div>
           <h3 className="text-lg font-bold font-mono text-[var(--ink)] m-0">{d.customs_ucr || 'Customs UCR not recorded'}</h3>
           <div className="text-[11px] text-[var(--mut)]">
-            Created {d.created_at?.slice(0, 10)} by {d.created_by || 'system'}
-            {d.updated_at ? ` · updated ${d.updated_at.slice(0, 16).replace('T', ' ')}` : ''}
+            Created {fmtDate(d.created_at)} by {d.created_by || 'system'}
+            {d.updated_at ? ` · updated ${fmtDate(d.updated_at)}` : ''}
           </div>
         </div>
         <div className="flex gap-2">
@@ -619,13 +621,13 @@ const UcrDetail: React.FC<{
               <input className={`${inputCls} font-mono`} value={d.decl_no || ''} onChange={(e) => set('decl_no', e.target.value.trim())} />
             </F>
             <F label="Declaration date">
-              <input type="date" className={inputCls} value={d.decl_date || ''} onChange={(e) => set('decl_date', e.target.value)} />
+              <DateInput className={inputCls} value={d.decl_date || ''} onChange={(e) => set('decl_date', e.target.value)} />
             </F>
             <F label="Customs office / port">
               <input className={inputCls} value={d.customs_office || ''} onChange={(e) => set('customs_office', e.target.value)} placeholder="e.g. Ain Sokhna, Alexandria, Badr dry port" />
             </F>
             <F label="Customs cleared on">
-              <input type="date" className={inputCls} value={d.decl_cleared_on || ''} onChange={(e) => set('decl_cleared_on', e.target.value)} />
+              <DateInput className={inputCls} value={d.decl_cleared_on || ''} onChange={(e) => set('decl_cleared_on', e.target.value)} />
             </F>
           </div>
 
@@ -638,7 +640,7 @@ const UcrDetail: React.FC<{
               {siRefs.map((r, i) => (
                 <span key={i} className="inline-block mr-3">
                   {r.label} <span className="font-mono text-[var(--ink)]">{r.no}</span>
-                  {r.date ? ` (${r.date})` : ''} <span className="opacity-70">[{r.src}]</span>
+                  {r.date ? ` (${fmtDate(r.date)})` : ''} <span className="opacity-70">[{r.src}]</span>
                 </span>
               ))}
             </div>
@@ -649,7 +651,7 @@ const UcrDetail: React.FC<{
                 <tr key={x.id} className="border-b border-[var(--ln)]/60">
                   <td className="py-1.5">{UCR_DOC_TYPES.find((t) => t.key === x.type)?.label || x.type}</td>
                   <td className="py-1.5 font-mono">{x.no}</td>
-                  <td className="py-1.5">{x.date || ''}</td>
+                  <td className="py-1.5">{fmtDate(x.date)}</td>
                   <td className="py-1.5">{x.issuer || ''}</td>
                   <td className="py-1.5 text-right">
                     <button onClick={() => set('docs', (d.docs || []).filter((y) => y.id !== x.id))} aria-label="Remove document">
@@ -669,7 +671,7 @@ const UcrDetail: React.FC<{
               ))}
             </select>
             <input className={inputCls} placeholder="No." value={doc.no} onChange={(e) => setDoc({ ...doc, no: e.target.value })} />
-            <input type="date" className={inputCls} value={doc.date} onChange={(e) => setDoc({ ...doc, date: e.target.value })} />
+            <DateInput className={inputCls} value={doc.date} onChange={(e) => setDoc({ ...doc, date: e.target.value })} />
             <button className={btnCls} onClick={addDoc} disabled={!doc.no.trim()}>
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
@@ -718,7 +720,7 @@ const UcrDetail: React.FC<{
               <div key={b.id} className="flex justify-between items-center border-b border-[var(--ln)]/50 py-1">
                 <span className="font-mono">{b.no}</span>
                 <span className="capitalize">{b.status}{b.bl_type ? ` · ${b.bl_type.replace('_', ' ')}` : ''}</span>
-                <span>{b.on_board_date ? `On board ${b.on_board_date}` : ''}</span>
+                <span>{b.on_board_date ? `On board ${fmtDate(b.on_board_date)}` : ''}</span>
                 {b.ucr_id !== d.id ? (
                   <button className="underline text-[var(--ac)]" onClick={() => linkBl(b.id)}>
                     Set UCR on B/L
@@ -762,7 +764,7 @@ const UcrDetail: React.FC<{
             ))}
             {l.moves.length > 0 && (
               <div className="text-[10px] text-[var(--mut)] mt-1">
-                Last move: {l.moves[0].cno} {l.moves[0].event.replace(/_/g, ' ')} {l.moves[0].date} {l.moves[0].loc || ''}
+                Last move: {l.moves[0].cno} {l.moves[0].event.replace(/_/g, ' ')} {fmtDate(l.moves[0].date)} {l.moves[0].loc || ''}
               </div>
             )}
           </div>
@@ -815,7 +817,7 @@ const UcrDetail: React.FC<{
           <tbody>
             {[...(d.events || [])].reverse().map((e) => (
               <tr key={e.id} className="border-b border-[var(--ln)]/50">
-                <td className="py-1 pr-2 whitespace-nowrap text-[var(--mut)]">{e.at.slice(0, 16).replace('T', ' ')}</td>
+                <td className="py-1 pr-2 whitespace-nowrap text-[var(--mut)]">{fmtDate(e.at)}</td>
                 <td className="py-1 pr-2">{e.stage ? <span className={`px-1.5 rounded border text-[10px] ${stageTone(e.stage)}`}>{stageLabel(e.stage)}</span> : ''}</td>
                 <td className="py-1 pr-2">{e.note}</td>
                 <td className="py-1 pr-2 font-mono">{e.ref || ''}</td>

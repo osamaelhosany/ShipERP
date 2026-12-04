@@ -13,6 +13,8 @@ import {
   MOVE_EVENTS, MOVE_CONDITIONS, MoveDraft, draftFromMove, locationName, moveBillingLinks,
   moveSoftLinks, validateMove, moveFromDraft, diffMove, normCno,
 } from '../utils/containerMoves';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface OperationsViewProps {
   db: ShipERPDatabase;
@@ -96,13 +98,13 @@ export const StorageView: React.FC<OperationsViewProps> = ({
       }
       const changes = diffMove(db, editing, updated);
       const next = { ...db, cmoves: cmoves.map((m) => (m.id === editing.id ? updated : m)) };
-      logAudit(next, 'storage.move.updated', `${updated.cno} (${updated.event}, ${updated.date}): ${changes}`, user.email);
+      logAudit(next, 'storage.move.updated', `${updated.cno} (${updated.event}, ${fmtDate(updated.date)}): ${changes}`, user.email);
       onSaveDb(next);
       onNotify?.(`Container ${updated.cno} move updated.`);
     } else {
       const created = moveFromDraft(draft, user.email, undefined, uid(), nowIso());
       const next = { ...db, cmoves: [created, ...cmoves] };
-      logAudit(next, 'storage.move.added', `${created.cno} -> ${created.event} at ${created.loc} on ${created.date}`, user.email);
+      logAudit(next, 'storage.move.added', `${created.cno} -> ${created.event} at ${created.loc} on ${fmtDate(created.date)}`, user.email);
       onSaveDb(next);
       onNotify?.(`Container ${created.cno} event logged!`);
     }
@@ -128,7 +130,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
     logAudit(
       next,
       'storage.move.deleted',
-      `${m.cno} ${m.event} at ${locationName(db, m.loc)} on ${m.date}${links.length ? ` (was linked to ${links.join(', ')})` : ''}`,
+      `${m.cno} ${m.event} at ${locationName(db, m.loc)} on ${fmtDate(m.date)}${links.length ? ` (was linked to ${links.join(', ')})` : ''}`,
       user.email,
     );
     onSaveDb(next);
@@ -225,7 +227,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
             </label>
             <label className="block text-xs font-semibold text-[var(--mut)]">
               Move Date
-              <input type="date" value={draft.date} max={today} disabled={locked} onChange={(e) => set('date', e.target.value)} className={inputCls(err.date)} />
+              <DateInput value={draft.date} max={today} disabled={locked} onChange={(e) => set('date', e.target.value)} className={inputCls(err.date)} />
               <FieldErr k="date" />
             </label>
           </div>
@@ -349,7 +351,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
                     <td className="py-2.5 px-3 font-mono">{m.seal || '—'}</td>
                     <td className="py-2.5 px-3" title={m.note || ''}>{m.cond || '—'}</td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
-                      {m.date}
+                      {fmtDate(m.date)}
                       <span className="block text-[10px] text-[var(--mut)]">{m.by || '—'}</span>
                     </td>
                     {!readOnly && (

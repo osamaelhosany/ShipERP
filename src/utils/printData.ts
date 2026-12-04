@@ -3,6 +3,7 @@
  * selectable booking / B/L / manifest layouts. No React, no DOM: testable.
  */
 import type { BillOfLading, Booking } from '../types/erp';
+import { fmtDate } from './dates';
 
 export type LayoutKey = 'A' | 'B' | 'C';
 export interface PrintLayouts {
@@ -45,11 +46,8 @@ export const splitDate = (v?: string): { day: string; date: string; time: string
   return { day, date: `${day} ${m[1]}`, time: m[4] ? `${m[4]}:${m[5]}` : '' };
 };
 
-export const fmtDate = (v?: string): string => {
-  const d = splitDate(v);
-  if (!d) return '';
-  return d.time ? `${d.date} ${d.time}` : d.date;
-};
+/** dd/mm/yyyy, no time: the one ShipERP date format (see utils/dates). */
+export { fmtDate };
 
 /** "EGALY Alexandria" -> { code: "EGALY", name: "Alexandria" } */
 export const splitPort = (v?: string): { code: string; name: string } => {

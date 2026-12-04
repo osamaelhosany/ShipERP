@@ -58,6 +58,7 @@ import { MastersView } from './views/MastersView';
 import { 
   CompanyView, BranchesView, UsersView, AuditView, AppearanceView 
 } from './views/AdminViews';
+import { fmtDate, fmtDateOr } from './utils/dates';
 
 const VIEW_TITLES: Record<ViewKey, string> = {
   dashboard: 'DASHBOARD',
@@ -302,8 +303,8 @@ export default function App() {
               <div><strong>Status:</strong> {bill.status.toUpperCase()}</div>
             </div>
             <div className="text-right">
-              <div><strong>Bill Date:</strong> {bill.bill_date}</div>
-              <div><strong>Due Date:</strong> {bill.due_date || '-'}</div>
+              <div><strong>Bill Date:</strong> {fmtDate(bill.bill_date)}</div>
+              <div><strong>Due Date:</strong> {fmtDateOr(bill.due_date)}</div>
               <div><strong>Currency:</strong> {bill.currency} (FX {bill.rate || '1'})</div>
             </div>
           </div>

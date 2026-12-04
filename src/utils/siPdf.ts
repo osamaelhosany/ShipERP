@@ -21,6 +21,7 @@ import {
   normalizeImported,
 } from './siFields';
 import { IMDG_CLASSES } from '../services/db';
+import { fmtDate } from './dates';
 
 export const SI_PDF_FORM_VERSION = 'ShipERP-SI-Form-v1';
 
@@ -222,7 +223,7 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
   const intro = [
     'Please complete this form ELECTRONICALLY (Adobe Acrobat Reader or any PDF viewer), save it and send it back to us.',
     'Do not print, hand-write or scan: the typed fields are read automatically into our system. Fields marked * are mandatory.',
-    'Dates: YYYY-MM-DD. Weights in KG. One line per container in the container table.',
+    'Dates: DD/MM/YYYY. Weights in KG. One line per container in the container table.',
   ];
   for (const line of intro) {
     page.drawText(line, { x: MARGIN, y: y - 8, size: 7.2, font, color: muted });
@@ -344,7 +345,8 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
               f.key === 'package_kind' || f.key === 'cargo_currency'
             );
           } else {
-            addText(name, x, top, w, f.kind === 'textarea' ? AREA_H : BOX_H, raw == null ? '' : String(raw), f.kind === 'textarea');
+            const shown = raw == null ? '' : f.kind === 'date' || f.kind === 'datetime' ? fmtDate(String(raw)) : String(raw);
+            addText(name, x, top, w, f.kind === 'textarea' ? AREA_H : BOX_H, shown, f.kind === 'textarea');
           }
         }
         x += w + GAP;

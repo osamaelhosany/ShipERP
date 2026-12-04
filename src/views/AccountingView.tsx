@@ -5,6 +5,8 @@ import { toMinor, fromMinor } from '../utils/calculations';
 import { isMoneyAccount, normalizeAccountType, accountTypeMeta, ACCOUNT_TYPES } from '../utils/ledger';
 import { ChartOfAccountsPanel, JournalPanel, TrialBalancePanel } from './LedgerPanels';
 import { BookOpen, CheckCircle2, Layers, Scale, Lock, CheckSquare, Square } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface AccountingViewProps {
   db: ShipERPDatabase;
@@ -123,8 +125,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
 
             <label className="text-xs font-semibold text-[var(--mut)]">
               Statement Closing Date
-              <input
-                type="date"
+              <DateInput
                 value={stmDate}
                 onChange={(e) => setStmDate(e.target.value)}
                 className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
@@ -214,7 +215,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
                           )}
                         </button>
                       </td>
-                      <td className="py-2 px-3">{t.date}</td>
+                      <td className="py-2 px-3">{fmtDate(t.date)}</td>
                       <td className="py-2 px-3 font-mono font-semibold text-[var(--ac)]">
                         {t.vno || '—'}
                       </td>

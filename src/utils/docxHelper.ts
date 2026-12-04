@@ -1,6 +1,9 @@
 import JSZip from 'jszip';
 import { ShippingInstructionDoc } from '../types/erp';
 import { SI_FIELDS } from './siFields';
+import { fmtDate, parseDmy } from './dates';
+
+const DOCX_DATE_KEYS = new Set(['first_receiving', 'cutoff_dry', 'si_cutoff', 'vgm_cutoff']);
 
 function escapeXml(str: string): string {
   return String(str || '')
@@ -56,10 +59,10 @@ const DOCX_FIELD_ROWS: Array<{
   { key: 'flash_point', label: 'Flash Point' },
   { key: 'reefer', label: 'Reefer Containers Count' },
   { key: 'soc', label: 'SOC Containers Count' },
-  { key: 'first_receiving', label: 'First Receiving Date/Time', section: 'CUT-OFF DATES & NOTES' },
-  { key: 'cutoff_dry', label: 'Dry Cut-Off Date/Time' },
-  { key: 'si_cutoff', label: 'SI Cut-Off Date/Time' },
-  { key: 'vgm_cutoff', label: 'VGM (SOLAS) Cut-Off Date/Time' },
+  { key: 'first_receiving', label: 'First Receiving Date', section: 'CUT-OFF DATES & NOTES' },
+  { key: 'cutoff_dry', label: 'Dry Cut-Off Date' },
+  { key: 'si_cutoff', label: 'SI Cut-Off Date' },
+  { key: 'vgm_cutoff', label: 'VGM (SOLAS) Cut-Off Date' },
   { key: 'notes', label: 'Special Instructions / Declaration Notes' },
 ];
 
@@ -134,6 +137,8 @@ export async function generateShippingDocxBlob(
         ? rawVal === 'shipping_declaration'
           ? 'Shipping Declaration'
           : 'Shipping Instruction'
+        : DOCX_DATE_KEYS.has(row.key)
+        ? fmtDate(String(rawVal))
         : String(rawVal);
 
     const sectionRow = row.section
@@ -252,10 +257,10 @@ const FIELD_ALIASES: Array<{ key: keyof ShippingInstructionDoc; aliases: string[
   { key: 'flash_point', aliases: ['flash point'] },
   { key: 'reefer', aliases: ['reefer containers count', 'reefer'] },
   { key: 'soc', aliases: ['soc containers count', 'soc'] },
-  { key: 'first_receiving', aliases: ['first receiving date/time', 'first receiving'] },
-  { key: 'cutoff_dry', aliases: ['dry cut-off date/time', 'dry cut-off', 'dry cutoff'] },
-  { key: 'si_cutoff', aliases: ['si cut-off date/time', 'si cut-off', 'si cutoff'] },
-  { key: 'vgm_cutoff', aliases: ['vgm (solas) cut-off date/time', 'vgm cut-off', 'vgm cutoff'] },
+  { key: 'first_receiving', aliases: ['first receiving date/time', 'first receiving date', 'first receiving'] },
+  { key: 'cutoff_dry', aliases: ['dry cut-off date/time', 'dry cut-off date', 'dry cut-off', 'dry cutoff'] },
+  { key: 'si_cutoff', aliases: ['si cut-off date/time', 'si cut-off date', 'si cut-off', 'si cutoff'] },
+  { key: 'vgm_cutoff', aliases: ['vgm (solas) cut-off date/time', 'vgm (solas) cut-off date', 'vgm cut-off', 'vgm cutoff'] },
   { key: 'notes', aliases: ['special instructions / declaration notes', 'special instructions', 'declaration notes', 'notes', 'remarks'] },
 ];
 
@@ -331,7 +336,7 @@ export async function parseShippingDocx(file: File): Promise<ParsedShippingDocxR
 
       const key = matchAliasKey(labelText);
       if (key) {
-        fields[key] = valText;
+        fields[key] = DOCX_DATE_KEYS.has(key) ? parseDmy(valText) || valText : valText;
         if (!matchedKeys.includes(key)) matchedKeys.push(key);
       }
     }
@@ -350,7 +355,7 @@ export async function parseShippingDocx(file: File): Promise<ParsedShippingDocxR
       if (!valPart) continue;
       const key = matchAliasKey(labelPart);
       if (key && !fields[key]) {
-        fields[key] = valPart;
+        fields[key] = DOCX_DATE_KEYS.has(key) ? parseDmy(valPart) || valPart : valPart;
         if (!matchedKeys.includes(key)) matchedKeys.push(key);
       }
     }

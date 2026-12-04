@@ -6,6 +6,7 @@ import {
   Branch,
 } from '../../types/erp';
 import { DocHeader } from './MaritimeDocuments';
+import { fmtDate, fmtDateOr } from '../../utils/dates';
 
 export const BookingConfirmationDoc: React.FC<{
   booking: Booking;
@@ -13,7 +14,7 @@ export const BookingConfirmationDoc: React.FC<{
   brand?: Partial<CompanyBrand>;
   branch?: Branch;
 }> = ({ booking, bl, brand, branch }) => {
-  const dt = (v?: string) => (v ? v.replace('T', ' ') : '-');
+  const dt = (v?: string) => fmtDateOr(v);
   const polClean = booking.pol.replace(/^[A-Z]{5}\s+/, '');
   const podClean = booking.pod.replace(/^[A-Z]{5}\s+/, '');
 
@@ -50,7 +51,7 @@ export const BookingConfirmationDoc: React.FC<{
         </div>
         <div className="col-span-4 bx p-1.5 border-b border-black">
           <small>Booking Date</small>
-          <div>{booking.created_at.slice(0, 10)}</div>
+          <div>{fmtDate(booking.created_at)}</div>
         </div>
 
         <div className="col-span-12 bx p-1.5 border-b border-black">
@@ -151,7 +152,7 @@ export const BookingConfirmationDoc: React.FC<{
           <tr className="bg-gray-100">
             <th className="border border-black p-1.5 text-left">Milestone Description</th>
             <th className="border border-black p-1.5 text-left">First Receiving Date / Time</th>
-            <th className="border border-black p-1.5 text-left">Cut-Off Deadline (Date / Time)</th>
+            <th className="border border-black p-1.5 text-left">Cut-Off Deadline (Date)</th>
           </tr>
         </thead>
         <tbody>
@@ -228,11 +229,11 @@ export const ManifestDoc: React.FC<{
         </div>
         <div className="col-span-3 bx p-1.5 border-r border-b border-black">
           <small>Date of Departure</small>
-          <div>{voyData.date_dep || bls[0]?.on_board_date || '-'}</div>
+          <div>{fmtDateOr(voyData.date_dep || bls[0]?.on_board_date)}</div>
         </div>
         <div className="col-span-3 bx p-1.5 border-b border-black">
           <small>Date of Arrival</small>
-          <div>{voyData.date_arr || '-'}</div>
+          <div>{fmtDateOr(voyData.date_arr)}</div>
         </div>
 
         <div className="col-span-3 bx p-1.5 border-r border-b border-black">
@@ -417,11 +418,11 @@ export const VgmCertificateDoc: React.FC<{
         </div>
         <div className="col-span-4 bx p-1.5 border-r border-black">
           <small>Date of Weighing / Declaration</small>
-          <div className="font-mono">{vgm.declaration_date}</div>
+          <div className="font-mono">{fmtDate(vgm.declaration_date)}</div>
         </div>
         <div className="col-span-4 bx p-1.5">
           <small>VGM Cut-Off</small>
-          <div className="font-mono">{booking.vgm_cutoff ? booking.vgm_cutoff.replace('T', ' ') : '-'}</div>
+          <div className="font-mono">{fmtDateOr(booking.vgm_cutoff)}</div>
         </div>
       </div>
 

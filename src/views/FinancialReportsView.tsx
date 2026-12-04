@@ -22,6 +22,8 @@ import {
   Landmark,
   Receipt,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface ReportsViewProps {
   db: ShipERPDatabase;
@@ -126,7 +128,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
         {db.brand?.name || 'ShipERP'} — VAT &amp; TAX COMPLIANCE REPORT
       </h2>
       <p className="text-[11px] text-gray-600 mb-4">
-        Tax ID: {db.brand?.tax_no || 'EG-928173-09'} | Period: {fromDate || 'Inception'} to {toDate || 'Present'} | Currency: EGP
+        Tax ID: {db.brand?.tax_no || 'EG-928173-09'} | Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Currency: EGP
       </p>
 
       <table className="w-full border-collapse border border-black mb-4 text-[11px]">
@@ -167,7 +169,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
           {invRows.map(({ inv, subEgp, vatEgp, totalEgp }) => (
             <tr key={inv.id}>
               <td className="border border-black p-1 font-mono">{inv.no}</td>
-              <td className="border border-black p-1">{inv.created_at.slice(0, 10)}</td>
+              <td className="border border-black p-1">{fmtDate(inv.created_at)}</td>
               <td className="border border-black p-1">{inv.customer}</td>
               <td className="border border-black p-1 text-right">{inv.taxable ? `${inv.tax_rate || 14}%` : 'Exempt'}</td>
               <td className="border border-black p-1 text-right font-mono">{fromMinor(subEgp)}</td>
@@ -195,7 +197,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
           {billRows.map(({ bill, subEgp, vatEgp, totalEgp }) => (
             <tr key={bill.id}>
               <td className="border border-black p-1 font-mono">{bill.no}</td>
-              <td className="border border-black p-1">{bill.bill_date}</td>
+              <td className="border border-black p-1">{fmtDate(bill.bill_date)}</td>
               <td className="border border-black p-1">{bill.vendor}</td>
               <td className="border border-black p-1 text-right">{bill.taxable ? `${bill.tax_rate || 14}%` : 'Exempt'}</td>
               <td className="border border-black p-1 text-right font-mono">{fromMinor(subEgp)}</td>
@@ -214,8 +216,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
         <div className="flex flex-wrap items-end gap-3">
           <label className="font-semibold text-[var(--mut)]">
             From Date
-            <input
-              type="date"
+            <DateInput
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
               className="block mt-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -223,8 +224,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
           </label>
           <label className="font-semibold text-[var(--mut)]">
             To Date
-            <input
-              type="date"
+            <DateInput
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
               className="block mt-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
@@ -311,7 +311,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
               {invRows.map(({ inv, subEgp, vatEgp, totalEgp }) => (
                 <tr key={inv.id} className="hover:bg-[var(--ln)]/15">
                   <td className="py-2 px-3 font-mono font-bold text-[var(--ac)]">{inv.no}</td>
-                  <td className="py-2 px-3 font-mono">{inv.created_at.slice(0, 10)}</td>
+                  <td className="py-2 px-3 font-mono">{fmtDate(inv.created_at)}</td>
                   <td className="py-2 px-3 font-semibold">{inv.customer}</td>
                   <td className="py-2 px-3">
                     {inv.taxable ? (
@@ -361,7 +361,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
               {billRows.map(({ bill, subEgp, vatEgp, totalEgp }) => (
                 <tr key={bill.id} className="hover:bg-[var(--ln)]/15">
                   <td className="py-2 px-3 font-mono font-bold text-[var(--ac)]">{bill.no}</td>
-                  <td className="py-2 px-3 font-mono">{bill.bill_date}</td>
+                  <td className="py-2 px-3 font-mono">{fmtDate(bill.bill_date)}</td>
                   <td className="py-2 px-3 font-semibold">{bill.vendor}</td>
                   <td className="py-2 px-3">
                     {bill.taxable ? (
@@ -529,7 +529,7 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
         {db.brand?.name || 'ShipERP'} — FINANCIAL STATEMENTS REPORT
       </h2>
       <p className="text-[11px] text-gray-600 mb-4">
-        Period: {fromDate || 'Inception'} to {toDate || 'Present'} | Functional Currency: EGP
+        Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Functional Currency: EGP
       </p>
 
       <h3 className="font-bold uppercase text-xs mb-1">1. Income Statement (Profit &amp; Loss)</h3>
@@ -602,14 +602,12 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-end gap-2">
-          <input
-            type="date"
+          <DateInput
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"
           />
-          <input
-            type="date"
+          <DateInput
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
             className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)]"

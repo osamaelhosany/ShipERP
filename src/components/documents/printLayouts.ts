@@ -22,7 +22,6 @@ import {
   num,
   portLabel,
   resolveContainers,
-  splitDate,
   splitPort,
   teuOf,
   type LayoutKey,
@@ -108,7 +107,7 @@ const bookingVm = ({ booking: b, bl, brand, branch }: BookingPrintInput) => {
     brand,
     city,
     issuedBy: branch?.name || brandName(brand),
-    date: fmtDate(b.created_at?.slice(0, 10)),
+    date: fmtDate(b.created_at),
     shipper: b.shipper_name || b.customer,
     terms: b.freight_terms === 'collect' ? 'Collect' : 'Prepaid',
     payable: b.payable_at || pol.name,
@@ -153,7 +152,7 @@ const bookA = (v: BVm) => {
 <div class="g" style="grid-template-columns:1.3fr 2fr .9fr 1fr">
  <div><small>Equipment</small><b>${esc(v.equipment)}</b></div><div><small>Commodity</small>${dash(v.commodity)}${b.hs_code ? `<br>HS ${esc(b.hs_code)}` : ''}</div><div><small>Est. gross weight</small>${v.gw ? esc(kg(v.gw) || v.gw) + ' KGS' : '-'}</div><div><small>DG / reefer / SOC</small>${esc(v.special)}</div>
 </div>
-<div class="sh">4 · Terminal gate-in &amp; cut-offs (local time)</div>
+<div class="sh">4 · Terminal gate-in &amp; cut-offs</div>
 <table><thead><tr><th>Milestone</th><th>Date / time</th><th>Where / what</th></tr></thead><tbody>
 ${v.cut.map((c) => `<tr><td>${esc(c.label)}</td><td class="${c.hot && c.at ? 'red' : ''}">${dash(fmtDate(c.at))}</td><td>${esc(c.where)}</td></tr>`).join('')}
 </tbody></table>
@@ -172,8 +171,8 @@ ${b.notes ? `<div class="g" style="grid-template-columns:1fr;margin-top:8px"><di
 const bookB = (v: BVm) => {
   const { b } = v;
   const tiles = v.cut.map((c) => {
-    const d = splitDate(c.at);
-    return `<div class="ms ${c.hot && d ? 'hot' : ''}"><small>${esc(c.label)}</small><b>${d ? esc(d.day) : '-'}</b><span>${d ? esc(d.time || d.date) : 'Not set'}</span></div>`;
+    const d = fmtDate(c.at);
+    return `<div class="ms ${c.hot && d ? 'hot' : ''}"><small>${esc(c.label)}</small><b>${d ? esc(d) : '-'}</b><span>${d ? '' : 'Not set'}</span></div>`;
   }).join('');
   return page('bb', `
 <div class="hd">${BRAND(v.brand, true)}
@@ -189,7 +188,7 @@ const bookB = (v: BVm) => {
  <div class="nd"><i></i><small>Delivery</small><b>${esc(v.del)}</b><span></span></div>
 </div>
 <div class="vs"><span>Vessel <b>${esc(b.vessel)}</b></span><span>Voyage <b>${esc(b.voyage_no)}</b></span>${b.eta_pol ? `<span>ETA POL <b>${esc(fmtDate(b.eta_pol))}</b></span>` : ''}${v.polT ? `<span>Terminal <b>${esc(v.polT)}</b></span>` : ''}</div>
-<h5>Deadlines (local time)</h5>
+<h5>Deadlines</h5>
 <div class="tl" style="grid-template-columns:repeat(${v.cut.length},1fr)">${tiles}</div>
 <div class="cols" style="margin-top:14px">
  <div class="card hl"><h5 style="margin-top:0">Pick up your empties</h5><dl class="kv"><dt>Depot</dt><dd>${dash(v.er?.depot)}</dd><dt>Release no.</dt><dd class="mono">${dash(v.er?.release_no)}</dd><dt>Valid until</dt><dd>${dash(fmtDate(v.er?.valid_until))}</dd><dt>Contact</dt><dd style="font-weight:500">${dash(b.gate_contact)}</dd><dt>Trucker</dt><dd>${dash(v.er?.trucker)}</dd></dl></div>
@@ -222,9 +221,9 @@ const bookC = (v: BVm) => {
 <tr><td>Consignee</td><td>${esc(firstLine(b.consignee))}</td><td>Freight</td><td>${v.terms}, ${esc(v.payable)}</td></tr>
 <tr><td>Service contract</td><td class="mono">${dash(b.service_contract)}</td><td>PO</td><td>${dash(b.po_no)}</td></tr>
 </table>
-<div class="sh">Deadlines (local time)</div>
-<table class="t"><thead><tr><th>Milestone</th><th>Date</th><th>Time</th></tr></thead><tbody>
-${v.cut.map((c) => { const d = splitDate(c.at); return `<tr><td>${esc(c.label)}</td><td>${d ? esc(d.date) : '-'}</td><td><b>${d ? esc(d.time) : ''}</b></td></tr>`; }).join('')}
+<div class="sh">Deadlines</div>
+<table class="t"><thead><tr><th>Milestone</th><th>Date</th></tr></thead><tbody>
+${v.cut.map((c) => `<tr><td>${esc(c.label)}</td><td><b>${dash(fmtDate(c.at))}</b></td></tr>`).join('')}
 </tbody></table>
 <div class="box"><div><small>Collect empties from</small><b>${dash(v.er?.depot)}</b>${b.gate_contact ? `<br><small>${esc(b.gate_contact)}</small>` : ''}</div><div><small>Release no.</small><b class="mono">${dash(v.er?.release_no)}</b>${v.er?.valid_until ? `<br><small>valid until ${esc(fmtDate(v.er.valid_until))}</small>` : ''}</div><div><small>Containers</small>${v.cts.length ? v.cts.map((c) => esc(fmtContainer(c.no))).join('<br>') : 'To be advised'}</div></div>
 ${b.notes ? `<p class="tiny"><b>Remarks:</b> ${escBr(b.notes)}</p>` : ''}
@@ -296,7 +295,7 @@ const blVm = ({ bl, booking, brand, branch, ucrNo, mode, copyNumber, acids = [] 
     terms: bl.freight_terms === 'collect' ? 'COLLECT' : 'PREPAID',
     payable: bl.payable_at || booking?.payable_at || (bl.freight_terms === 'collect' ? splitPort(bl.pod).name : splitPort(bl.pol).name),
     originals,
-    issue: `${issueCity}, ${fmtDate(bl.created_at?.slice(0, 10))}`,
+    issue: `${issueCity}, ${fmtDate(bl.created_at)}`,
     onboard: fmtDate(bl.on_board_date),
     issuer: branch?.name || brandName(brand),
     cts,

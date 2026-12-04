@@ -12,6 +12,8 @@ import {
   containerNumbers,
 } from '../utils/manifest';
 import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface ManifestViewProps {
   db: ShipERPDatabase;
@@ -121,7 +123,7 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
                     className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/40"
                     title={`Finalised by ${meta.finalised_by || '—'}`}
                   >
-                    <Lock className="w-3 h-3" /> FINAL · {String(meta.finalised_at || '').slice(0, 10)}
+                    <Lock className="w-3 h-3" /> FINAL · {fmtDate(meta.finalised_at)}
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/40">
@@ -286,8 +288,7 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5 text-xs">
               <div>
                 <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Departure Date</label>
-                <input
-                  type="date"
+                <DateInput
                   value={vInfo.date_dep || ''}
                   onChange={(e) => handleFieldChange(vk, 'date_dep', e.target.value)}
                   className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
@@ -296,8 +297,7 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
 
               <div>
                 <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Arrival Date</label>
-                <input
-                  type="date"
+                <DateInput
                   value={vInfo.date_arr || ''}
                   onChange={(e) => handleFieldChange(vk, 'date_arr', e.target.value)}
                   className="w-full px-2 py-1 text-xs rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"

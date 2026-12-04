@@ -33,6 +33,8 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate, isDayPast } from '../utils/dates';
 
 interface ShippingInstructionViewProps {
   db: ShipERPDatabase;
@@ -132,7 +134,7 @@ function bookingDefaults(b: Booking, f: SiData): SiData {
   };
 }
 
-const fmtDt = (v?: string) => (v ? v.replace('T', ' ').slice(0, 16) : '');
+const fmtDt = (v?: string) => fmtDate(v);
 
 export function bookingSummaryRows(d: SiData): Array<[string, string]> {
   return [
@@ -576,9 +578,9 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
           </select>
         );
       case 'date':
-        return <input id={id} type="date" value={value} onChange={onChange} className={cls} />;
+        return <DateInput id={id} value={value} onChange={(e) => set(key, e.target.value)} className={cls} />;
       case 'datetime':
-        return <input id={id} type="datetime-local" value={value} onChange={onChange} className={cls} />;
+        return <DateInput id={id} value={value} onChange={(e) => set(key, e.target.value)} className={cls} />;
       case 'number':
         return (
           <input id={id} type="text" inputMode="decimal" value={value} onChange={onChange} className={`${cls} font-mono`} placeholder={f.placeholder} />
@@ -616,7 +618,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     return (
       <label key={key} className={`flex flex-col text-[11px] font-semibold text-[var(--mut)] ${span}`}>
         <span>
-          {f.label.replace(' (YYYY-MM-DD)', '')}
+          {f.label.replace(' (DD/MM/YYYY)', '')}
           {required && <span className="text-[var(--rd)] font-bold"> *</span>}
         </span>
         <span className="block mt-auto">
@@ -751,8 +753,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   const renderBooking = (fields: SiFieldDef[]) => {
     const e = err('booking_no');
     const dup = otherSiForBooking(form.booking_id);
-    const siCut = form.si_cutoff ? new Date(String(form.si_cutoff)) : null;
-    const late = siCut && !isNaN(siCut.getTime()) && siCut.getTime() < Date.now();
+    const late = isDayPast(form.si_cutoff ? String(form.si_cutoff) : '');
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">

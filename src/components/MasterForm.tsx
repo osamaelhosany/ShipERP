@@ -13,6 +13,7 @@ import {
   validateDraft,
 } from '../utils/masterData';
 import { logAudit } from '../services/db';
+import { DateInput } from './DateInput';
 
 export const masterInputCls =
   'w-full px-2.5 py-1.5 rounded-lg border bg-[var(--sf)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--ac)]';
@@ -56,11 +57,13 @@ export const MasterFields: React.FC<MasterFieldsProps> = ({ db, category, draft,
           );
         } else if (f.kind === 'textarea') {
           input = <textarea id={id} rows={2} value={value} onChange={(ev) => set(ev.target.value)} className={cls} placeholder={f.placeholder} />;
+        } else if (f.kind === 'date') {
+          input = <DateInput id={id} value={value} onChange={(ev) => set(ev.target.value)} className={cls} />;
         } else {
           input = (
             <input
               id={id}
-              type={f.kind === 'date' ? 'date' : f.kind === 'email' ? 'email' : 'text'}
+              type={f.kind === 'email' ? 'email' : 'text'}
               inputMode={f.kind === 'number' ? 'decimal' : undefined}
               value={value}
               onChange={(ev) => set(ev.target.value)}

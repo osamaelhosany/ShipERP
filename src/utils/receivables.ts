@@ -23,6 +23,7 @@ import {
   baseMinor,
   normalizeAccountType,
 } from './ledger';
+import { fmtDate } from './dates';
 
 export type ArPartyKind = 'client' | 'agent';
 
@@ -301,7 +302,7 @@ export function recordReceipt(db: ShipERPDatabase, input: ReceiptInput, user: st
   const amt = toMinor(input.amount);
   if (amt <= 0) throw new LedgerError('Receipt amount must be greater than zero.');
   const rate = parseFloat(input.rate || '') || fxRate(db, acc.currency, input.date);
-  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${acc.currency} on ${input.date}.`);
+  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${acc.currency} on ${fmtDate(input.date)}.`);
   const ar = arAccount(db, input.party.kind);
   const p = { party_kind: input.party.kind, party_id: input.party.id, party_name: input.party.name };
 
@@ -403,7 +404,7 @@ export function issueNote(db: ShipERPDatabase, input: NoteInput, user: string): 
   const tax = input.taxable ? Math.round((taxable * (parseFloat(input.tax_rate || '0') || 0)) / 100) : 0;
   const total = sub + tax;
   const rate = input.currency === BASE_CCY ? 1 : parseFloat(input.rate || '') || fxRate(db, input.currency, input.date);
-  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${input.currency} on ${input.date}.`);
+  if (!(rate > 0)) throw new LedgerError(`No exchange rate for ${input.currency} on ${fmtDate(input.date)}.`);
   if (input.kind === 'credit' && input.invoice_id) {
     const inv = (db.invoices || []).find((i) => i.id === input.invoice_id);
     if (!inv) throw new LedgerError('Invoice not found.');

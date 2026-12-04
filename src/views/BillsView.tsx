@@ -28,6 +28,8 @@ import {
   Printer,
   DollarSign,
 } from 'lucide-react';
+import { DateInput } from '../components/DateInput';
+import { fmtDate } from '../utils/dates';
 
 interface BillsViewProps {
   db: ShipERPDatabase;
@@ -486,8 +488,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
                     Bill Date
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={billDate}
                     onChange={(e) => setBillDate(e.target.value)}
                     required
@@ -499,8 +500,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
                     Due Date
                   </label>
-                  <input
-                    type="date"
+                  <DateInput
                     value={dueDate}
                     onChange={(e) => setDueDate(e.target.value)}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
@@ -526,7 +526,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Rate to EGP on {billDate}
+                    Rate to EGP on {fmtDate(billDate)}
                   </label>
                   <input
                     type="number"
@@ -778,9 +778,9 @@ export const BillsView: React.FC<BillsViewProps> = ({
                         <td className="py-3 px-3 font-mono font-bold text-[var(--ac)]">{b.no}</td>
                         <td className="py-3 px-3 font-semibold text-[var(--ink)]">{b.vendor}</td>
                         <td className="py-3 px-3 font-mono text-[11px]">
-                          <div>{b.bill_date}</div>
+                          <div>{fmtDate(b.bill_date)}</div>
                           {b.due_date && (
-                            <div className="text-[10px] text-[var(--mut)]">Due: {b.due_date}</div>
+                            <div className="text-[10px] text-[var(--mut)]">Due: {fmtDate(b.due_date)}</div>
                           )}
                         </td>
                         <td className="py-3 px-3 text-right font-mono text-[11px] text-[var(--mut)]">
@@ -976,7 +976,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
                       <td className="py-2 px-3 font-semibold">{c.vendor}</td>
                       <td className="py-2 px-3">{c.category}</td>
                       <td className="py-2 px-3 font-mono text-[var(--ac)]">{c.ref_id || '—'}</td>
-                      <td className="py-2 px-3">{c.date}</td>
+                      <td className="py-2 px-3">{fmtDate(c.date)}</td>
                       <td className="py-2 px-3 text-right font-mono font-bold">
                         {c.currency} {c.amount}
                       </td>
