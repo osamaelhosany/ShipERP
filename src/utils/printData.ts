@@ -3,7 +3,7 @@
  * selectable booking / B/L / manifest layouts. No React, no DOM: testable.
  */
 import type { BillOfLading, Booking } from '../types/erp';
-import { fmtDate } from './dates';
+import { fmtDate } from './dates.ts';
 
 export type LayoutKey = 'A' | 'B' | 'C';
 export interface PrintLayouts {

@@ -553,22 +553,23 @@ const money = (t: Record<string, number>) => {
   return e.length ? e.map(([c, a]) => `${esc(c)} ${fmtNum(a, 2)}`).join('<br>') : '-';
 };
 
-const ah = (en: string, ar: string) => `${en}<span class="ar">${ar}</span>`;
+/** Column / box label (English only). */
+const ah = (en: string) => en;
 
 const manA = (v: MVm) => page('ma', `
-<div class="hd">${BRAND(v.brand)}<h4>CARGO MANIFEST<span class="ar">قائمة الشحن (المانيفست)</span></h4><div class="rt">${v.vd.manifest_no ? `Manifest no. <b class="mono">${esc(v.vd.manifest_no)}</b><br>` : ''}${v.vd.rotation ? `Rotation no. <b>${esc(v.vd.rotation)}</b><br>` : ''}Page 1</div></div>
+<div class="hd">${BRAND(v.brand)}<h4>CARGO MANIFEST</h4><div class="rt">${v.vd.manifest_no ? `Manifest no. <b class="mono">${esc(v.vd.manifest_no)}</b><br>` : ''}${v.vd.rotation ? `Rotation no. <b>${esc(v.vd.rotation)}</b><br>` : ''}Page 1</div></div>
 <div class="vg">
- <div><small>${ah('Vessel', 'اسم السفينة')}</small><b>${esc(v.vessel)}</b></div><div><small>${ah('IMO no.', 'رقم IMO')}</small>${dash(v.vd.imo)}</div><div><small>${ah('Call sign', 'النداء')}</small>${dash(v.vd.call_sign)}</div><div><small>${ah('Flag', 'العلم')}</small>${dash(v.vd.nationality)}</div>
- <div><small>${ah('Voyage', 'الرحلة')}</small><b>${esc(v.voy)}</b></div><div><small>${ah('GRT / NRT', 'الحمولة')}</small>${dash([v.vd.gross_ton, v.vd.net_ton].filter(Boolean).join(' / '))}</div><div><small>${ah('Master', 'الربان')}</small>${dash(v.vd.master)}</div><div><small>${ah('Sailed / arrival', 'الإبحار / الوصول')}</small>${dash([fmtDate(v.vd.date_dep), fmtDate(v.vd.date_arr)].filter(Boolean).join(' / '))}</div>
- <div style="grid-column:span 2"><small>${ah('Port(s) of loading', 'ميناء الشحن')}</small>${dash(v.pols)}</div><div style="grid-column:span 2"><small>${ah('Port(s) of discharge', 'ميناء التفريغ')}</small><b>${dash(v.pods)}</b></div><div style="grid-column:span 4"><small>${ah('Shipping agent', 'التوكيل الملاحي')}</small>${esc(v.agent)}</div>
+ <div><small>${ah('Vessel')}</small><b>${esc(v.vessel)}</b></div><div><small>${ah('IMO no.')}</small>${dash(v.vd.imo)}</div><div><small>${ah('Call sign')}</small>${dash(v.vd.call_sign)}</div><div><small>${ah('Flag')}</small>${dash(v.vd.nationality)}</div>
+ <div><small>${ah('Voyage')}</small><b>${esc(v.voy)}</b></div><div><small>${ah('GRT / NRT')}</small>${dash([v.vd.gross_ton, v.vd.net_ton].filter(Boolean).join(' / '))}</div><div><small>${ah('Master')}</small>${dash(v.vd.master)}</div><div><small>${ah('Sailed / arrival')}</small>${dash([fmtDate(v.vd.date_dep), fmtDate(v.vd.date_arr)].filter(Boolean).join(' / '))}</div>
+ <div style="grid-column:span 2"><small>${ah('Port(s) of loading')}</small>${dash(v.pols)}</div><div style="grid-column:span 2"><small>${ah('Port(s) of discharge')}</small><b>${dash(v.pods)}</b></div><div style="grid-column:span 4"><small>${ah('Shipping agent')}</small>${esc(v.agent)}</div>
 </div>
 <table><thead><tr>
-<th style="width:22px">${ah('#', 'م')}</th><th style="width:100px">${ah('B/L no.', 'رقم البوليصة')}</th><th style="width:122px">${ah('ACID no.', 'رقم ACID')}</th><th>${ah('Shipper / exporter ID', 'الشاحن / المصدر')}</th><th>${ah('Consignee / importer tax ID', 'المرسل إليه / الرقم الضريبي')}</th><th>${ah('Notify', 'الإخطار')}</th><th style="width:126px">${ah('Containers / seals', 'الحاويات / الأختام')}</th><th style="width:70px">${ah('Packages', 'الطرود')}</th><th>${ah('Description / HS / marks', 'الوصف / البند الجمركي')}</th><th class="r" style="width:60px">${ah('Gross kg', 'الوزن')}</th><th class="r" style="width:50px">${ah('m³', 'الحجم')}</th></tr></thead><tbody>
+<th style="width:22px">${ah('#')}</th><th style="width:100px">${ah('B/L no.')}</th><th style="width:122px">${ah('ACID no.')}</th><th>${ah('Shipper / exporter ID')}</th><th>${ah('Consignee / importer tax ID')}</th><th>${ah('Notify')}</th><th style="width:126px">${ah('Containers / seals')}</th><th style="width:70px">${ah('Packages')}</th><th>${ah('Description / HS / marks')}</th><th class="r" style="width:60px">${ah('Gross kg')}</th><th class="r" style="width:50px">${ah('m³')}</th></tr></thead><tbody>
 ${v.rows.map((r, i) => `<tr><td>${i + 1}</td><td class="mono"><b>${esc(r.bl.no)}</b><br>${esc(r.pol)} → ${esc(r.pod)}<br>Freight ${r.collect ? 'collect' : 'prepaid'}</td><td class="mono"><b>${dash(r.acid)}</b></td><td>${escBr(r.bl.shipper)}${r.exporterId ? `<br><b>${esc(r.exporterId)}</b>` : ''}</td><td>${escBr(r.bl.consignee)}${r.importerTax ? `<br>Tax ID <b>${esc(r.importerTax)}</b>` : ''}</td><td>${escBr(r.bl.notify || 'SAME AS CONSIGNEE')}</td>
 <td class="mono">${r.cts.map((c) => `${esc(fmtContainer(c.no))} ${esc(c.type)}<br>S: ${dash(c.seal)}`).join('<br>') || '-'}</td><td>${dash(r.pk)}</td><td>${escBr(r.bl.cargo)}${r.bl.hs_code ? `<br>HS ${esc(r.bl.hs_code)}` : ''}${r.bl.marks ? `<br><span style="color:#444">Marks: ${escBr(r.bl.marks)}</span>` : ''}${r.bl.dg === 'yes' ? `<br><span class="dg">DG</span> ${esc([r.bl.un_no ? 'UN' + r.bl.un_no : '', r.bl.imo_class ? 'CL ' + r.bl.imo_class : '', r.bl.packing_group ? 'PG ' + r.bl.packing_group : ''].filter(Boolean).join(', '))}` : ''}</td><td class="r">${r.gw ? fmtNum(r.gw) : '-'}</td><td class="r">${r.cbm ? fmtNum(r.cbm, 3) : '-'}</td></tr>`).join('')}
-<tr style="font-weight:700"><td colspan="6">${ah(`Totals: ${v.rows.length} bills of lading · ${v.nCt} containers · ${v.teu} TEU`, 'الإجمالي')}</td><td>${v.nCt} CTRS</td><td></td><td></td><td class="r">${fmtNum(v.gw)}</td><td class="r">${fmtNum(v.cbm, 3)}</td></tr>
+<tr style="font-weight:700"><td colspan="6">${ah(`Totals: ${v.rows.length} bills of lading · ${v.nCt} containers · ${v.teu} TEU`)}</td><td>${v.nCt} CTRS</td><td></td><td></td><td class="r">${fmtNum(v.gw)}</td><td class="r">${fmtNum(v.cbm, 3)}</td></tr>
 </tbody></table>
-<div class="sg"><div>Master / for the master<br><span class="ar">توقيع الربان</span></div><div>Shipping agent, signature &amp; stamp<br><span class="ar">توقيع وختم التوكيل</span></div><div>Customs receipt (Nafeza ref.)<br><span class="ar">استلام الجمارك</span></div></div>`, true);
+<div class="sg"><div>Master / for the master</div><div>Shipping agent, signature &amp; stamp</div><div>Customs receipt (Nafeza ref.)</div></div>`, true);
 
 const manB = (v: MVm) => page('mb', `
 <div class="top">${BRAND(v.brand)}<h4>Freight Manifest<small>All bills of lading for the voyage, with freight invoiced</small></h4></div>
@@ -625,7 +626,7 @@ export const LAYOUT_OPTIONS: Record<'booking' | 'bl' | 'manifest', Array<{ key: 
     { key: 'C', name: 'Compact data sheet', desc: 'Dense one-page grid, up to 8 containers on the face, rider page beyond.' },
   ],
   manifest: [
-    { key: 'A', name: 'Customs manifest (Egypt)', desc: 'English and Arabic headings, ACID, exporter ID and importer tax ID per B/L.' },
+    { key: 'A', name: 'Customs manifest (Egypt)', desc: 'Customs-style layout with ACID, exporter ID and importer tax ID per B/L.' },
     { key: 'B', name: 'Freight manifest', desc: 'B/L rows with invoiced freight split prepaid / collect and voyage totals.' },
     { key: 'C', name: 'Container list', desc: 'One row per container with seal, tare, VGM and DG / reefer flags, TEU summary.' },
   ],
