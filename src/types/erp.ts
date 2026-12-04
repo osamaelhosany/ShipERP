@@ -444,6 +444,8 @@ export interface AcidRecord extends BaseEntity {
     to?: string;
     reason?: string;
     status: 'requested' | 'filed' | 'approved' | 'rejected';
+    /** Amend & cancel fee charged for this amendment (FeeLogItem.id). */
+    fee_id?: string;
   }>;
 }
 
@@ -547,6 +549,26 @@ export interface ContainerAuditRecord extends BaseEntity {
   by: string;
 }
 
+/** Amendment / cancellation fee kinds charged by the line (see utils/fees.ts FEE_KINDS). */
+export type FeeKind =
+  | 'bl_amend'
+  | 'bl_correct_pre'
+  | 'bl_correct_post'
+  | 'manifest_post_load'
+  | 'booking_amend'
+  | 'booking_cancel'
+  | 'switch_bl'
+  | 'telex_release'
+  | 'cod'
+  | 'late_si'
+  | 'late_vgm';
+
+/** Legacy fee types written before the fee register rework. */
+export type LegacyFeeType = 'booking' | 'bl' | 'manifest' | 'cancel';
+
+/** When the amendment was requested relative to the shipment milestones. */
+export type FeeTiming = 'before_cutoff' | 'after_cutoff' | 'after_manifest' | 'after_sailing';
+
 export interface FeeTariff {
   cur: string;
   amend_booking: string;
@@ -555,18 +577,69 @@ export interface FeeTariff {
   cancel_booking: string;
   taxable: 'yes' | 'no';
   tax_rate: string;
+  /** Default amount per fee kind; falls back to the legacy fields above. */
+  rates?: Partial<Record<FeeKind, string>>;
+  /** Amount above which a fee needs a second person to approve it. */
+  approval_limit?: string;
+}
+
+export interface FeeHistoryEntry {
+  at: string;
+  user: string;
+  action: string;
+  detail?: string;
 }
 
 export interface FeeLogItem extends BaseEntity {
-  type: 'booking' | 'bl' | 'manifest' | 'cancel';
+  /** Fee register number, e.g. FEE-ALX-2026-00001. */
+  no?: string;
+  type: FeeKind | LegacyFeeType;
+  /** Display reference of the main document (booking / B/L no. or voyage). */
   target: string;
+  booking_id?: string;
+  bl_id?: string;
+  /** Manifest voyage key "Vessel / Voyage". */
+  voyage_key?: string;
+  ref_id?: string;
+  /** Bill-to party. */
+  customer?: string;
+  /** What was amended. */
+  field?: string;
+  old_value?: string;
+  new_value?: string;
+  requested_by?: string;
+  requested_on?: string;
   reason?: string;
+  timing?: FeeTiming;
+  qty?: number;
+  /** Unit amount suggested by the tariff when the fee was recorded. */
+  tariff_amount?: string;
+  tariff_source?: string;
+  override_reason?: string;
+  /** Unit amount charged. */
   fee: string;
   currency: string;
+  taxable?: boolean;
+  tax_rate?: string;
+  subtotal?: string;
+  tax?: string;
+  total?: string;
+  approval?: 'pending' | 'approved' | 'rejected';
+  approved_by?: string;
+  approved_at?: string;
   waived: boolean;
+  waive_reason?: string;
+  /** Linked invoice number and id once billed. */
   invoice?: string;
+  invoice_id?: string;
+  /** Linked Nafeza ACID amendment (AcidRecord.amendments[].id). */
+  acid_amend_id?: string;
+  notes?: string;
   removed?: string;
   by: string;
+  updated_at?: string;
+  updated_by?: string;
+  hist?: FeeHistoryEntry[];
 }
 
 export interface EmployeeDoc extends BaseEntity {
