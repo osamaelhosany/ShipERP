@@ -59,6 +59,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('48.50');
   const [taxable, setTaxable] = useState(false);
+  const [docTitle, setDocTitle] = useState<'invoice' | 'statement'>('invoice');
   const [taxRate, setTaxRate] = useState('14');
   const [lines, setLines] = useState<InvoiceLine[]>([
     { desc: 'Ocean Freight 1 x 40HC', qty: 1, unit: '1750.00', tx: false },
@@ -95,6 +96,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setCurrency(inv.currency);
     setRate(inv.rate || String(getRateOf(inv.currency, db.rates || [])) || '1');
     setTaxable(!!inv.taxable);
+    setDocTitle(inv.doc_title || 'invoice');
     setTaxRate(String(inv.tax_rate ?? 14));
     setLines(
       inv.lines || [
@@ -195,6 +197,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           rate,
           taxable,
           tax_rate: taxRate,
+          doc_title: docTitle,
           lines: validLines,
           subtotal: fromMinor(totals.sub),
           tax: fromMinor(totals.tax),
@@ -216,6 +219,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
         rate,
         taxable,
         tax_rate: taxRate,
+        doc_title: docTitle,
         lines: validLines,
         subtotal: fromMinor(totals.sub),
         tax: fromMinor(totals.tax),
@@ -358,6 +362,18 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 onChange={(e) => setRate(e.target.value)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
               />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Print as</label>
+              <select
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value as 'invoice' | 'statement')}
+                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
+              >
+                <option value="invoice">Invoice</option>
+                <option value="statement">Statement</option>
+              </select>
             </div>
 
             <div>

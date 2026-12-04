@@ -233,7 +233,7 @@ export default function App() {
     if (!db) return;
     const booking = db.bookings.find((b) => b.id === inv.booking_id);
     setPrintDoc({
-      title: `Commercial Tax Invoice — ${inv.no}`,
+      title: `${inv.doc_title === 'statement' ? 'Statement' : 'Commercial Tax Invoice'} — ${inv.no}`,
       content: (
         <InvoiceDoc
           invoice={inv}
@@ -525,7 +525,7 @@ export default function App() {
           )}
 
           {currentView === 'receipts' && (
-            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
           )}
 
           {(['banks', 'bankrec', 'cheques', 'banktx', 'bankstmt'] as ViewKey[]).includes(currentView) && (

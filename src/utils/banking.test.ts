@@ -75,3 +75,32 @@ test('reconciliation locks only when the statement agrees, and can be undone', (
   db = undoReconciliation(db, 'nbe', 'u');
   assert.equal(reconPostings(db, 'nbe', '2026-12-31').filter((p) => p.rec).length, 0);
 });
+
+test('cheque book serials, withdrawal cheque for cash, FIFO vendor cheque, cancel keeps the serial', async () => {
+  const { addChequeBook, nextChequeSerial, spoilChequeLeaf } = await import('./banking');
+  let db = addChequeBook(mkDb(), { bank_acct: 'nbe', first: '000101', last: '000103' }, 'u');
+  assert.equal(nextChequeSerial(db, 'nbe')!.serial, '000101');
+  assert.throws(() => addChequeBook(db, { bank_acct: 'nbe', first: '000103', last: '000110' }, 'u'));
+  const w = issueCheque(db, { purpose: 'withdrawal', bank_acct: 'nbe', counter_acct: 'cash', amount: '3000', issue_date: '2026-12-01', due_date: '2026-12-01', cashed_now: true }, 'u');
+  db = w.db;
+  assert.equal(w.cheque.cheque_no, '000101');
+  assert.equal(w.cheque.status, 'presented');
+  assert.equal(accountBalance(db, db.acct!.find((a) => a.id === 'cash')!).closingFc, 800000);
+  assert.equal(accountBalance(db, db.acct!.find((a) => a.id === 'nbe')!).closingFc, 9700000);
+  const v = issueCheque(db, { purpose: 'vendor', bank_acct: 'nbe', vendor: { id: 'v1', name: 'ACT' }, amount: '500', issue_date: '2026-12-02', due_date: '2026-12-10', auto_allocate: true }, 'u');
+  db = syncBills(v.db, 'u').db;
+  assert.equal(v.cheque.cheque_no, '000102');
+  assert.equal(db.bills![0].status, 'paid');
+  db = syncBills(cancelCheque(db, v.cheque.id, 'error', 'u'), 'u').db;
+  assert.equal(billOpen(db, db.bills![0]), 50000);
+  assert.equal(db.cheques!.find((c) => c.cheque_no === '000102')!.status, 'cancelled');
+  db = spoilChequeLeaf(db, 'nbe', 'torn', 'u', '2026-12-03');
+  assert.equal(nextChequeSerial(db, 'nbe'), null);
+  assert.throws(() => issueCheque(db, { purpose: 'other', bank_acct: 'nbe', counter_acct: 'cash', payee: 'X', amount: '1', issue_date: '2026-12-03', due_date: '' }, 'u'));
+});
+
+test('received cheque with automatic allocation to the oldest open invoice', () => {
+  let { db } = receiveCheque(mkDb(), { party, cheque_no: '9', bank_name: 'QNB', currency: 'EGP', amount: '400', issue_date: '2026-12-01', due_date: '2026-12-01', auto_allocate: true }, 'u');
+  db = syncInvoices(db, 'u').db;
+  assert.equal(invoiceOpen(db, db.invoices[0]), 60000);
+});

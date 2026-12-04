@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { X, Printer } from 'lucide-react';
 
 interface PrintModalProps {
@@ -14,11 +14,34 @@ export const PrintModal: React.FC<PrintModalProps> = ({
   title = 'Document Preview',
   children,
 }) => {
+  // A4 finance documents print at true scale: A4 paper, no browser margins (the sheet has its own).
+  useEffect(() => {
+    if (!isOpen) return;
+    let style: HTMLStyleElement | null = null;
+    const before = () => {
+      if (!document.querySelector('.print-dialog .a4-sheet')) return;
+      style = document.createElement('style');
+      style.textContent = '@page { size: A4 portrait; margin: 0; }';
+      document.head.appendChild(style);
+    };
+    const after = () => {
+      style?.remove();
+      style = null;
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
+    };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-5xl bg-[var(--sf)] border border-[var(--ln)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+    <div className="print-host fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm overflow-y-auto">
+      <div className="print-host-box relative w-full max-w-5xl bg-[var(--sf)] border border-[var(--ln)] rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Modal Top Bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-[var(--ln)] bg-[var(--sf)] shrink-0 noprint">
           <div className="flex items-center gap-2">

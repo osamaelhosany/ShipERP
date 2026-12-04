@@ -123,6 +123,9 @@ export const SYSTEM_ACCOUNTS: SysDef[] = [
   { key: 'revenue', code: '4110', name: 'Freight & shipping revenue', type: 'revenue', description: 'Ocean freight, local charges and fees invoiced' },
   { key: 'fx', code: '4900', name: 'FX gains / losses', type: 'revenue', description: 'Realised exchange differences on settlements' },
   { key: 'cogs', code: '5110', name: 'Direct voyage costs', type: 'cogs', description: 'Terminal, stevedoring, haulage and slot costs' },
+  { key: 'accum_dep', code: '1690', name: 'Accumulated depreciation', type: 'fixed_assets', description: 'Contra asset: depreciation charged to date (credit balance)' },
+  { key: 'asset_disposal', code: '4910', name: 'Gain / loss on disposal of assets', type: 'revenue', description: 'Difference between disposal proceeds and net book value' },
+  { key: 'depreciation', code: '6200', name: 'Depreciation expense', type: 'expenses', description: 'Periodic depreciation of fixed assets' },
   { key: 'expenses', code: '6110', name: 'General & administrative expenses', type: 'expenses', description: 'Office, salaries and general overheads' },
   { key: 'bank_charges', code: '6120', name: 'Bank charges', type: 'expenses', description: 'Bank fees and commissions' },
 ];
@@ -323,6 +326,8 @@ const SOURCE_PREFIX: Record<JournalSource, string> = {
   treasury: 'TV',
   bank: 'BV',
   cheque: 'CQ',
+  asset: 'FA',
+  depreciation: 'DP',
   reversal: 'RJ',
 };
 

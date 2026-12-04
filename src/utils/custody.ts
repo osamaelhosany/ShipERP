@@ -16,7 +16,10 @@ export function custodyAccount(db: ShipERPDatabase) {
 }
 
 export function custodySettled(c: Custody): number {
-  return c.settlements.filter((s) => !s.void).reduce((n, s) => n + toMinor(s.amount) + toMinor(s.tax || 0), 0);
+  const live = c.settlements.filter((s) => !s.void);
+  const used = live.filter((s) => s.kind !== 'excess').reduce((n, s) => n + toMinor(s.amount) + toMinor(s.tax || 0), 0);
+  const excess = live.filter((s) => s.kind === 'excess').reduce((n, s) => n + toMinor(s.amount), 0);
+  return used - excess;
 }
 
 export function custodyOpen(c: Custody): number {
@@ -138,7 +141,8 @@ export function voidSettlement(db: ShipERPDatabase, custodyId: string, settlemen
     ...next,
     custodies: (next.custodies || []).map((x) => {
       if (x.id !== c.id) return x;
-      const upd = { ...x, settlements: x.settlements.map((y) => (y.id === s.id ? { ...y, void: true } : y)) };
+      // One settlement entry can carry several receipts plus the excess / returned cash: void them together.
+      const upd = { ...x, settlements: x.settlements.map((y) => (y.id === s.id || (s.journal_id && y.journal_id === s.journal_id) ? { ...y, void: true } : y)) };
       return { ...upd, status: custodyOpen(upd) <= 0 ? ('settled' as const) : ('open' as const) };
     }),
   };
@@ -170,3 +174,66 @@ export function custodyByEmployee(db: ShipERPDatabase, asOf: string) {
 }
 
 export const CUSTODY_BASE = BASE_CCY;
+
+export interface SettlementExpense {
+  acct: string;
+  amount: string;
+  tax?: string;
+  desc: string;
+  receipt_no?: string;
+}
+
+export interface FullSettleInput {
+  date: string;
+  expenses: SettlementExpense[];
+  /** Cash box or bank used for the difference: pays the employee the excess, or receives the unspent rest. */
+  money_acct?: string;
+  /** Close the custody: return any unspent rest. When false, the rest stays open on the custody. */
+  close: boolean;
+}
+
+/**
+ * Settles a custody with its expense receipts in one entry.
+ * Expenses above the open balance are paid to the employee from `money_acct`;
+ * when closing, the unspent rest is returned into `money_acct`.
+ */
+export function settleCustodyFull(db: ShipERPDatabase, custodyId: string, input: FullSettleInput, user: string): { db: ShipERPDatabase; excess: number; returned: number } {
+  const c = (db.custodies || []).find((x) => x.id === custodyId);
+  if (!c || c.status !== 'open') throw new LedgerError('Custody not found or already settled.');
+  const open = custodyOpen(c);
+  const exps = input.expenses.filter((e) => toMinor(e.amount) > 0 || toMinor(e.tax || 0) > 0);
+  for (const e of exps) if (!(db.acct || []).some((a) => a.id === e.acct)) throw new LedgerError('Choose an expense account for every receipt.');
+  const spent = exps.reduce((s, e) => s + toMinor(e.amount) + toMinor(e.tax || 0), 0);
+  const excess = Math.max(0, spent - open);
+  const rest = input.close ? Math.max(0, open - spent) : 0;
+  if (!spent && !rest) throw new LedgerError('Add the expense receipts, or close the custody to return the cash.');
+  const money = input.money_acct ? (db.acct || []).find((a) => a.id === input.money_acct) : undefined;
+  if ((excess || rest) && !money) throw new LedgerError(excess ? 'Choose the cash box or bank paying the employee the difference.' : 'Choose the cash box or bank receiving the returned cash.');
+  const rate = parseFloat(c.rate) || fxRate(db, c.currency, input.date) || 1;
+  const party = { party_kind: 'employee' as const, party_id: c.emp_id, party_name: c.emp_name };
+  const lines: LineInput[] = [];
+  const vat = sysAccount(db, 'vat_in');
+  for (const e of exps) {
+    const memo = `${e.desc || 'Expense'}${e.receipt_no ? ` (receipt ${e.receipt_no})` : ''}`;
+    if (toMinor(e.amount)) lines.push({ acct: e.acct, amount: e.amount, currency: c.currency, rate, side: 'debit', memo });
+    if (toMinor(e.tax || 0)) {
+      if (!vat) throw new LedgerError('VAT input account is missing.');
+      lines.push({ acct: vat.id, amount: e.tax!, currency: c.currency, rate, side: 'debit', memo: `VAT ${memo}` });
+    }
+  }
+  const toCustody = Math.min(spent, open) + rest;
+  if (toCustody) lines.push({ acct: custodyAccount(db).id, amount: fromMinor(toCustody), currency: c.currency, rate, side: 'credit', ...party, memo: `Settlement ${c.no}` });
+  const conv = (minor: number) => (money!.currency === c.currency ? fromMinor(minor) : fromMinor(Math.round((minor * rate) / (fxRate(db, money!.currency, input.date) || 1))));
+  if (excess) lines.push({ acct: money!.id, amount: conv(excess), side: 'credit', memo: `Excess paid to ${c.emp_name}` });
+  if (rest) lines.push({ acct: money!.id, amount: conv(rest), side: 'debit', memo: `Unspent cash returned by ${c.emp_name}` });
+  const { db: next, entry } = postEntry(db, { date: input.date, memo: `Custody ${c.no} settlement - ${c.emp_name}`, source: 'custody', source_id: c.id, source_no: c.no, ref_id: c.ref_id, branch_id: c.branch_id, lines }, user);
+  const settlements: CustodySettlement[] = exps.map((e) => ({ id: newId(), date: input.date, kind: 'expense', acct: e.acct, amount: fromMinor(toMinor(e.amount)), tax: toMinor(e.tax || 0) ? fromMinor(toMinor(e.tax)) : undefined, desc: e.desc, receipt_no: e.receipt_no, journal_id: entry.id, by: user }));
+  if (rest) settlements.push({ id: newId(), date: input.date, kind: 'return', acct: money!.id, amount: fromMinor(rest), desc: 'Unspent cash returned', journal_id: entry.id, by: user });
+  if (excess) settlements.push({ id: newId(), date: input.date, kind: 'excess', acct: money!.id, amount: fromMinor(excess), desc: 'Excess spent, paid to employee', journal_id: entry.id, by: user });
+  const custodies = (next.custodies || []).map((x) => {
+    if (x.id !== c.id) return x;
+    const upd = { ...x, settlements: [...x.settlements, ...settlements] };
+    return { ...upd, status: input.close || custodyOpen(upd) <= 0 ? ('settled' as const) : ('open' as const) };
+  });
+  return { db: { ...next, custodies }, excess, returned: rest };
+}
