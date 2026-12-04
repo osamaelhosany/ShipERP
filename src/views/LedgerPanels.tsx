@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { AccountItem, JournalEntry, ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import {
@@ -315,11 +316,11 @@ export const ChartOfAccountsPanel: React.FC<LedgerPanelProps> = ({ db, user, sel
             </label>
             <label className={labelCls}>
               Currency
-              <select value={draft.currency} onChange={(e) => set('currency', e.target.value)} className={inputCls} disabled={editingHasPostings}>
+              <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={draft.currency} onChange={(qv) => set('currency', qv)} className={inputCls} disabled={editingHasPostings}>
                 {currencies.map((c) => (
                   <option key={c}>{c}</option>
                 ))}
-              </select>
+              </QuickSelect>
             </label>
             <label className={labelCls}>
               Opening balance ({accountTypeMeta(draft.type).cls === 'asset' || accountTypeMeta(draft.type).cls === 'expense' ? 'debit' : 'credit'})
@@ -603,12 +604,12 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
             </label>
             <label className={labelCls}>
               Reference
-              <select value={refId} onChange={(e) => setRefId(e.target.value)} className={inputCls}>
+              <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={refId} onChange={(qv) => setRefId(qv)} className={inputCls}>
                 <option value="">None</option>
                 {(db.refs || []).map((r) => (
                   <option key={r.id} value={r.id}>{r.no}</option>
                 ))}
-              </select>
+              </QuickSelect>
             </label>
           </div>
           <table className="w-full text-xs">
@@ -628,7 +629,7 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
                 return (
                   <tr key={l.key}>
                     <td className="py-1 pr-2">
-                      <select value={l.acct} onChange={(e) => updateLine(l.key, { acct: e.target.value })} className={`${inputCls} mt-0`}>
+                      <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts' }} value={l.acct} onChange={(qv) => updateLine(l.key, { acct: qv })} className={`${inputCls} mt-0`}>
                         <option value="">Select account…</option>
                         {ACCOUNT_TYPES.map((t) => {
                           const list = accounts.filter((a) => normalizeAccountType(a.type, a) === t.value);
@@ -640,7 +641,7 @@ export const JournalPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
                             </optgroup>
                           ) : null;
                         })}
-                      </select>
+                      </QuickSelect>
                     </td>
                     <td className="py-1 pr-2">
                       <input value={l.memo} onChange={(e) => updateLine(l.key, { memo: e.target.value })} className={`${inputCls} mt-0`} />

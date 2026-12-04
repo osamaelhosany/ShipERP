@@ -1,4 +1,6 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
+import { departmentNames } from '../utils/masterData';
 import { EmpCommission, Employee, EmployeeDoc, KpiRecord, ShipERPDatabase, User } from '../types/erp';
 import { getBranchCode, logAudit, nowIso, seq, uid } from '../services/db';
 import { fromMinor, toMinor } from '../utils/calculations';
@@ -6,7 +8,6 @@ import { LedgerError, isMoneyAccount } from '../utils/ledger';
 import { COMMISSION_BASIS_LABELS } from '../utils/refProfit';
 import {
   COMMISSION_STATUS_LABELS,
-  DEPARTMENTS,
   EMP_DOC_TYPES,
   EMP_STATUS,
   EMP_TYPES,
@@ -140,7 +141,7 @@ const EmployeesPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSav
   const now = today();
   const in30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
 
-  const deptOptions = useMemo(() => [...new Set([...DEPARTMENTS, ...emps.map((e) => e.dept).filter((d): d is string => !!d)])], [emps]);
+  const deptOptions = useMemo(() => departmentNames(db), [db]);
   const currencies = useMemo(() => [...new Set(['EGP', 'USD', 'EUR', ...(db.rates || []).map((r) => r.code)])], [db.rates]);
   const branchName = (id?: string) => db.branches.find((b) => b.id === id)?.name || '—';
   const userOf = (id?: string) => db.users.find((u) => u.id === id);
@@ -312,10 +313,10 @@ const EmployeesPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSav
           </Section>
           <Section title="Employment">
             <label className={labelCls}>Employee code<input className={`${inputCls} font-mono`} value={f.no || 'Assigned on save'} disabled /></label>
-            <label className={labelCls}>Department *<select className={inputCls} value={f.dept || ''} onChange={set('dept')}>{deptOptions.map((d) => <option key={d}>{d}</option>)}</select></label>
+            <label className={labelCls}>Department *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'departments' }} className={inputCls} value={f.dept || ''} onChange={(v) => set('dept')({ target: { value: v } })}>{deptOptions.map((d) => <option key={d}>{d}</option>)}</QuickSelect></label>
             <label className={labelCls}>Job title *<input className={inputCls} value={f.title || ''} onChange={set('title')} placeholder="e.g. Documentation officer" list="hr-titles" /></label>
             <label className={labelCls}>Branch<select className={inputCls} value={f.branch_id || ''} onChange={set('branch_id')}>{branches.map((b) => <option key={b.id} value={b.id}>{b.code} · {b.name}</option>)}</select></label>
-            <label className={labelCls}>Reports to<select className={inputCls} value={f.manager || ''} onChange={set('manager')}><option value="">—</option>{emps.filter((e) => e.id !== editing && e.status !== 'terminated').map((e) => <option key={e.id} value={e.id}>{e.no} {e.name}</option>)}</select></label>
+            <label className={labelCls}>Reports to<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'employees' }} className={inputCls} value={f.manager || ''} onChange={(v) => set('manager')({ target: { value: v } })}><option value="">—</option>{emps.filter((e) => e.id !== editing && e.status !== 'terminated').map((e) => <option key={e.id} value={e.id}>{e.no} {e.name}</option>)}</QuickSelect></label>
             <label className={labelCls}>Hire date *<DateInput className={inputCls} value={f.hire_date || ''} onChange={set('hire_date')} /></label>
             <label className={labelCls}>Employment type<select className={inputCls} value={f.emp_type || ''} onChange={set('emp_type')}>{EMP_TYPES.map((t) => <option key={t}>{t}</option>)}</select></label>
             <label className={labelCls}>Contract end<DateInput className={inputCls} value={f.contract_end || ''} onChange={set('contract_end')} /></label>
@@ -329,7 +330,7 @@ const EmployeesPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSav
           <Section title="Pay & statutory">
             <label className={labelCls}>Basic salary / month<input type="number" step="0.01" min="0" className={`${inputCls} font-mono`} value={f.salary || ''} onChange={set('salary')} /></label>
             <label className={labelCls}>Allowances / month<input type="number" step="0.01" min="0" className={`${inputCls} font-mono`} value={f.allowances || ''} onChange={set('allowances')} placeholder="Transport, housing, mobile" /></label>
-            <label className={labelCls}>Currency<select className={inputCls} value={f.currency || 'EGP'} onChange={set('currency')}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} className={inputCls} value={f.currency || 'EGP'} onChange={(v) => set('currency')({ target: { value: v } })}>{currencies.map((c) => <option key={c}>{c}</option>)}</QuickSelect></label>
             <label className={labelCls}>Paid by<select className={inputCls} value={f.pay_method || 'bank'} onChange={set('pay_method')}><option value="bank">Bank transfer</option><option value="cash">Cash</option></select></label>
             <label className={labelCls}>Bank<input className={inputCls} value={f.bank_name || ''} onChange={set('bank_name')} /></label>
             <label className={labelCls}>Account no. / IBAN<input className={`${inputCls} font-mono`} value={f.iban || ''} onChange={set('iban')} placeholder="EG.." /></label>
@@ -474,7 +475,7 @@ const KpiPanel: React.FC<HrViewProps> = ({ db, user, onSaveDb, onNotify }) => {
   const canEdit = canEditHr(user);
   const kpis = db.kpis || [];
   const emps = (db.emps || []).filter((e) => e.status !== 'terminated');
-  const depts = useMemo(() => [...new Set([...DEPARTMENTS, ...(db.emps || []).map((e) => e.dept).filter((d): d is string => !!d)])], [db.emps]);
+  const depts = useMemo(() => departmentNames(db), [db]);
   const [editing, setEditing] = useState<string | 'new' | null>(null);
   const [f, setF] = useState<KpiForm>(blankKpi());
   const [errors, setErrors] = useState<string[]>([]);
@@ -591,9 +592,9 @@ const KpiPanel: React.FC<HrViewProps> = ({ db, user, onSaveDb, onNotify }) => {
               <select className={inputCls} value={f.owner_kind} onChange={(e) => setF({ ...f, owner_kind: e.target.value as KpiForm['owner_kind'] })}><option value="employee">Employee</option><option value="department">Department</option></select>
             </label>
             {f.owner_kind === 'employee' ? (
-              <label className={labelCls}>Employee *<select className={inputCls} value={f.emp_id || ''} onChange={(e) => setF({ ...f, emp_id: e.target.value })}><option value="">Select…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.no} {e.name} · {e.dept}</option>)}</select></label>
+              <label className={labelCls}>Employee *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'employees' }} className={inputCls} value={f.emp_id || ''} onChange={(qv) => setF({ ...f, emp_id: qv })}><option value="">Select…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.no} {e.name} · {e.dept}</option>)}</QuickSelect></label>
             ) : (
-              <label className={labelCls}>Department *<select className={inputCls} value={f.dept || ''} onChange={(e) => setF({ ...f, dept: e.target.value })}>{depts.map((d) => <option key={d}>{d}</option>)}</select></label>
+              <label className={labelCls}>Department *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'departments' }} className={inputCls} value={f.dept || ''} onChange={(qv) => setF({ ...f, dept: qv })}>{depts.map((d) => <option key={d}>{d}</option>)}</QuickSelect></label>
             )}
             <label className={labelCls}>Period type<select className={inputCls} value={f.period_type} onChange={(e) => { const t = e.target.value as KpiForm['period_type']; setF({ ...f, period_type: t, period: currentPeriod(t) }); }}>{PERIOD_TYPES.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}</select></label>
             <label className={labelCls}>Period *<PeriodInput type={f.period_type} value={f.period} onChange={(v) => setF({ ...f, period: v })} /></label>
@@ -816,13 +817,13 @@ const CommissionsPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onS
           </div>
           {error && <div className="p-3 rounded-lg border border-rose-500/40 bg-rose-500/10 text-xs text-rose-500">{error}</div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <label className={labelCls}>Employee *<select className={inputCls} value={f.emp_id} onChange={(e) => setF({ ...f, emp_id: e.target.value })}><option value="">Select…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.no} {e.name} · {e.dept}</option>)}</select></label>
+            <label className={labelCls}>Employee *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'employees' }} className={inputCls} value={f.emp_id} onChange={(qv) => setF({ ...f, emp_id: qv })}><option value="">Select…</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.no} {e.name} · {e.dept}</option>)}</QuickSelect></label>
             <label className={labelCls}>Period *<input type="month" className={inputCls} value={f.period} onChange={(e) => setF({ ...f, period: e.target.value })} /></label>
             <label className={labelCls}>Accrual date *<DateInput className={inputCls} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></label>
             <label className={labelCls}>Basis<select className={inputCls} value={f.basis} onChange={(e) => setF({ ...f, basis: e.target.value as ComForm['basis'] })}>{Object.entries(COMMISSION_BASIS_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label className={labelCls}>{f.basis === 'fixed' ? 'Amount *' : 'Rate % *'}<input type="number" step="0.01" min="0" className={`${inputCls} font-mono`} value={f.value} onChange={(e) => setF({ ...f, value: e.target.value })} /></label>
-            {(f.basis === 'fixed' || !f.ref_id) && <label className={labelCls}>Currency<select className={inputCls} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>}
-            <label className={labelCls}>Reference (optional)<select className={inputCls} value={f.ref_id} onChange={(e) => setF({ ...f, ref_id: e.target.value, booking_id: '' })}><option value="">No reference</option>{refs.map((r) => <option key={r.id} value={r.id}>{r.no} · {r.name} · {r.customer}</option>)}</select></label>
+            {(f.basis === 'fixed' || !f.ref_id) && <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} className={inputCls} value={f.currency} onChange={(qv) => setF({ ...f, currency: qv })}>{currencies.map((c) => <option key={c}>{c}</option>)}</QuickSelect></label>}
+            <label className={labelCls}>Reference (optional)<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} className={inputCls} value={f.ref_id} onChange={(qv) => setF({ ...f, ref_id: qv, booking_id: '' })}><option value="">No reference</option>{refs.map((r) => <option key={r.id} value={r.id}>{r.no} · {r.name} · {r.customer}</option>)}</QuickSelect></label>
             {f.ref_id && <label className={labelCls}>Booking (optional)<select className={inputCls} value={f.booking_id} onChange={(e) => setF({ ...f, booking_id: e.target.value })}><option value="">Whole reference</option>{refBookings.map((b) => <option key={b.id} value={b.id}>{b.no}</option>)}</select></label>}
             {f.basis !== 'fixed' && !f.ref_id && <label className={labelCls}>Base amount *<input type="number" step="0.01" min="0" className={`${inputCls} font-mono`} value={f.base_amount} onChange={(e) => setF({ ...f, base_amount: e.target.value })} placeholder="Freight / revenue / profit" /></label>}
             <label className={`${labelCls} sm:col-span-2`}>Notes<input className={inputCls} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
@@ -905,7 +906,7 @@ const CommissionsPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onS
                       <td colSpan={10} className="px-3 pb-3">
                         <div className="p-3 rounded-lg border border-[var(--ln)] bg-[var(--ln)]/10 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
                           <label className={labelCls}>Payment date<DateInput className={inputCls} value={pay.date} onChange={(e) => setPay({ ...pay, date: e.target.value })} /></label>
-                          <label className={`${labelCls} sm:col-span-2`}>Pay from (bank / cash)<select className={inputCls} value={pay.acct} onChange={(e) => setPay({ ...pay, acct: e.target.value })}><option value="">Select…</option>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+                          <label className={`${labelCls} sm:col-span-2`}>Pay from (bank / cash)<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} className={inputCls} value={pay.acct} onChange={(qv) => setPay({ ...pay, acct: qv })}><option value="">Select…</option>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
                           <button type="button" onClick={() => doPay(c)} className={btnPrimary}>Post payment {c.currency} {c.amount}</button>
                         </div>
                       </td>

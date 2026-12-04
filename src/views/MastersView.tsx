@@ -10,7 +10,7 @@ import {
   draftFrom,
   emptyDraft,
   fieldOptions,
-  finaliseDraft,
+  saveDraft,
   getCategory,
   isActive,
   removeItem,
@@ -99,9 +99,7 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
       setShowErrors(true);
       return;
     }
-    const item = finaliseDraft(category, draft, editingItem, user.email);
-    const next = upsertItem(db, category, item);
-    logAudit(next, `masters.${category.key}.${editingItem ? 'updated' : 'added'}`, category.optionLabel(item), user.email);
+    const { db: next, item } = saveDraft(db, category, draft, editingItem, user.email);
     onSaveDb(next);
     onNotify?.(`${category.optionLabel(item)} ${editingItem ? 'updated' : 'added'}.`);
     resetForm();
@@ -204,6 +202,7 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
               return r.acc.code!;
             }}
           />
+          {showErrors && v.errors._form && <div className="text-xs font-semibold text-[var(--rd)]">{v.errors._form}</div>}
           <MasterWarnings warnings={v.warnings} />
           {editingItem && editingUses.length > 0 && (
             <div className="flex items-start gap-2 p-2.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-xs text-[var(--mut)]">

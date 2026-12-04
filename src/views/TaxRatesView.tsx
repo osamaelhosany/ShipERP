@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { TaxRate } from '../types/erp';
 import { TAX_KINDS, checkTaxRate, ratesOn } from '../utils/taxRates';
 import { fmtDate } from '../utils/dates';
@@ -80,7 +81,7 @@ export const TaxRatesView: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, o
             <label className={labelCls}>Rate % *<input type="number" step="0.01" min="0" max="100" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Applies from *<DateInput value={f.from} onChange={(e) => setF({ ...f, from: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Applies until<DateInput value={f.to || ''} onChange={(e) => setF({ ...f, to: e.target.value })} className={inputCls} placeholder="open" /></label>
-            <label className={labelCls}>Ledger account<select value={f.acct_code || ''} onChange={(e) => setF({ ...f, acct_code: e.target.value })} className={inputCls}><option value="">—</option>{taxAccts.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</select></label>
+            <label className={labelCls}>Ledger account<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts', initial: { type: 'liabilities' }, value: (a) => String(a.code) }} value={f.acct_code || ''} onChange={(qv) => setF({ ...f, acct_code: qv })} className={inputCls}><option value="">—</option>{taxAccts.map((a) => <option key={a.id} value={a.code}>{a.code} {a.name}</option>)}</QuickSelect></label>
             <label className={labelCls}>Notes<input value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} className={inputCls} placeholder="Law / decree reference" /></label>
           </div>
           <div className="flex flex-wrap gap-4 text-xs text-[var(--ink)]">

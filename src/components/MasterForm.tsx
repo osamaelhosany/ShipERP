@@ -6,13 +6,11 @@ import {
   MasterCategory,
   emptyDraft,
   fieldOptions,
-  finaliseDraft,
+  saveDraft,
   getCategory,
   masterOptions,
-  upsertItem,
   validateDraft,
 } from '../utils/masterData';
-import { logAudit } from '../services/db';
 import { accountTypeMeta, createAccount, normalizeAccountType } from '../utils/ledger';
 import { ChartAccountType } from '../types/erp';
 import { DateInput } from './DateInput';
@@ -216,9 +214,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
       setShowErrors(true);
       return;
     }
-    const item = finaliseDraft(category, draft, undefined, user.email);
-    const next = upsertItem(cur, category, item);
-    logAudit(next, `masters.${category.key}.added`, category.optionLabel(item), user.email);
+    const { db: next, item } = saveDraft(cur, category, draft, undefined, user.email);
     onSaveDb(next);
     onNotify?.(`New ${category.singular} added: ${category.optionLabel(item)}`);
     onCreated(item, category.optionValue(item));
@@ -252,6 +248,7 @@ export const QuickAddModal: React.FC<QuickAddModalProps> = ({
             hideStatus
             onCreateAccount={onCreateAccount}
           />
+          {showErrors && v.errors._form && <div className="text-xs font-semibold text-[var(--rd)]">{v.errors._form}</div>}
           <MasterWarnings warnings={v.warnings} />
         </div>
         <div className="flex justify-end gap-2 px-5 py-3 border-t border-[var(--ln)]">
@@ -288,6 +285,8 @@ interface MasterSelectProps {
   /** Override labels/values (e.g. legacy lists); defaults to the category's own options. */
   options?: Array<{ value: string; label: string }>;
   disabled?: boolean;
+  /** Prefilled values for the quick-add form. */
+  initial?: Record<string, string>;
 }
 
 /** A <select> fed from a master-data category, with a "+ Add new…" entry that opens a quick-add form. */
@@ -304,6 +303,7 @@ export const MasterSelect: React.FC<MasterSelectProps> = ({
   emptyLabel,
   options,
   disabled,
+  initial,
 }) => {
   const [adding, setAdding] = useState(false);
   const cat = getCategory(category);
@@ -332,6 +332,7 @@ export const MasterSelect: React.FC<MasterSelectProps> = ({
           db={db}
           user={user}
           categoryKey={category}
+          initial={initial}
           onSaveDb={onSaveDb}
           onNotify={onNotify}
           onClose={() => setAdding(false)}
@@ -382,6 +383,80 @@ export const QuickAddButton: React.FC<{
           onCreated={(_item, v) => {
             setOpen(false);
             onCreated(v);
+          }}
+        />
+      )}
+    </>
+  );
+};
+
+/* ------------------------------------------- any <select> + "+ Add new" choices */
+
+export interface QuickAddSpec {
+  /** Master-data category the new item is saved to. */
+  category: string;
+  /** Prefilled values, e.g. { type: 'cash', currency: 'USD' }. */
+  initial?: Record<string, string>;
+  /** Value to select once created; defaults to the category's own option value. */
+  value?: (item: MasterGenericItem) => string;
+  /** Option text; defaults to "+ Add new <singular>…". */
+  label?: string;
+}
+
+interface QuickSelectProps extends Omit<React.SelectHTMLAttributes<HTMLSelectElement>, 'onChange' | 'value'> {
+  db: ShipERPDatabase;
+  user: User;
+  onSaveDb: (db: ShipERPDatabase) => void;
+  onNotify?: (msg: string) => void;
+  value: string;
+  onChange: (value: string, created?: MasterGenericItem) => void;
+  add: QuickAddSpec | QuickAddSpec[];
+  children?: React.ReactNode;
+}
+
+const QUICK = '__quick_add__:';
+
+/**
+ * Drop-in replacement for a <select> whose options come from master data: keeps the
+ * screen's own options (children) and adds "+ Add new…" entries that open the
+ * All categories form and select the new item.
+ */
+export const QuickSelect: React.FC<QuickSelectProps> = ({ db, user, onSaveDb, onNotify, value, onChange, add, children, ...rest }) => {
+  const specs = (Array.isArray(add) ? add : [add]).filter((a) => getCategory(a.category));
+  const [open, setOpen] = useState<number | null>(null);
+  const canAdd = user.role !== 'viewer';
+  const spec = open != null ? specs[open] : undefined;
+  return (
+    <>
+      <select
+        {...rest}
+        value={value}
+        onChange={(e) => {
+          const v = e.target.value;
+          if (v.startsWith(QUICK)) setOpen(Number(v.slice(QUICK.length)));
+          else onChange(v);
+        }}
+      >
+        {children}
+        {canAdd &&
+          specs.map((a, i) => (
+            <option key={`${QUICK}${i}`} value={`${QUICK}${i}`}>
+              {a.label || `+ Add new ${getCategory(a.category)!.singular}…`}
+            </option>
+          ))}
+      </select>
+      {spec && (
+        <QuickAddModal
+          db={db}
+          user={user}
+          categoryKey={spec.category}
+          initial={spec.initial}
+          onSaveDb={onSaveDb}
+          onNotify={onNotify}
+          onClose={() => setOpen(null)}
+          onCreated={(item, v) => {
+            setOpen(null);
+            onChange(spec.value ? spec.value(item) : v, item);
           }}
         />
       )}

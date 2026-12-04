@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { Check, Download, Lock, Pencil, Plus, Printer, Trash2, X } from 'lucide-react';
 import { fmtMoney } from '../utils/ledger';
 import { TreasuryRowInput, dayBookCsv, deleteTreasuryRow, editTreasuryRow, isCashBox, postTreasuryRow, treasuryCurrencies, treasuryDayBook, treasuryRowInput } from '../utils/treasury';
@@ -158,20 +159,20 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
     return (
       <>
         <td className={cell}><DateInput value={v.date} onChange={(e) => set({ ...v, date: e.target.value })} className={gridInput} /></td>
-        <td className={cell}><select value={v.employee} onChange={(e) => set({ ...v, employee: e.target.value })} className={gridInput}><option value="">—</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</select></td>
+        <td className={cell}><QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'employees' }} value={v.employee} onChange={(qv) => set({ ...v, employee: qv })} className={gridInput}><option value="">—</option>{emps.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}</QuickSelect></td>
         <td className={cell}>
-          <select value={v.party} onChange={(e) => set({ ...v, party: e.target.value })} className={gridInput}>
+          <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'customers', value: (c) => `client|${c.name}`, label: '+ Add new client…' }, { category: 'agents', value: (a) => `agent|${a.id}` }]} value={v.party} onChange={(qv) => set({ ...v, party: qv })} className={gridInput}>
             <option value="">—</option>
             {(['client', 'agent'] as const).map((k) => {
               const list = parties.filter((p) => p.kind === k);
               return list.length ? <optgroup key={k} label={k === 'client' ? 'Clients' : 'Agents'}>{list.map((p) => <option key={`${p.kind}|${p.id}`} value={`${p.kind}|${p.id}`}>{p.name}</option>)}</optgroup> : null;
             })}
-          </select>
+          </QuickSelect>
         </td>
-        <td className={cell}><select value={v.vendor} onChange={(e) => set({ ...v, vendor: e.target.value })} className={gridInput}><option value="">—</option>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>
-        <td className={cell}><select value={v.counter} onChange={(e) => set({ ...v, counter: e.target.value })} className={gridInput}><option value="">Auto (party's account)</option><AccountOptions accounts={others} /></select></td>
+        <td className={cell}><QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'vendors' }} value={v.vendor} onChange={(qv) => set({ ...v, vendor: qv })} className={gridInput}><option value="">—</option>{vendors.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</QuickSelect></td>
+        <td className={cell}><QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts' }} value={v.counter} onChange={(qv) => set({ ...v, counter: qv })} className={gridInput}><option value="">Auto (party's account)</option><AccountOptions accounts={others} /></QuickSelect></td>
         <td className={cell}><input value={v.description} onChange={(e) => set({ ...v, description: e.target.value })} placeholder="Description *" className={gridInput} /></td>
-        <td className={cell}><select value={v.ref_id} onChange={(e) => set({ ...v, ref_id: e.target.value })} className={gridInput}><option value="">—</option>{(db.refs || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}</select></td>
+        <td className={cell}><QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={v.ref_id} onChange={(qv) => set({ ...v, ref_id: qv })} className={gridInput}><option value="">—</option>{(db.refs || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}</QuickSelect></td>
         <td className={cell}>
           <select value={v.booking_id} onChange={(e) => { const b = (db.bookings || []).find((x) => x.id === e.target.value); set({ ...v, booking_id: e.target.value, ref_id: v.ref_id || b?.ref_id || '' }); }} className={gridInput}>
             <option value="">—</option>{(db.bookings || []).map((x) => <option key={x.id} value={x.id}>{x.no}</option>)}
@@ -184,7 +185,7 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
         </td>
         <td className={cell}><input type="number" step="0.01" min="0" value={v.debit} onChange={(e) => set({ ...v, debit: e.target.value, credit: e.target.value ? '' : v.credit })} placeholder="In" className={`${gridInput} text-right font-mono`} /></td>
         <td className={cell}><input type="number" step="0.01" min="0" value={v.credit} onChange={(e) => set({ ...v, credit: e.target.value, debit: e.target.value ? '' : v.debit })} placeholder="Out" className={`${gridInput} text-right font-mono`} /></td>
-        <td className={cell}><select value={v.acct} onChange={(e) => set({ ...v, acct: e.target.value })} title="Cash box" className={gridInput}>{boxes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></td>
+        <td className={cell}><QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'cash', currency }, label: '+ Add new cash box…' }} value={v.acct} onChange={(qv) => set({ ...v, acct: qv })} title="Cash box" className={gridInput}>{boxes.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</QuickSelect></td>
         <td className={`${cell} text-center font-semibold`}>{box?.currency || currency}</td>
         <td className={`${cell} text-center whitespace-nowrap`}>{action}</td>
       </>

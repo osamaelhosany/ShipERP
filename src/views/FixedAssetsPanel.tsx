@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { FixedAsset } from '../types/erp';
 import { toMinor } from '../utils/calculations';
 import { fmtMoney, isMoneyAccount, normalizeAccountType, sysAccount } from '../utils/ledger';
@@ -111,12 +112,12 @@ export const FixedAssetsPanel: React.FC<LedgerPanelProps> = ({ db, user, selecte
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <label className={`${labelCls} sm:col-span-2`}>Asset name *<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} className={inputCls} placeholder="e.g. 20 x 40HC dry containers" /></label>
             <label className={labelCls}>Category<select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, life_months: String(LIFE[e.target.value] || f.life_months) })} className={inputCls}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
-            <label className={labelCls}>Cost account *<select value={f.asset_acct} onChange={(e) => setF({ ...f, asset_acct: e.target.value })} className={inputCls}>{costAccts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+            <label className={labelCls}>Cost account *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts', initial: { type: 'fixed_assets' } }} value={f.asset_acct} onChange={(qv) => setF({ ...f, asset_acct: qv })} className={inputCls}>{costAccts.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
             <label className={labelCls}>Serial / tag no.<input value={f.serial} onChange={(e) => setF({ ...f, serial: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Location<input value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Acquired on *<DateInput value={f.acquired} onChange={(e) => setF({ ...f, acquired: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Depreciate from<DateInput value={f.dep_start} onChange={(e) => setF({ ...f, dep_start: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</select></label>
+            <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={f.currency} onChange={(qv) => setF({ ...f, currency: qv })} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</QuickSelect></label>
             <label className={labelCls}>Cost *<input type="number" step="0.01" min="0" value={f.cost} onChange={(e) => setF({ ...f, cost: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Salvage value<input type="number" step="0.01" min="0" value={f.salvage} onChange={(e) => setF({ ...f, salvage: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Useful life (months) *<input type="number" min="1" value={f.life_months} onChange={(e) => setF({ ...f, life_months: e.target.value })} className={`${inputCls} font-mono`} /></label>
@@ -169,7 +170,7 @@ export const FixedAssetsPanel: React.FC<LedgerPanelProps> = ({ db, user, selecte
                         <div className="flex flex-wrap items-end gap-3">
                           <label className={labelCls}>Disposal date<DateInput value={disp.date} onChange={(e) => setDisp({ ...disp, date: e.target.value })} className={inputCls} /></label>
                           <label className={labelCls}>Sale proceeds<input type="number" step="0.01" min="0" value={disp.proceeds} onChange={(e) => setDisp({ ...disp, proceeds: e.target.value })} className={`${inputCls} font-mono`} /></label>
-                          {toMinor(disp.proceeds) > 0 && <label className={labelCls}>Received into<select value={disp.acct} onChange={(e) => setDisp({ ...disp, acct: e.target.value })} className={inputCls}>{money.map((m) => <option key={m.id} value={m.id}>{accountLabel(m)}</option>)}</select></label>}
+                          {toMinor(disp.proceeds) > 0 && <label className={labelCls}>Received into<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={disp.acct} onChange={(qv) => setDisp({ ...disp, acct: qv })} className={inputCls}>{money.map((m) => <option key={m.id} value={m.id}>{accountLabel(m)}</option>)}</QuickSelect></label>}
                           <button onClick={() => run(() => { onSaveDb(disposeAsset(db, a.id, disp.date, disp.proceeds || '0', toMinor(disp.proceeds) > 0 ? disp.acct : undefined, user.email)); onNotify?.(`${a.no} disposed; gain or loss posted.`); setDisp(null); })} className={btnPrimary}>Post disposal</button>
                           <button onClick={() => setDisp(null)} className={btnGhost}>Cancel</button>
                           <span className="text-[10px] text-[var(--mut)]">Depreciation must be posted up to the disposal month. The gain or loss goes to {sysAccount(db, 'asset_disposal')?.code} Gain / loss on disposal.</span>

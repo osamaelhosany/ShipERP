@@ -14,6 +14,8 @@ import {
   removeItem,
   masterOptions,
   getContainerTypes,
+  saveDraft,
+  departmentNames,
 } from './masterData.ts';
 import type { ShipERPDatabase } from '../types/erp';
 
@@ -159,4 +161,61 @@ test('bank accounts edit the chart of accounts in place', () => {
   assert.equal((db.acct![1] as any).iban, 'EG380019000500000000263180002');
   db = removeItem(db, banks, 'bk');
   assert.deepEqual(db.acct!.map((a) => a.id), ['ar']);
+});
+
+const dbWithBranch = () => {
+  const db = baseDb();
+  db.branches = [{ id: 'br1', code: 'ALY', name: 'Alexandria', city: 'Alexandria', currency: 'EGP', active: true, created_at: '' }] as any;
+  db.rates = [
+    { code: 'EGP', name: 'Egyptian pound', rate: '1', is_base: true },
+    { code: 'USD', name: 'US dollar', rate: '48.50' },
+  ];
+  return db;
+};
+
+test('new references and employees get automatic numbers without mutating the input db', () => {
+  const db = dbWithBranch();
+  const refs = getCategory('references')!;
+  const r = saveDraft(db, refs, { ...emptyDraft(refs), name: 'Acme export', customer: 'Acme' }, undefined, 'u');
+  assert.match(String(r.item.no), /^REF-ALY-\d{4}-00001$/);
+  assert.equal(r.item.status, 'open');
+  assert.equal(r.db.refs!.length, 1);
+  assert.deepEqual(db.seq, {}, 'original seq untouched');
+  const emps = getCategory('employees')!;
+  const e = saveDraft(r.db, emps, { ...emptyDraft(emps), name: 'Mona Adel', title: 'Clerk', dept: 'Operations', hire_date: '2026-01-05' }, undefined, 'u');
+  assert.match(String(e.item.no), /^EMP-ALY-/);
+  assert.equal(e.db.emps!.length, 1);
+  assert.ok(e.db.audit[0].action === 'masters.employees.added');
+});
+
+test('ledger accounts take the next free code for their type', () => {
+  const db = dbWithBranch();
+  const gl = getCategory('gl_accounts')!;
+  const r = saveDraft(db, gl, { ...emptyDraft(gl), name: 'Trucking costs', type: 'expenses' }, undefined, 'u');
+  assert.equal(r.item.code, '6100');
+  assert.equal(r.item.is_group, false);
+  assert.ok(r.db.acct!.some((a) => a.name === 'Trucking costs'));
+  assert.ok(masterOptions(r.db, 'gl_accounts').some((o) => o.value === r.item.id));
+});
+
+test('currencies: new rate is logged in the rate history, base currency is protected', () => {
+  const db = dbWithBranch();
+  const cur = getCategory('currencies')!;
+  const r = saveDraft(db, cur, { ...emptyDraft(cur), code: 'aed', name: 'UAE dirham', rate: '13.20' }, undefined, 'u');
+  assert.equal(r.db.rates!.find((x) => x.code === 'AED')!.rate, '13.20');
+  assert.equal((r.db.rates![2] as any).id, undefined, 'no id stored on rates');
+  assert.equal(r.db.rate_history!.at(-1)!.code, 'AED');
+  const egp = cur.get(db).find((x) => x.code === 'EGP')!;
+  const v = validateDraft(cur, { ...draftFrom(cur, egp), rate: '2' }, db);
+  assert.ok(v.errors.rate);
+  assert.deepEqual(cur.usage(db, egp).slice(0, 1), ['the base currency']);
+});
+
+test('departments default to the standard list and can be extended', () => {
+  const db = dbWithBranch();
+  assert.ok(departmentNames(db).includes('Operations'));
+  const dep = getCategory('departments')!;
+  const r = saveDraft(db, dep, { ...emptyDraft(dep), name: 'Chartering' }, undefined, 'u');
+  assert.ok(departmentNames(r.db).includes('Chartering'));
+  assert.ok(departmentNames(r.db).includes('Operations'));
 });

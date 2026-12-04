@@ -12,7 +12,10 @@
  */
 import { MasterGenericItem, ShipERPDatabase } from '../types/erp';
 import { checkContainerNo } from './siFields';
-import { normalizeAccountType } from './ledger';
+import { ACCOUNT_TYPES, accountDeleteBlockers, nextAccountCode, normalizeAccountType, relinkServiceItems } from './ledger';
+import { DEPARTMENTS, EMP_STATUS, EMP_TYPES, employeeDeleteBlockers, parseEgyptianNationalId } from './hr';
+import { TAX_KINDS, checkTaxRate } from './taxRates';
+import { getBranchCode, seq } from '../services/db';
 
 export type MasterGroup = 'Operations department' | 'Accounting department' | 'Admin department';
 
@@ -37,9 +40,12 @@ export interface MasterField {
   wide?: boolean;
   /** Show as a column in the list table. */
   col?: boolean;
+  /** Initial value; '@today' = today's date. */
   defaultValue?: string;
   /** Chart-of-accounts picker (value = account code) of these account types, with "+ New account". */
   accountTypes?: string[];
+  /** yes/no field stored as a real boolean. */
+  bool?: boolean;
 }
 
 export interface MasterValidation {
@@ -68,6 +74,10 @@ export interface MasterCategory {
   fixed?: Record<string, string>;
   /** Human-readable list of records that reference the item. */
   usage: (db: ShipERPDatabase, item: MasterGenericItem) => string[];
+  /** Fill automatic values (numbers, codes) and side effects before the item is stored. */
+  prepare?: (db: ShipERPDatabase, item: MasterGenericItem, existing?: MasterGenericItem) => { db: ShipERPDatabase; item: MasterGenericItem };
+  /** Extra filter for dropdowns (e.g. hide terminated employees, closed references). */
+  selectable?: (item: MasterGenericItem) => boolean;
 }
 
 /* ------------------------------------------------------------------ helpers */
@@ -236,6 +246,51 @@ const serviceItemOptions = (db: ShipERPDatabase): MasterOption[] =>
 export function getContainerTypes(db: ShipERPDatabase): MasterGenericItem[] {
   const stored = db.m?.container_types as MasterGenericItem[] | undefined;
   return stored && stored.length ? stored : DEFAULT_CONTAINER_TYPES;
+}
+
+
+/* ------------------------------------------------- helpers for newer categories */
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const branchOptions = (db: ShipERPDatabase): MasterOption[] =>
+  (db.branches || []).filter((b) => b.active !== false).map((b) => ({ value: b.id, label: `${b.code} - ${b.name}` }));
+
+const accountGroupOptions = (db: ShipERPDatabase): MasterOption[] =>
+  (db.acct || [])
+    .filter((a) => a.is_group)
+    .map((a) => ({ value: a.id, label: `${a.code || ''} ${a.name} (${ACCOUNT_TYPES.find((t) => t.value === normalizeAccountType(a.type, a))?.label || ''})`.trim() }));
+
+const allAccountCodeOptions = (db: ShipERPDatabase): MasterOption[] =>
+  (db.acct || []).filter((a) => !a.is_group && a.code).map((a) => ({ value: String(a.code), label: `${a.code} ${a.name}` }));
+
+const employeeOptions = (db: ShipERPDatabase): MasterOption[] =>
+  (db.emps || []).filter((e) => e.status !== 'terminated').map((e) => ({ value: e.id, label: e.name }));
+
+const firstBranchId = (db: ShipERPDatabase, id?: unknown) => s(id) || db.branches?.[0]?.id || '';
+
+/** Clone the sequence table before numbering so the original db object is not mutated. */
+const withSeq = (db: ShipERPDatabase, code: string, branchId: string) => {
+  const next = { ...db, seq: { ...(db.seq || {}) } };
+  return { db: next, no: seq(next, code, getBranchCode(next, branchId)) };
+};
+
+export const DEFAULT_DEPARTMENTS: MasterGenericItem[] = DEPARTMENTS.map((name) => ({
+  id: `dept-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+  name,
+  created_at: '2026-01-01T00:00:00.000Z',
+}));
+
+export function getDepartments(db: ShipERPDatabase): MasterGenericItem[] {
+  const stored = db.m?.departments as MasterGenericItem[] | undefined;
+  return stored && stored.length ? stored : DEFAULT_DEPARTMENTS;
+}
+
+/** Department names for dropdowns: active master list plus any names already used on employees. */
+export function departmentNames(db: ShipERPDatabase): string[] {
+  const names = getDepartments(db).filter(isActive).map((d) => s(d.name));
+  for (const e of db.emps || []) if (e.dept && !names.includes(e.dept)) names.push(e.dept);
+  return names;
 }
 
 const activeField: MasterField = {
@@ -648,6 +703,57 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
     usage: () => [],
   },
 
+
+  {
+    key: 'references',
+    label: 'References (job files)',
+    singular: 'reference',
+    group: 'Operations department',
+    description: 'Operational job files that group bookings, B/Ls, invoices and costs for profit reporting. The number is given automatically.',
+    alsoManagedIn: 'References',
+    fields: [
+      { key: 'no', label: 'Reference no.', mono: true, col: true, hint: 'Leave blank: numbered automatically (REF-branch-year-00001).' },
+      { key: 'name', label: 'Reference name', required: true, col: true, wide: true },
+      { key: 'customer', label: 'Customer', kind: 'select', required: true, options: customerOptions, col: true },
+      {
+        key: 'type',
+        label: 'Type',
+        kind: 'select',
+        options: [
+          { value: 'liner', label: 'Liner' },
+          { value: 'charter', label: 'Charter' },
+          { value: 'nvocc', label: 'NVOCC' },
+          { value: 'other', label: 'Other' },
+        ],
+        defaultValue: 'liner',
+        col: true,
+      },
+      { key: 'status', label: 'File status', kind: 'select', options: opts(['open', 'closed']), defaultValue: 'open', col: true },
+      { key: 'branch_id', label: 'Branch', kind: 'select', options: branchOptions },
+      { key: 'notes', label: 'Notes', kind: 'textarea', wide: true },
+    ],
+    get: (db) => (db.refs || []) as unknown as MasterGenericItem[],
+    put: (db, items) => ({ ...db, refs: items as any }),
+    optionValue: (r) => s(r.id),
+    optionLabel: (r) => `${s(r.no)} - ${s(r.name)}`,
+    selectable: (r) => r.status !== 'closed',
+    prepare: (db, item, existing) => {
+      const branch = firstBranchId(db, item.branch_id);
+      item.branch_id = branch;
+      if (item.status === 'closed' && !item.closed_on) item.closed_on = today();
+      if (existing?.no && !s(item.no)) item.no = existing.no;
+      if (s(item.no)) return { db, item };
+      const r = withSeq(db, 'REF', branch);
+      return { db: r.db, item: { ...item, no: r.no } };
+    },
+    usage: (db, r) => [
+      ...count('booking', (db.bookings || []).filter((b) => b.ref_id === r.id).length),
+      ...count('invoice', (db.invoices || []).filter((i) => i.ref_id === r.id).length),
+      ...count('vendor bill', (db.bills || []).filter((b) => b.ref_id === r.id).length),
+      ...count('journal entry', (db.journals || []).filter((j) => j.ref_id === r.id).length),
+    ],
+  },
+
   /* ---------------------------------------------------------------- Accounting */
   {
     key: 'service_items',
@@ -703,6 +809,137 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
       ...count('bill', (db.bills || []).filter((b) => (b.lines || []).some((l) => l.item === i.id)).length),
       ...count('tariff', fromM('tariffs')(db).filter((t) => lc(t.charge) === lc(i.name)).length),
     ],
+  },
+
+  {
+    key: 'gl_accounts',
+    label: 'Chart of accounts',
+    singular: 'ledger account',
+    group: 'Accounting department',
+    description: 'General ledger accounts. Leave the code blank to take the next free code in the type\'s range (e.g. expenses 6100-6199).',
+    alsoManagedIn: 'Chart of accounts',
+    unique: 'code',
+    fields: [
+      { key: 'code', label: 'Account code', mono: true, col: true, hint: 'Blank = next free code for the type.' },
+      { key: 'name', label: 'Account name', required: true, col: true, wide: true },
+      { key: 'type', label: 'Account type', kind: 'select', required: true, options: ACCOUNT_TYPES.map((t) => ({ value: t.value, label: t.label })), defaultValue: 'expenses', col: true },
+      { key: 'parent_id', label: 'Parent group', kind: 'select', options: accountGroupOptions },
+      { key: 'currency', label: 'Currency', kind: 'select', options: currencyOptions, defaultValue: 'EGP', col: true },
+      { key: 'is_group', label: 'Group (header) account', kind: 'yesno', options: yesNo, defaultValue: 'no', bool: true, hint: 'Group accounts only total their sub-accounts; nothing posts to them.' },
+      { key: 'opening', label: 'Opening balance', kind: 'number', mono: true, defaultValue: '0' },
+      { key: 'description', label: 'Description', wide: true },
+    ],
+    get: (db) => (db.acct || []) as unknown as MasterGenericItem[],
+    put: (db, items) => ({ ...db, acct: items as any }),
+    optionValue: (a) => s(a.id),
+    optionLabel: (a) => `${s(a.code)} ${s(a.name)}`.trim(),
+    selectable: (a) => !a.is_group,
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      if (s(d.code) && !/^[0-9A-Za-z.-]+$/.test(s(d.code))) errors.code = 'Use digits (and dots or dashes) only.';
+      if (d.parent_id && d.parent_id === d.id) errors.parent_id = 'An account cannot be its own parent.';
+      const cur = (db.acct || []).find((a) => a.id === d.id);
+      if (cur?.sys && d.type && normalizeAccountType(cur.type, cur) !== d.type) errors.type = 'System control accounts keep their type.';
+      return { errors, warnings: [] };
+    },
+    prepare: (db, item, existing) => {
+      if (!s(item.code)) {
+        const parent = (db.acct || []).find((a) => a.id === item.parent_id);
+        let code = nextAccountCode(db, String(item.type));
+        if (parent?.code && /^\d+$/.test(parent.code)) {
+          const used = new Set((db.acct || []).map((a) => a.code));
+          for (let c = Number(parent.code) + 1; c < Number(parent.code) + 100; c += 1) if (!used.has(String(c))) { code = String(c); break; }
+        }
+        item.code = code;
+      }
+      if (!item.parent_id) delete item.parent_id;
+      const next = existing?.code && existing.code !== item.code ? relinkServiceItems(db, String(existing.code), String(item.code)) : db;
+      return { db: next, item };
+    },
+    usage: (db, a) => accountDeleteBlockers(db, a as any),
+  },
+  {
+    key: 'currencies',
+    label: 'Currencies and exchange rates',
+    singular: 'currency',
+    group: 'Accounting department',
+    description: 'Currencies offered on invoices, bills, payments and accounts. Rate = EGP per one unit; every change is kept in the rate history.',
+    alsoManagedIn: 'Currencies & FX rates',
+    unique: 'code',
+    fields: [
+      { key: 'code', label: 'ISO 4217 code', required: true, upper: true, mono: true, col: true, placeholder: 'USD' },
+      { key: 'name', label: 'Currency name', required: true, col: true },
+      { key: 'symbol', label: 'Symbol', col: true },
+      { key: 'rate', label: 'Rate (EGP per 1 unit)', kind: 'number', required: true, mono: true, col: true },
+      { key: 'date', label: 'Rate date', kind: 'date', col: true },
+    ],
+    get: (db) => (db.rates || []).map((r) => ({ ...r, id: r.code, created_at: '' })) as unknown as MasterGenericItem[],
+    put: (db, items) => ({
+      ...db,
+      rates: items.map(({ id: _id, created_at: _c, created_by: _b, ...r }) => r) as any,
+    }),
+    optionValue: (r) => s(r.code),
+    optionLabel: (r) => `${s(r.code)} ${s(r.name)}`.trim(),
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      if (s(d.code) && !/^[A-Z]{3}$/.test(s(d.code).toUpperCase())) errors.code = 'Currency code is 3 letters (ISO 4217), e.g. USD.';
+      if (s(d.rate) && !(Number(d.rate) > 0)) errors.rate = 'Rate must be above zero.';
+      const cur = (db.rates || []).find((r) => r.code === d.id);
+      if (cur?.is_base) {
+        if (s(d.code).toUpperCase() !== cur.code) errors.code = 'The base currency code cannot change.';
+        if (s(d.rate) && Number(d.rate) !== 1) errors.rate = 'The base currency rate is always 1.';
+      } else if (cur && s(d.code).toUpperCase() !== cur.code) errors.code = 'Add a new currency instead of renaming the code.';
+      return { errors, warnings: [] };
+    },
+    prepare: (db, item, existing) => {
+      item.id = existing?.id || s(item.code);
+      if (!s(item.date)) item.date = today();
+      if (existing && s(existing.rate) === s(item.rate)) return { db, item };
+      const hist = { id: newId(), code: s(item.code), date: s(item.date), rate: s(item.rate), note: existing ? 'Rate updated in All categories' : 'Currency added', updated_by: s(item.updated_by || item.created_by) };
+      return { db: { ...db, rate_history: [...(db.rate_history || []), hist] }, item };
+    },
+    usage: (db, r) => {
+      const c = s(r.code);
+      return [
+        ...(r.is_base ? ['the base currency'] : []),
+        ...count('account', (db.acct || []).filter((a) => a.currency === c).length),
+        ...count('invoice', (db.invoices || []).filter((i) => i.currency === c).length),
+        ...count('vendor bill', (db.bills || []).filter((b) => b.currency === c).length),
+      ];
+    },
+  },
+  {
+    key: 'tax_rates',
+    label: 'Tax rates',
+    singular: 'tax rate',
+    group: 'Accounting department',
+    description: 'VAT, withholding, stamp and income tax rates with the dates they apply (Egyptian VAT 14%, WHT 1/3/5%).',
+    alsoManagedIn: 'Tax rates',
+    fields: [
+      { key: 'name', label: 'Name', required: true, col: true, wide: true, placeholder: 'VAT 14%' },
+      { key: 'kind', label: 'Tax kind', kind: 'select', required: true, options: TAX_KINDS.map((k) => ({ value: k.value, label: k.label })), defaultValue: 'vat', col: true },
+      { key: 'rate', label: 'Rate (%)', kind: 'number', required: true, mono: true, col: true },
+      { key: 'from', label: 'Applies from', kind: 'date', required: true, col: true, defaultValue: '@today' },
+      { key: 'to', label: 'Applies to', kind: 'date', col: true },
+      { key: 'acct_code', label: 'Posts to account', kind: 'select', options: allAccountCodeOptions },
+      { key: 'is_default', label: 'Default of its kind', kind: 'yesno', options: yesNo, defaultValue: 'no', bool: true },
+      { key: 'notes', label: 'Notes', wide: true },
+    ],
+    get: (db) => (db.taxrates || []) as unknown as MasterGenericItem[],
+    put: (db, items) => ({ ...db, taxrates: items as any }),
+    optionValue: (t) => s(t.id),
+    optionLabel: (t) => `${s(t.name)} (${s(t.rate)}%)`,
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      if (s(d.rate) && (Number(d.rate) < 0 || Number(d.rate) > 100)) errors.rate = 'Rate must be between 0 and 100.';
+      if (s(d.from) && s(d.to) && s(d.to) < s(d.from)) errors.to = 'End date is before the start date.';
+      if (!Object.keys(errors).length && s(d.from) && s(d.rate)) {
+        const msg = checkTaxRate(db, { ...(d as any), active: d.active !== 'no', is_default: d.is_default === 'yes' || d.is_default === true });
+        if (msg) errors._form = msg;
+      }
+      return { errors, warnings: [] };
+    },
+    usage: () => [],
   },
   {
     key: 'bank_accounts',
@@ -868,6 +1105,79 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
       ];
     },
   },
+  {
+    key: 'employees',
+    label: 'Employees',
+    singular: 'employee',
+    group: 'Admin department',
+    description: 'Staff file used for custodies, commissions, KPIs and the treasury day book. Full HR details stay in HR.',
+    alsoManagedIn: 'HR',
+    fields: [
+      { key: 'no', label: 'Employee no.', mono: true, col: true, hint: 'Leave blank: numbered automatically.' },
+      { key: 'name', label: 'Full name', required: true, col: true },
+      { key: 'title', label: 'Job title', required: true, col: true },
+      { key: 'dept', label: 'Department', kind: 'select', required: true, options: (db) => opts(departmentNames(db)), col: true },
+      { key: 'branch_id', label: 'Branch', kind: 'select', options: branchOptions },
+      { key: 'manager', label: 'Reports to', kind: 'select', options: employeeOptions },
+      { key: 'mobile', label: 'Mobile', col: true },
+      { key: 'email', label: 'Email', kind: 'email' },
+      { key: 'national_id', label: 'National ID', mono: true },
+      { key: 'hire_date', label: 'Hire date', kind: 'date', required: true, defaultValue: '@today' },
+      { key: 'emp_type', label: 'Employment type', kind: 'select', options: opts(EMP_TYPES), defaultValue: EMP_TYPES[0] },
+      { key: 'status', label: 'Employment status', kind: 'select', options: EMP_STATUS, defaultValue: 'active', col: true },
+      { key: 'salary', label: 'Basic salary', kind: 'number', mono: true },
+      { key: 'currency', label: 'Salary currency', kind: 'select', options: currencyOptions, defaultValue: 'EGP' },
+    ],
+    get: (db) => (db.emps || []) as unknown as MasterGenericItem[],
+    put: (db, items) => ({ ...db, emps: items as any }),
+    optionValue: (e) => s(e.id),
+    optionLabel: (e) => s(e.name),
+    selectable: (e) => e.status !== 'terminated',
+    validate: (d, db) => {
+      const errors: Record<string, string> = {};
+      const nid = s(d.national_id);
+      if (nid) {
+        if ((db.emps || []).some((x) => x.id !== d.id && x.national_id === nid)) errors.national_id = 'Another employee has this national ID.';
+        else if ((s(d.nationality) || 'Egyptian') === 'Egyptian' && !parseEgyptianNationalId(nid)) errors.national_id = 'Egyptian national ID must be 14 valid digits.';
+      }
+      if (d.manager && d.manager === d.id) errors.manager = 'An employee cannot report to themselves.';
+      return { errors, warnings: [] };
+    },
+    prepare: (db, item, existing) => {
+      const branch = firstBranchId(db, item.branch_id);
+      item.branch_id = branch;
+      if (existing?.no && !s(item.no)) item.no = existing.no;
+      if (s(item.no)) return { db, item };
+      const r = withSeq(db, 'EMP', branch);
+      return { db: r.db, item: { ...item, no: r.no } };
+    },
+    usage: (db, e) => employeeDeleteBlockers(db, s(e.id)),
+  },
+  {
+    key: 'departments',
+    label: 'Departments',
+    singular: 'department',
+    group: 'Admin department',
+    description: 'Departments offered for employees and KPIs.',
+    unique: 'name',
+    fields: [
+      { key: 'name', label: 'Department name', required: true, col: true, wide: true },
+      { key: 'code', label: 'Code', upper: true, mono: true, col: true },
+      { key: 'head', label: 'Head of department', kind: 'select', options: employeeOptions, col: true },
+      { key: 'notes', label: 'Notes', wide: true },
+    ],
+    get: getDepartments,
+    put: toM('departments'),
+    optionValue: (d) => s(d.name),
+    optionLabel: (d) => s(d.name),
+    usage: (db, d) => {
+      const n = s(d.name);
+      return [
+        ...count('employee', (db.emps || []).filter((e) => e.dept === n).length),
+        ...count('KPI', (db.kpis || []).filter((k) => k.dept === n).length),
+      ];
+    },
+  },
 ];
 
 export const getCategory = (key: string) => MASTER_CATEGORIES.find((c) => c.key === key);
@@ -882,7 +1192,7 @@ export const fieldOptions = (f: MasterField, db: ShipERPDatabase): MasterOption[
 /** Blank draft with defaults filled in. */
 export function emptyDraft(cat: MasterCategory): MasterGenericItem {
   const d: MasterGenericItem = { id: '', created_at: '' };
-  for (const f of cat.fields) d[f.key] = f.defaultValue ?? '';
+  for (const f of cat.fields) d[f.key] = f.defaultValue === '@today' ? new Date().toISOString().slice(0, 10) : f.defaultValue ?? '';
   d.active = 'yes';
   return d;
 }
@@ -890,7 +1200,7 @@ export function emptyDraft(cat: MasterCategory): MasterGenericItem {
 /** Draft for editing an existing item: every field as a string. */
 export function draftFrom(cat: MasterCategory, item: MasterGenericItem): MasterGenericItem {
   const d: MasterGenericItem = { ...item };
-  for (const f of cat.fields) d[f.key] = item[f.key] == null ? '' : String(item[f.key]);
+  for (const f of cat.fields) d[f.key] = f.bool ? (item[f.key] === true || item[f.key] === 'yes' ? 'yes' : 'no') : item[f.key] == null ? '' : String(item[f.key]);
   d.active = isActive(item) ? 'yes' : 'no';
   return d;
 }
@@ -935,7 +1245,7 @@ export function finaliseDraft(
     if (f.kind === 'number') v = v.replace(/,/g, '');
     if (cat.key === 'containers' && f.key === 'no') v = v.replace(/[\s-]/g, '');
     if (cat.key === 'dg_goods' && f.key === 'un_no') v = v.replace(/^UN\s*/i, '');
-    out[f.key] = v;
+    out[f.key] = f.bool ? v === 'yes' : v;
   }
   out.active = draft.active !== 'no';
   if (existing) {
@@ -944,6 +1254,25 @@ export function finaliseDraft(
   }
   Object.assign(out, cat.fixed || {});
   return out;
+}
+
+/** Finalise a draft, fill automatic values, store it and write the audit log. */
+export function saveDraft(
+  db: ShipERPDatabase,
+  cat: MasterCategory,
+  draft: MasterGenericItem,
+  existing: MasterGenericItem | undefined,
+  userEmail: string
+): { db: ShipERPDatabase; item: MasterGenericItem } {
+  let item = finaliseDraft(cat, draft, existing, userEmail);
+  let base = db;
+  if (cat.prepare) ({ db: base, item } = cat.prepare(db, item, existing));
+  const next = upsertItem(base, cat, item);
+  next.audit = [
+    { at: new Date().toISOString(), user: userEmail, action: `masters.${cat.key}.${existing ? 'updated' : 'added'}`, detail: cat.optionLabel(item) },
+    ...(next.audit || []),
+  ].slice(0, 200);
+  return { db: next, item };
 }
 
 /** Insert or replace an item and return the new database. */
@@ -967,7 +1296,7 @@ export function masterOptions(db: ShipERPDatabase, catKey: string, current?: str
   if (!cat) return [];
   const list = cat
     .get(db)
-    .filter((x) => isActive(x) || cat.optionValue(x) === current)
+    .filter((x) => (isActive(x) && (!cat.selectable || cat.selectable(x))) || cat.optionValue(x) === current)
     .map((x) => ({ value: cat.optionValue(x), label: cat.optionLabel(x) }));
   const seen = new Set<string>();
   const unique = list.filter((o) => (seen.has(o.value) ? false : (seen.add(o.value), true)));

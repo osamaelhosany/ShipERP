@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { incomeTaxRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, ReferenceItem, RefCommission } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
@@ -563,9 +564,9 @@ const ReferenceDetail: React.FC<{
                 <input type="number" step="0.01" min="0" className={`${smallInput} font-mono`} value={cm.value} onChange={(e) => setCm({ ...cm, value: e.target.value })} />
               </label>
               <label className="font-semibold text-[var(--mut)]">Currency
-                <select className={smallInput} value={cm.currency} disabled={cm.basis !== 'fixed'} onChange={(e) => setCm({ ...cm, currency: e.target.value })}>
+                <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} className={smallInput} value={cm.currency} disabled={cm.basis !== 'fixed'} onChange={(qv) => setCm({ ...cm, currency: qv })}>
                   {CURRENCIES.map((c) => <option key={c}>{c}</option>)}
-                </select>
+                </QuickSelect>
               </label>
               <label className="font-semibold text-[var(--mut)]">Applies to
                 <select className={smallInput} value={cm.booking_id} onChange={(e) => setCm({ ...cm, booking_id: e.target.value })}>

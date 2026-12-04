@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { AccountItem } from '../types/erp';
 import { toMinor } from '../utils/calculations';
 import { ACCOUNT_TYPES, LedgerError, accountBalance, descendantIds, fmtMoney, fxRate, isDebitNormal, isMoneyAccount, normalizeAccountType, postEntry, postings } from '../utils/ledger';
@@ -113,13 +114,13 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
         <form onSubmit={issue} className={`${cardCls} space-y-3`}>
           <div className="flex items-center justify-between"><h3 className="text-base font-bold text-[var(--ink)] m-0">New employee custody</h3><button type="button" onClick={() => setShowForm(false)} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button></div>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <label className={labelCls}>Employee *<select value={f.emp_id} onChange={(e) => setF({ ...f, emp_id: e.target.value })} className={inputCls}><option value="">Select…</option>{emps.map((x) => <option key={x.id} value={x.id}>{x.no} {x.name}</option>)}</select></label>
+            <label className={labelCls}>Employee *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'employees' }} value={f.emp_id} onChange={(qv) => setF({ ...f, emp_id: qv })} className={inputCls}><option value="">Select…</option>{emps.map((x) => <option key={x.id} value={x.id}>{x.no} {x.name}</option>)}</QuickSelect></label>
             <label className={`${labelCls} sm:col-span-2`}>Purpose *<input value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} className={inputCls} placeholder="e.g. Port dues and customs stamps, vessel call MV Pharos" /></label>
             <label className={labelCls}>Date<DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Paid from *<select value={f.acct} onChange={(e) => setF({ ...f, acct: e.target.value })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+            <label className={labelCls}>Paid from *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={f.acct} onChange={(qv) => setF({ ...f, acct: qv })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
             <label className={labelCls}>Amount ({money.find((a) => a.id === f.acct)?.currency}) *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Settle by (due date)<DateInput value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Reference<select value={f.ref_id} onChange={(e) => setF({ ...f, ref_id: e.target.value })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</select></label>
+            <label className={labelCls}>Reference<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={f.ref_id} onChange={(qv) => setF({ ...f, ref_id: qv })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</QuickSelect></label>
           </div>
           {emps.length === 0 && <p className="text-xs text-amber-500 m-0">No employees yet. Add them under Admin › HR.</p>}
           <div className="flex justify-end"><button type="submit" className={btnPrimary}>Issue custody</button></div>
@@ -180,11 +181,11 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
               {needMoney && (
                 <label className={`${labelCls} block mt-2 max-w-md`}>
                   {excess ? 'Pay the difference from *' : 'Return the rest into *'}
-                  <select value={s.money_acct} onChange={(e) => setS({ ...s, money_acct: e.target.value })} className={inputCls}>
+                  <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={s.money_acct} onChange={(qv) => setS({ ...s, money_acct: qv })} className={inputCls}>
                     <option value="">Choose treasury or bank…</option>
                     {cash.length > 0 && <optgroup label="Treasury (cash boxes)">{cash.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</optgroup>}
                     {banks.length > 0 && <optgroup label="Banks">{banks.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</optgroup>}
-                  </select>
+                  </QuickSelect>
                 </label>
               )}
             </div>
@@ -390,12 +391,12 @@ export const TreasuryView: React.FC<LedgerPanelProps & { onPrint?: (node: React.
           <p className="text-[11px] text-[var(--mut)] m-0">For treasury movements that are not a client receipt, a bill payment or a custody: petty expenses, owner deposits, loan receipts, sundry income. Payment: Dr the other account / Cr the cash box or bank. Receipt: the reverse.</p>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <label className={labelCls}>Voucher<select value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as 'payment' | 'receipt' })} className={inputCls}><option value="payment">Payment (money out)</option><option value="receipt">Receipt (money in)</option></select></label>
-            <label className={labelCls}>Cash box / bank<select value={v.acct} onChange={(e) => setV({ ...v, acct: e.target.value })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+            <label className={labelCls}>Cash box / bank<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={v.acct} onChange={(qv) => setV({ ...v, acct: qv })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
             <label className={labelCls}>{v.kind === 'payment' ? 'Charged to (debit)' : 'Received for (credit)'}<select value={v.counter} onChange={(e) => setV({ ...v, counter: e.target.value })} className={inputCls}><option value="">Select account…</option><AccountOptions accounts={all.filter((a) => !a.is_group && a.id !== v.acct && !a.sys)} /></select></label>
             <label className={labelCls}>Date<DateInput value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Amount ({money.find((a) => a.id === v.acct)?.currency})<input type="number" step="0.01" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={`${labelCls} sm:col-span-2`}>Description *<input value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Reference<select value={v.ref_id} onChange={(e) => setV({ ...v, ref_id: e.target.value })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</select></label>
+            <label className={labelCls}>Reference<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={v.ref_id} onChange={(qv) => setV({ ...v, ref_id: qv })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</QuickSelect></label>
           </div>
           <p className="text-[10px] text-[var(--mut)] m-0">Control accounts (receivables, payables, custodies, VAT) are not offered here: use receipts, bill payments and custodies so the client, vendor or employee balance stays right.</p>
           <div className="flex justify-end"><button type="submit" className={btnPrimary}>Post voucher</button></div>

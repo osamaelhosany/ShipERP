@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
-import { MasterSelect, QuickAddButton } from '../components/MasterForm';
+import { MasterSelect, QuickAddButton, QuickSelect } from '../components/MasterForm';
 import {
   seq,
   getBranchCode,
@@ -410,16 +410,16 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Reference</label>
-              <select
+              <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references', initial: { customer } }}
                 value={refId}
-                onChange={(e) => setRefId(e.target.value)}
+                onChange={(qv) => setRefId(qv)}
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
               >
                 <option value="">None</option>
                 {db.refs?.map((r) => (
                   <option key={r.id} value={r.id}>{r.no} ({r.name})</option>
                 ))}
-              </select>
+              </QuickSelect>
             </div>
 
             <div>
