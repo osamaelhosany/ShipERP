@@ -41,7 +41,7 @@ sequenceDiagram
     Ops->>BKG: 3. Open 'VGM Form' -> collect client container/seal/weights
     BKG->>DB: Save Booking.vgm + sync container/seal/gross_weight to Draft BL
 
-    Ops->>BL: 4. Enter 'Client confirmed by' & click 'Client confirmed'
+    Ops->>BL: 4. Click 'Client confirmed' (client taken from booking)
     BL->>DB: BL -> 'approved' (draft/proforma confirmed)
 
     Ops->>BL: 5. Select Original/Telex/Seaway & click 'Issue B/L'
