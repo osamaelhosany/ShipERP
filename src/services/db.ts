@@ -743,7 +743,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
       cno: 'MEDU7829104',
       ctype: '40HC',
       event: 'gate_in',
-      loc: storageLocations[0].id,
+      loc: storageLocations[0].name,
       date: nowIso().slice(0, 10),
       booking_id: bkgId,
       ref_id: ref.id,
