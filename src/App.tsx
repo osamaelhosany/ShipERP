@@ -44,8 +44,9 @@ import {
   CostsView, RatesView, InvLayoutView 
 } from './views/FinanceExtraViews';
 import { 
-  ClientsView, VendorsView, HrView, MastersView 
+  ClientsView, VendorsView, HrView 
 } from './views/EntityViews';
+import { MastersView } from './views/MastersView';
 import { 
   CompanyView, BranchesView, UsersView, AuditView, AppearanceView 
 } from './views/AdminViews';

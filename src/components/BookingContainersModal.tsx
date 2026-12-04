@@ -14,7 +14,8 @@ import {
   VgmSubmission,
 } from '../types/erp';
 import { logAudit, nowIso, uid } from '../services/db';
-import { checkContainerNo, CONTAINER_TYPES } from '../utils/siFields';
+import { checkContainerNo } from '../utils/siFields';
+import { MasterSelect } from './MasterForm';
 
 interface Props {
   booking: Booking;
@@ -361,13 +362,16 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                         {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
                       </td>
                       <td className="py-1 px-1 w-[78px]">
-                        <select value={r.container_type} onChange={(e) => setRow(i, { container_type: e.target.value })} className={`${cell(i, 'container_type')} min-w-[74px]`}>
-                          {Array.from(new Set([...CONTAINER_TYPES, r.container_type])).map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
+                        <MasterSelect
+                          db={db}
+                          user={user}
+                          onSaveDb={onSaveDb}
+                          onNotify={onNotify}
+                          category="container_types"
+                          value={r.container_type}
+                          onChange={(v) => setRow(i, { container_type: v })}
+                          className={`${cell(i, 'container_type')} min-w-[74px]`}
+                        />
                       </td>
                       <td className="py-1 px-1 w-[130px]">
                         <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`}>

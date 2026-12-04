@@ -3,6 +3,8 @@ import { ShipERPDatabase, User, ReferenceItem, UcrItem, ContainerMove, FeeTariff
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { calculateNetProfit, toMinor, fromMinor, convertToEgp } from '../utils/calculations';
 import { ViewKey } from '../components/Sidebar';
+import { MasterSelect } from '../components/MasterForm';
+import { masterOptions } from '../utils/masterData';
 import { 
   FolderKanban, BarChart3, Binary, Container, Wrench, 
   Plus, CheckCircle2, AlertTriangle, ArrowRight, ShieldCheck, Trash2
@@ -478,26 +480,35 @@ export const StorageView: React.FC<OperationsViewProps> = ({
             <input
               type="text"
               placeholder="e.g. MSKU9281720"
+              list="equipment-register-list"
               value={cno}
-              onChange={e => setCno(e.target.value)}
+              onChange={e => {
+                setCno(e.target.value);
+                const known = (db.m?.containers || []).find((c) => String(c.no).toUpperCase() === e.target.value.trim().toUpperCase());
+                if (known?.type) setCtype(String(known.type));
+              }}
               className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] font-mono uppercase"
               required
             />
+            <datalist id="equipment-register-list">
+              {masterOptions(db, 'containers').map((o) => (
+                <option key={o.value} value={o.value}>{o.label}</option>
+              ))}
+            </datalist>
           </label>
 
           <label className="block text-xs font-semibold text-[var(--mut)]">
             Container Type
-            <select
+            <MasterSelect
+              db={db}
+              user={user}
+              onSaveDb={onSaveDb}
+              onNotify={onNotify}
+              category="container_types"
               value={ctype}
-              onChange={e => setCtype(e.target.value)}
+              onChange={setCtype}
               className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
-            >
-              <option value="20GP">20' General Purpose (20GP)</option>
-              <option value="40GP">40' General Purpose (40GP)</option>
-              <option value="40HC">40' High Cube (40HC)</option>
-              <option value="20RF">20' Reefer (20RF)</option>
-              <option value="40RF">40' Reefer High Cube (40RH)</option>
-            </select>
+            />
           </label>
 
           <label className="block text-xs font-semibold text-[var(--mut)]">
@@ -521,10 +532,16 @@ export const StorageView: React.FC<OperationsViewProps> = ({
             <input
               type="text"
               value={loc}
+              list="storage-locations-list"
               onChange={e => setLoc(e.target.value)}
               className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
               required
             />
+            <datalist id="storage-locations-list">
+              {masterOptions(db, 'storage_locations').map((o) => (
+                <option key={o.value} value={o.value} />
+              ))}
+            </datalist>
           </label>
 
           <label className="block text-xs font-semibold text-[var(--mut)]">
