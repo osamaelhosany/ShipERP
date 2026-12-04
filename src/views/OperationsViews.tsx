@@ -71,7 +71,7 @@ export const ReferencesView: React.FC<OperationsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <form onSubmit={handleCreate} className="card grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+      <form onSubmit={handleCreate} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
         <label className="text-xs font-semibold text-[var(--mut)]">
           Client / Shipper
           <input
@@ -108,30 +108,30 @@ export const ReferencesView: React.FC<OperationsViewProps> = ({
           </select>
         </label>
         <div>
-          <button type="submit" className="b w-full py-2 text-sm flex items-center justify-center gap-2">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity w-full py-2 text-sm flex items-center justify-center gap-2">
             <Plus className="w-4 h-4" /> Open New Reference
           </button>
         </div>
       </form>
 
-      <div className="card">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
         <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
           <FolderKanban className="w-5 h-5 text-[var(--ac)]" /> Operational Shipment References
         </h3>
-        <div className="tw">
-          <table className="w-full text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr>
-                <th>Reference No.</th>
-                <th>Client Name</th>
-                <th>Description</th>
-                <th>Category</th>
-                <th>Linked Bookings</th>
-                <th>Status</th>
-                <th>Actions</th>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">Reference No.</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Client Name</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Description</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Category</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Linked Bookings</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Status</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--ln)]">
               {filteredRefs.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="p-4 text-center text-[var(--mut)]">
@@ -143,19 +143,19 @@ export const ReferencesView: React.FC<OperationsViewProps> = ({
                   const linkedBks = db.bookings.filter(b => b.ref_id === ref.no || b.ref_id === ref.id);
                   return (
                     <tr key={ref.id}>
-                      <td className="font-mono font-bold text-[var(--ac)]">{ref.no}</td>
-                      <td className="font-semibold text-[var(--ink)]">{ref.customer}</td>
-                      <td>{ref.name}</td>
-                      <td><span className="tag capitalize">{ref.type}</span></td>
-                      <td>
-                        <span className="tag t-ok">{linkedBks.length} Booking(s)</span>
+                      <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{ref.no}</td>
+                      <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{ref.customer}</td>
+                      <td className="py-2.5 px-3">{ref.name}</td>
+                      <td className="py-2.5 px-3"><span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)] capitalize">{ref.type}</span></td>
+                      <td className="py-2.5 px-3">
+                        <span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10">{linkedBks.length} Booking(s)</span>
                       </td>
-                      <td>
-                        <span className={`tag ${ref.status === 'open' ? 't-ok' : 't-w'}`}>
+                      <td className="py-2.5 px-3">
+                        <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${ref.status === 'open' ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10'}`}>
                           {ref.status.toUpperCase()}
                         </span>
                       </td>
-                      <td>
+                      <td className="py-2.5 px-3">
                         <button
                           onClick={() => {
                             if (onNavigate) onNavigate('refreport');
@@ -204,7 +204,7 @@ export const RefReportView: React.FC<OperationsViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Parameters toolbar */}
-      <div className="card grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4 items-center">
         <div>
           <label className="text-xs font-semibold text-[var(--mut)]">
             Overhead % of Gross Revenue
@@ -240,26 +240,26 @@ export const RefReportView: React.FC<OperationsViewProps> = ({
         </div>
       </div>
 
-      <div className="card">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
         <h3 className="text-base font-bold mb-3 text-[var(--ink)] flex items-center gap-2">
           <BarChart3 className="w-5 h-5 text-[var(--ac)]" /> Operational Reference Profitability Matrix (EGP)
         </h3>
-        <div className="tw">
-          <table className="w-full text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr>
-                <th>Reference No.</th>
-                <th>Client</th>
-                <th className="text-right">Revenue (EGP)</th>
-                <th className="text-right">Direct Costs (EGP)</th>
-                <th className="text-right">Gross Margin</th>
-                <th className="text-right">Overhead ({overheadPct}%)</th>
-                <th className="text-right">Income Tax ({taxPct}%)</th>
-                <th className="text-right">Net Profit (EGP)</th>
-                <th className="text-right">Margin %</th>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">Reference No.</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Client</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Revenue (EGP)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Direct Costs (EGP)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Gross Margin</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Overhead ({overheadPct}%)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Income Tax ({taxPct}%)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Net Profit (EGP)</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Margin %</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--ln)]">
               {filteredRefs.map(ref => {
                 const bks = db.bookings.filter(b => b.ref_id === ref.no || b.ref_id === ref.id);
                 const bkIds = bks.map(b => b.id);
@@ -283,18 +283,18 @@ export const RefReportView: React.FC<OperationsViewProps> = ({
 
                 return (
                   <tr key={ref.id}>
-                    <td className="font-mono font-bold text-[var(--ac)]">{ref.no}</td>
-                    <td className="font-semibold">{ref.customer}</td>
-                    <td className="text-right font-mono">EGP {fromMinor(revEgpMinor)}</td>
-                    <td className="text-right font-mono text-[var(--rd)]">EGP {fromMinor(costEgpMinor)}</td>
-                    <td className="text-right font-mono font-semibold">EGP {fromMinor(calc.gross)}</td>
-                    <td className="text-right font-mono text-[var(--mut)]">EGP {fromMinor(calc.oh)}</td>
-                    <td className="text-right font-mono text-[var(--mut)]">EGP {fromMinor(calc.tx)}</td>
-                    <td className={`text-right font-mono font-bold ${calc.net >= 0 ? 'text-[var(--ok)]' : 'text-[var(--rd)]'}`}>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{ref.no}</td>
+                    <td className="py-2.5 px-3 font-semibold">{ref.customer}</td>
+                    <td className="py-2.5 px-3 text-right font-mono">EGP {fromMinor(revEgpMinor)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--rd)]">EGP {fromMinor(costEgpMinor)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold">EGP {fromMinor(calc.gross)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--mut)]">EGP {fromMinor(calc.oh)}</td>
+                    <td className="py-2.5 px-3 text-right font-mono text-[var(--mut)]">EGP {fromMinor(calc.tx)}</td>
+                    <td className={`py-2.5 px-3 text-right font-mono font-bold ${calc.net >= 0 ? 'text-[var(--ok)]' : 'text-[var(--rd)]'}`}>
                       EGP {fromMinor(calc.net)}
                     </td>
-                    <td className="text-right font-mono font-semibold">
-                      <span className={`tag ${marginPct >= 15 ? 't-ok' : marginPct >= 5 ? 't-w' : 't-r'}`}>
+                    <td className="py-2.5 px-3 text-right font-mono font-semibold">
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${marginPct >= 15 ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : marginPct >= 5 ? 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10' : 'border-[var(--rd)] text-[var(--rd)] bg-[var(--rd)]/10'}`}>
                         {marginPct.toFixed(1)}%
                       </span>
                     </td>
@@ -343,7 +343,7 @@ export const UcrView: React.FC<OperationsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="card flex flex-wrap items-center justify-between gap-4">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm flex flex-wrap items-center justify-between gap-4">
         <div>
           <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
             <Binary className="w-5 h-5 text-[var(--ac)]" /> Unique Consignment Reference (UCR) Lifecycle
@@ -369,22 +369,22 @@ export const UcrView: React.FC<OperationsViewProps> = ({
         </div>
       </div>
 
-      <div className="card">
-        <div className="tw">
-          <table className="w-full text-xs">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr>
-                <th>UCR Identifier</th>
-                <th>Reference No.</th>
-                <th>Shipper</th>
-                <th>Consignee</th>
-                <th>Notes / Description</th>
-                <th>Created Date</th>
-                <th>Status</th>
-                <th>Action</th>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">UCR Identifier</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Reference No.</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Shipper</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Consignee</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Notes / Description</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Created Date</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Status</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Action</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-[var(--ln)]">
               {filteredUcrs.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="p-4 text-center text-[var(--mut)]">
@@ -394,18 +394,18 @@ export const UcrView: React.FC<OperationsViewProps> = ({
               ) : (
                 filteredUcrs.map(u => (
                   <tr key={u.id}>
-                    <td className="font-mono font-bold text-[var(--ac)]">{u.no}</td>
-                    <td className="font-mono">{u.ref_id || '—'}</td>
-                    <td className="font-semibold">{u.shipper || '—'}</td>
-                    <td>{u.consignee || '—'}</td>
-                    <td>{u.desc || u.notes || '—'}</td>
-                    <td>{u.created_at?.slice(0, 10)}</td>
-                    <td>
-                      <span className={`tag ${u.closed ? 't-ok' : 't-w'}`}>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{u.no}</td>
+                    <td className="py-2.5 px-3 font-mono">{u.ref_id || '—'}</td>
+                    <td className="py-2.5 px-3 font-semibold">{u.shipper || '—'}</td>
+                    <td className="py-2.5 px-3">{u.consignee || '—'}</td>
+                    <td className="py-2.5 px-3">{u.desc || u.notes || '—'}</td>
+                    <td className="py-2.5 px-3">{u.created_at?.slice(0, 10)}</td>
+                    <td className="py-2.5 px-3">
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.closed ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10'}`}>
                         {u.closed ? 'CLOSED' : 'ACTIVE'}
                       </span>
                     </td>
-                    <td>
+                    <td className="py-2.5 px-3">
                       <button
                         onClick={() => toggleCloseUcr(u)}
                         className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)]"
@@ -468,7 +468,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <form onSubmit={handleRecordMove} className="card md:col-span-1 space-y-3">
+        <form onSubmit={handleRecordMove} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm md:col-span-1 space-y-3">
           <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
             <Container className="w-5 h-5 text-[var(--ac)]" /> Gate & Yard Move Log
           </h3>
@@ -537,42 +537,42 @@ export const StorageView: React.FC<OperationsViewProps> = ({
             />
           </label>
 
-          <button type="submit" className="b w-full py-2 text-sm">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity w-full py-2 text-sm">
             Save Container Movement
           </button>
         </form>
 
-        <div className="card md:col-span-2 space-y-4">
+        <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm md:col-span-2 space-y-4">
           <h3 className="text-base font-bold text-[var(--ink)] m-0">Depot Movement History & Equipment Tracking</h3>
-          <div className="tw">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr>
-                  <th>Container No.</th>
-                  <th>Type</th>
-                  <th>Event</th>
-                  <th>Yard Location</th>
-                  <th>Seal No.</th>
-                  <th>Date</th>
-                  <th>Recorded By</th>
+                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                  <th className="py-2.5 px-3 font-semibold text-left">Container No.</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Type</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Event</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Yard Location</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Seal No.</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Date</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Recorded By</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--ln)]">
                 {cmoves.map(m => (
                   <tr key={m.id}>
-                    <td className="font-mono font-bold text-[var(--ink)]">{m.cno}</td>
-                    <td><span className="tag">{m.ctype || '20GP'}</span></td>
-                    <td>
-                      <span className={`tag ${
-                        m.event === 'gate_in' ? 't-ok' : m.event === 'load_vessel' ? 't-w' : ''
+                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--ink)]">{m.cno}</td>
+                    <td className="py-2.5 px-3"><span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)]">{m.ctype || '20GP'}</span></td>
+                    <td className="py-2.5 px-3">
+                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${
+                        m.event === 'gate_in' ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : m.event === 'load_vessel' ? 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10' : 'border-[var(--ln)] text-[var(--ink)]'
                       }`}>
                         {m.event.replace('_', ' ').toUpperCase()}
                       </span>
                     </td>
-                    <td>{m.loc || '—'}</td>
-                    <td className="font-mono">{m.seal || '—'}</td>
-                    <td>{m.date}</td>
-                    <td className="text-[var(--mut)]">{m.by || '—'}</td>
+                    <td className="py-2.5 px-3">{m.loc || '—'}</td>
+                    <td className="py-2.5 px-3 font-mono">{m.seal || '—'}</td>
+                    <td className="py-2.5 px-3">{m.date}</td>
+                    <td className="py-2.5 px-3 text-[var(--mut)]">{m.by || '—'}</td>
                   </tr>
                 ))}
               </tbody>
@@ -648,7 +648,7 @@ export const FeesView: React.FC<OperationsViewProps> = ({
   return (
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <form onSubmit={handleApplyFee} className="card space-y-4">
+        <form onSubmit={handleApplyFee} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
           <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
             <Wrench className="w-5 h-5 text-[var(--ac)]" /> Apply Amendment / Cancellation Penalty Fee
           </h3>
@@ -707,7 +707,7 @@ export const FeesView: React.FC<OperationsViewProps> = ({
             />
           </label>
 
-          <button type="submit" className="b w-full py-2 text-sm">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 transition-opacity w-full py-2 text-sm">
             Record Fee Entry
           </button>
 
@@ -722,20 +722,20 @@ export const FeesView: React.FC<OperationsViewProps> = ({
           </div>
         </form>
 
-        <div className="card space-y-4">
+        <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
           <h3 className="text-base font-bold text-[var(--ink)] m-0">Incurred Operational Fees Log</h3>
-          <div className="tw">
-            <table className="w-full text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr>
-                  <th>Target Ref</th>
-                  <th>Fee Type</th>
-                  <th>Reason</th>
-                  <th className="text-right">Amount</th>
-                  <th>Logged By</th>
+                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                  <th className="py-2.5 px-3 font-semibold text-left">Target Ref</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Fee Type</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Reason</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Amount</th>
+                  <th className="py-2.5 px-3 font-semibold text-left">Logged By</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-[var(--ln)]">
                 {feelog.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="p-4 text-center text-[var(--mut)]">
@@ -745,13 +745,13 @@ export const FeesView: React.FC<OperationsViewProps> = ({
                 ) : (
                   feelog.map(f => (
                     <tr key={f.id}>
-                      <td className="font-mono font-bold text-[var(--ac)]">{f.target}</td>
-                      <td><span className="tag uppercase">{f.type}</span></td>
-                      <td>{f.reason}</td>
-                      <td className="text-right font-mono font-bold text-[var(--rd)]">
+                      <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{f.target}</td>
+                      <td className="py-2.5 px-3"><span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)] uppercase">{f.type}</span></td>
+                      <td className="py-2.5 px-3">{f.reason}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--rd)]">
                         ${f.fee} {f.currency}
                       </td>
-                      <td className="text-[var(--mut)]">{f.by}</td>
+                      <td className="py-2.5 px-3 text-[var(--mut)]">{f.by}</td>
                     </tr>
                   ))
                 )}

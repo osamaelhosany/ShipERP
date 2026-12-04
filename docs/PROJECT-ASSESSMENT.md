@@ -18,10 +18,8 @@ This assessment documents verified defects, resolved items, incomplete features,
 
 ## 2. Critical Findings
 
-### CRIT-01: Missing Legacy CSS Rules Affect Remaining `OperationsViews`, `AdminViews` & Toast Banner
-- **Status Update:** `AccountingView.tsx`, `EntityViews.tsx`, `FinanceExtraViews.tsx`, `BillsView.tsx`, `FinancialReportsView.tsx`, and `ShippingInstructionView.tsx` now use Tailwind utility classes cleanly.
-- **Remaining Scope:** `src/views/OperationsViews.tsx`, `src/views/AdminViews.tsx`, and the toast banner (`<div id="toast">` in `src/App.tsx:356`) still rely on `.card`, `.b`, `.tw`, `.tag`, `.t-ok`, `.t-w`, `.t-r`, and `#toast` from the legacy prototype (`/public/assets/aistudio/ShipERP_4_66db9365.html`), which do not exist in `src/index.css`.
-- **Impact:** Cards, buttons, scrollable tables, badges, and `#toast` positioning render unstyled on those remaining screens (`refs`, `refreport`, `ucr`, `storage`, `fees`, `company`, `branches`, `users`, `audit`, `appearance`) and toast popups.
+### CRIT-01 (Resolved): Legacy CSS Classes Migrated to Tailwind 4
+- **Resolution:** `src/views/OperationsViews.tsx`, `src/views/AdminViews.tsx`, and the toast banner in `src/App.tsx` no longer use the legacy `.card`, `.b`, `.tw`, `.tag`, `.t-ok`, `.t-w`, `.t-r`, or `#toast` rules. Cards, buttons, scrollable tables, table cells, status badges, and the fixed-position toast now use Tailwind utility classes and the theme CSS variables, matching the other migrated views.
 
 ### CRIT-02: Client-Side Only Authentication, Ephemeral Session & Partial RBAC Enforcement
 - **Evidence:**
