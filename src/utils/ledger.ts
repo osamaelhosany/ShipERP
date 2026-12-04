@@ -250,6 +250,9 @@ export interface EntryInput {
   source_id?: string;
   source_no?: string;
   ref_id?: string;
+  booking_id?: string;
+  bl_id?: string;
+  parties?: JournalEntry['parties'];
   branch_id?: string;
   no?: string;
   sig?: string;
@@ -369,6 +372,9 @@ export function postEntry(db: ShipERPDatabase, input: EntryInput, user: string):
   if (input.source_id) entry.source_id = input.source_id;
   if (input.source_no) entry.source_no = input.source_no;
   if (input.ref_id) entry.ref_id = input.ref_id;
+  if (input.booking_id) entry.booking_id = input.booking_id;
+  if (input.bl_id) entry.bl_id = input.bl_id;
+  if (input.parties?.length) entry.parties = input.parties;
   if (input.branch_id) entry.branch_id = input.branch_id;
   if (input.sig) entry.sig = input.sig;
   next.journals = [entry, ...(db.journals || [])];
@@ -403,6 +409,9 @@ export function reverseEntry(
     source_id: orig.source_id,
     source_no: orig.source_no,
     ref_id: orig.ref_id,
+    booking_id: orig.booking_id,
+    bl_id: orig.bl_id,
+    parties: orig.parties,
     branch_id: orig.branch_id,
     status: 'posted',
     reversal_of: orig.id,

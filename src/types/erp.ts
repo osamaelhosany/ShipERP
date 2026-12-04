@@ -848,6 +848,11 @@ export interface JournalEntry extends BaseEntity {
   source_id?: string;
   source_no?: string;
   ref_id?: string;
+  /** Booking / B/L the movement relates to (treasury day book). */
+  booking_id?: string;
+  bl_id?: string;
+  /** Everyone named on the movement (employee, client / agent, vendor), for the treasury day book. */
+  parties?: Array<{ kind: PartyKind; id: string; name: string }>;
   status: 'posted' | 'reversed';
   /** Set on a reversal entry: the entry it reverses. */
   reversal_of?: string;
