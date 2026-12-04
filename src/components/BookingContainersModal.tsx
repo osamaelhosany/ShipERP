@@ -78,22 +78,25 @@ const Field: React.FC<{ label: string; error?: string; children: React.ReactNode
   </label>
 );
 
-const blankRow = (type: string): VgmContainerEntry => ({
+const blankRow = (type: string, estCargoKg = ''): VgmContainerEntry => ({
   id: uid(),
   container_no: '',
   container_type: type,
   seal_no: '',
-  shipper_seal: '',
-  customs_seal: '',
-  cargo_weight_kg: '',
+  cargo_weight_kg: estCargoKg,
   tare_weight_kg: DEFAULT_TARE[type] || '',
   vgm_weight_kg: '',
-  weighbridge_ticket: '',
   stage: 'released',
 });
 
+/** VGM (kg) for a row under Method 2: cargo (incl. packing / dunnage) + tare. */
+const method2Vgm = (r: VgmContainerEntry) =>
+  n(r.cargo_weight_kg) > 0 ? String(Math.round((n(r.cargo_weight_kg) + n(r.tare_weight_kg)) * 100) / 100) : '';
+
 export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onClose, onSaveDb, onNotify }) => {
   const type = booking.container_type || '40HC';
+  const estKg = (booking.est_weight_kg || '').replace(/,/g, '');
+  const shipper = booking.shipper_name || booking.customer;
   const [release, setRelease] = useState<EmptyRelease>(
     () =>
       booking.empty_release || {
@@ -101,22 +104,24 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
         release_no: `REL-${booking.no}`,
         issued_at: new Date().toISOString().slice(0, 10),
         valid_until: '',
-        trucker: booking.haulage_pol || '',
         qty: booking.qty || 1,
       }
   );
   const [rows, setRows] = useState<VgmContainerEntry[]>(() =>
     booking.vgm?.containers?.length
       ? booking.vgm.containers.map((c) => ({ ...c, id: c.id || uid(), stage: c.stage || 'gated_in' }))
-      : Array.from({ length: Math.max(1, booking.cargo_mode === 'fcl' ? booking.qty || 1 : 1) }, () => blankRow(type))
+      : Array.from({ length: Math.max(1, booking.cargo_mode === 'fcl' ? booking.qty || 1 : 1) }, () => blankRow(type, estKg))
   );
   const [method, setMethod] = useState<VgmSubmission['method']>(booking.vgm?.method || 'method_2');
-  const [authPerson, setAuthPerson] = useState(booking.vgm?.authorized_person || booking.requestor || '');
-  const [authTitle, setAuthTitle] = useState(booking.vgm?.authorized_title || '');
-  const [weighingParty, setWeighingParty] = useState(booking.vgm?.weighing_party || '');
+  // Signatory is one field; an older separate title is folded in so nothing is lost.
+  const [authPerson, setAuthPerson] = useState(() => {
+    const v = booking.vgm;
+    if (!v) return booking.requestor || '';
+    return v.authorized_title && !v.authorized_person.includes(v.authorized_title)
+      ? `${v.authorized_person}, ${v.authorized_title}`
+      : v.authorized_person;
+  });
   const [vgmDate, setVgmDate] = useState(booking.vgm?.declaration_date || new Date().toISOString().slice(0, 10));
-  const [vgmStatus, setVgmStatus] = useState<VgmSubmission['status']>(booking.vgm?.status || 'submitted');
-  const [notes, setNotes] = useState(booking.vgm?.notes || '');
   const [showErrors, setShowErrors] = useState(false);
   const [bulkStage, setBulkStage] = useState<ContainerStage>('picked_up');
 
@@ -127,8 +132,7 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
       if (patch.container_no !== undefined) r.container_no = patch.container_no.toUpperCase().replace(/\s+/g, '');
       if (patch.container_type && !next[i].tare_weight_kg) r.tare_weight_kg = DEFAULT_TARE[patch.container_type] || '';
       if (method === 'method_2' && ('cargo_weight_kg' in patch || 'tare_weight_kg' in patch)) {
-        const sum = n(r.cargo_weight_kg) + n(r.tare_weight_kg);
-        r.vgm_weight_kg = n(r.cargo_weight_kg) > 0 ? String(Math.round(sum * 100) / 100) : '';
+        r.vgm_weight_kg = method2Vgm(r);
       }
       // Stamp the date when a stage is first reached
       if (patch.stage) {
@@ -158,7 +162,6 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
       if (rank >= 2) {
         if (!r.seal_no) e[`${i}.seal_no`] = 'Carrier seal required';
         if (!(n(r.vgm_weight_kg) > 0)) e[`${i}.vgm_weight_kg`] = 'VGM required before gate-in';
-        if (method === 'method_1' && !r.weighbridge_ticket) e[`${i}.weighbridge_ticket`] = 'Ticket required (method 1)';
       }
       if (n(r.vgm_weight_kg) > 0 && n(r.tare_weight_kg) > 0 && n(r.vgm_weight_kg) <= n(r.tare_weight_kg)) {
         e[`${i}.vgm_weight_kg`] = 'VGM must exceed tare';
@@ -167,12 +170,11 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
     if (rows.some((r) => n(r.vgm_weight_kg) > 0)) {
       if (!authPerson.trim()) e.authPerson = 'Signatory required for VGM';
       if (!vgmDate) e.vgmDate = 'Required';
-      if (method === 'method_1' && !weighingParty.trim()) e.weighingParty = 'Weighbridge / weighing party required';
     }
     if (rows.some((r) => stageRank(r.stage) >= 1) && !release.release_no.trim()) e.release_no = 'Release no. required';
     if (rows.some((r) => stageRank(r.stage) >= 1) && !release.depot.trim()) e.depot = 'Empty depot required';
     return e;
-  }, [rows, authPerson, vgmDate, method, weighingParty, release]);
+  }, [rows, authPerson, vgmDate, release]);
 
   const err = (k: string) => (showErrors ? errors[k] : undefined);
   const errorCount = Object.keys(errors).length;
@@ -184,6 +186,15 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
   };
   const stageCount = (s: ContainerStage) => rows.filter((r) => stageRank(r.stage) >= stageRank(s)).length;
   const overBooked = booking.cargo_mode === 'fcl' && rows.length > (booking.qty || 0);
+  const vgmComplete = rows.length > 0 && rows.every((r) => n(r.vgm_weight_kg) > 0);
+  const cutoff = booking.vgm_cutoff ? new Date(booking.vgm_cutoff) : null;
+  const cutoffPassed = !!cutoff && !isNaN(cutoff.getTime()) && cutoff.getTime() < Date.now();
+
+  const changeMethod = (m: VgmSubmission['method']) => {
+    setMethod(m);
+    // Method 2 always derives VGM from cargo + tare; Method 1 keeps the weighbridge figure as typed.
+    if (m === 'method_2') setRows((prev) => prev.map((r) => (n(r.cargo_weight_kg) > 0 ? { ...r, vgm_weight_kg: method2Vgm(r) } : r)));
+  };
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -193,15 +204,15 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
       return;
     }
     const containers = rows.filter((r) => r.container_no || stageRank(r.stage) > 0 || n(r.cargo_weight_kg) > 0);
+    // Spread the previous record so fields no longer shown (weighing party, remarks, ...) stay intact.
     const vgm: VgmSubmission = {
+      ...booking.vgm,
       method,
       containers,
       authorized_person: authPerson.trim(),
-      authorized_title: authTitle.trim(),
-      weighing_party: weighingParty.trim(),
+      authorized_title: '',
       declaration_date: vgmDate,
-      status: vgmStatus,
-      notes: notes.trim(),
+      status: booking.vgm?.status || 'submitted',
       submitted_at: nowIso(),
       submitted_by: user.email,
     };
@@ -251,7 +262,11 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
             <p className="m-0 mt-1 text-xs text-[var(--mut)]">
               {booking.customer} · {booking.vessel} / {booking.voyage_no} · {booking.pol} → {booking.pod} · Booked{' '}
               {booking.cargo_mode === 'fcl' ? `${booking.qty} x ${booking.container_type}` : `LCL ${booking.cbm} CBM`}
-              {booking.vgm_cutoff && ` · VGM cut-off ${booking.vgm_cutoff.replace('T', ' ')}`}
+              {booking.vgm_cutoff && (
+                <span className={cutoffPassed && !vgmComplete ? 'font-bold text-[var(--rd)]' : ''}>
+                  {` · VGM cut-off ${booking.vgm_cutoff.replace('T', ' ')}${cutoffPassed && !vgmComplete ? ' (passed, VGM missing)' : ''}`}
+                </span>
+              )}
               {booking.cutoff_dry && ` · Dry cut-off ${booking.cutoff_dry.replace('T', ' ')}`}
             </p>
           </div>
@@ -280,27 +295,15 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
           {/* 1. Empty release */}
           <section className="space-y-3">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">1. Empty container release</div>
-            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <Field label="Release order no. *" error={err('release_no')}>
                 <input value={release.release_no} onChange={(e) => setRelease({ ...release, release_no: e.target.value })} className={`${cls} border-[var(--ln)] font-mono`} />
               </Field>
               <Field label="Empty depot *" error={err('depot')} className="md:col-span-2">
                 <input value={release.depot} onChange={(e) => setRelease({ ...release, depot: e.target.value })} className={`${cls} border-[var(--ln)]`} />
               </Field>
-              <Field label="Released qty">
-                <input type="number" min={0} value={release.qty ?? ''} onChange={(e) => setRelease({ ...release, qty: parseInt(e.target.value, 10) || 0 })} className={`${cls} border-[var(--ln)] font-mono`} />
-              </Field>
-              <Field label="Issued on">
-                <input type="date" value={release.issued_at || ''} onChange={(e) => setRelease({ ...release, issued_at: e.target.value })} className={`${cls} border-[var(--ln)]`} />
-              </Field>
               <Field label="Valid until">
                 <input type="date" value={release.valid_until || ''} onChange={(e) => setRelease({ ...release, valid_until: e.target.value })} className={`${cls} border-[var(--ln)]`} />
-              </Field>
-              <Field label="Trucking company / haulier" className="md:col-span-2">
-                <input value={release.trucker || ''} onChange={(e) => setRelease({ ...release, trucker: e.target.value })} className={`${cls} border-[var(--ln)]`} />
-              </Field>
-              <Field label="Release remarks" className="md:col-span-4">
-                <input value={release.notes || ''} onChange={(e) => setRelease({ ...release, notes: e.target.value })} className={`${cls} border-[var(--ln)]`} />
               </Field>
             </div>
           </section>
@@ -333,99 +336,88 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
               </div>
             )}
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1400px] border-collapse text-xs">
+              <table className="w-full min-w-[900px] border-collapse text-xs">
                 <thead>
                   <tr className="border-b border-[var(--ln)]">
                     <th className={th}>#</th>
                     <th className={th}>Container no.</th>
                     <th className={th}>Type</th>
                     <th className={th}>Status</th>
-                    <th className={th}>Picked up</th>
-                    <th className={th}>Gated in</th>
                     <th className={th}>Carrier seal</th>
-                    <th className={th}>Shipper seal</th>
-                    <th className={th}>Customs seal</th>
-                    <th className={th}>Cargo KG</th>
-                    <th className={th}>Tare KG</th>
+                    {method === 'method_2' && <th className={th}>Cargo KG</th>}
+                    {method === 'method_2' && <th className={th}>Tare KG</th>}
                     <th className={th}>VGM KG</th>
-                    <th className={th}>Weighbridge ticket</th>
                     <th />
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={r.id} className="align-top">
-                      <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
-                      <td className="py-1 px-1 w-[130px]">
-                        <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
-                        {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
-                      </td>
-                      <td className="py-1 px-1 w-[78px]">
-                        <select value={r.container_type} onChange={(e) => setRow(i, { container_type: e.target.value })} className={`${cell(i, 'container_type')} min-w-[74px]`}>
-                          {Array.from(new Set([...CONTAINER_TYPES, r.container_type])).map((t) => (
-                            <option key={t} value={t}>
-                              {t}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-1 px-1 w-[130px]">
-                        <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`}>
-                          {STAGES.map((s) => (
-                            <option key={s.value} value={s.value}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="py-1 px-1 w-[150px]">
-                        <input type="datetime-local" value={r.picked_up_at || ''} onChange={(e) => setRow(i, { picked_up_at: e.target.value })} className={cell(i, 'picked_up_at')} />
-                      </td>
-                      <td className="py-1 px-1 w-[150px]">
-                        <input type="datetime-local" value={r.gated_in_at || ''} onChange={(e) => setRow(i, { gated_in_at: e.target.value })} className={cell(i, 'gated_in_at')} />
-                      </td>
-                      {(['seal_no', 'shipper_seal', 'customs_seal'] as const).map((k) => (
-                        <td key={k} className="py-1 px-1 w-[100px]">
-                          <input value={r[k] || ''} onChange={(e) => setRow(i, { [k]: e.target.value.toUpperCase() })} className={`${cell(i, k)} font-mono`} />
-                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                  {rows.map((r, i) => {
+                    const stamp = [r.picked_up_at && `Picked up ${r.picked_up_at.replace('T', ' ')}`, r.gated_in_at && `Gated in ${r.gated_in_at.replace('T', ' ')}`]
+                      .filter(Boolean)
+                      .join(' · ');
+                    return (
+                      <tr key={r.id} className="align-top">
+                        <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
+                        <td className="py-1 px-1 w-[140px]">
+                          <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
+                          {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
                         </td>
-                      ))}
-                      {(['cargo_weight_kg', 'tare_weight_kg', 'vgm_weight_kg'] as const).map((k) => (
-                        <td key={k} className="py-1 px-1 w-[86px]">
-                          <input
-                            inputMode="decimal"
-                            value={r[k] || ''}
-                            readOnly={k === 'vgm_weight_kg' && method === 'method_2'}
-                            onChange={(e) => setRow(i, { [k]: e.target.value })}
-                            className={`${cell(i, k)} font-mono ${k === 'vgm_weight_kg' && method === 'method_2' ? 'bg-[var(--bg)]' : ''}`}
-                          />
-                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                        <td className="py-1 px-1 w-[78px]">
+                          <select value={r.container_type} onChange={(e) => setRow(i, { container_type: e.target.value })} className={`${cell(i, 'container_type')} min-w-[74px]`}>
+                            {Array.from(new Set([...CONTAINER_TYPES, r.container_type])).map((t) => (
+                              <option key={t} value={t}>
+                                {t}
+                              </option>
+                            ))}
+                          </select>
                         </td>
-                      ))}
-                      <td className="py-1 px-1 w-[100px]">
-                        <input value={r.weighbridge_ticket || ''} onChange={(e) => setRow(i, { weighbridge_ticket: e.target.value })} className={`${cell(i, 'weighbridge_ticket')} font-mono`} />
-                        {err(`${i}.weighbridge_ticket`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.weighbridge_ticket`)}</div>}
-                      </td>
-                      <td className="py-1 px-1">
-                        <button type="button" onClick={() => setRows((p) => p.filter((_, x) => x !== i))} className="p-1 mt-1 rounded border border-[var(--ln)] text-[var(--rd)] cursor-pointer" title="Remove">
-                          <X className="w-3 h-3" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        <td className="py-1 px-1 w-[140px]">
+                          <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`} title={stamp || undefined}>
+                            {STAGES.map((s) => (
+                              <option key={s.value} value={s.value}>
+                                {s.label}
+                              </option>
+                            ))}
+                          </select>
+                          {stamp && <div className="text-[9px] text-[var(--mut)] leading-tight mt-0.5">{stamp}</div>}
+                        </td>
+                        <td className="py-1 px-1 w-[120px]">
+                          <input value={r.seal_no || ''} onChange={(e) => setRow(i, { seal_no: e.target.value.toUpperCase() })} className={`${cell(i, 'seal_no')} font-mono`} />
+                          {err(`${i}.seal_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.seal_no`)}</div>}
+                        </td>
+                        {(method === 'method_2' ? (['cargo_weight_kg', 'tare_weight_kg', 'vgm_weight_kg'] as const) : (['vgm_weight_kg'] as const)).map((k) => (
+                          <td key={k} className="py-1 px-1 w-[100px]">
+                            <input
+                              inputMode="decimal"
+                              value={r[k] || ''}
+                              readOnly={k === 'vgm_weight_kg' && method === 'method_2'}
+                              onChange={(e) => setRow(i, { [k]: e.target.value })}
+                              className={`${cell(i, k)} font-mono ${k === 'vgm_weight_kg' && method === 'method_2' ? 'bg-[var(--bg)]' : ''}`}
+                            />
+                            {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                          </td>
+                        ))}
+                        <td className="py-1 px-1">
+                          <button type="button" onClick={() => setRows((p) => p.filter((_, x) => x !== i))} className="p-1 mt-1 rounded border border-[var(--ln)] text-[var(--rd)] cursor-pointer" title="Remove">
+                            <X className="w-3 h-3" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                   <tr className="border-t border-[var(--ln)] font-semibold">
-                    <td colSpan={9} className="py-1.5 px-1 text-[var(--mut)]">
+                    <td colSpan={5} className="py-1.5 px-1 text-[var(--mut)]">
                       {filled.length} container number(s) entered
                     </td>
-                    <td className="py-1.5 px-1 font-mono">{totals.cargo ? totals.cargo.toLocaleString() : ''}</td>
-                    <td className="py-1.5 px-1 font-mono">{totals.tare ? totals.tare.toLocaleString() : ''}</td>
+                    {method === 'method_2' && <td className="py-1.5 px-1 font-mono">{totals.cargo ? totals.cargo.toLocaleString() : ''}</td>}
+                    {method === 'method_2' && <td className="py-1.5 px-1 font-mono">{totals.tare ? totals.tare.toLocaleString() : ''}</td>}
                     <td className="py-1.5 px-1 font-mono">{totals.vgm ? totals.vgm.toLocaleString() : ''}</td>
-                    <td colSpan={2} />
+                    <td />
                   </tr>
                 </tbody>
               </table>
             </div>
-            <button type="button" onClick={() => setRows((p) => [...p, blankRow(type)])} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-semibold cursor-pointer hover:bg-[var(--ln)]/20">
+            <button type="button" onClick={() => setRows((p) => [...p, blankRow(type, estKg)])} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-semibold cursor-pointer hover:bg-[var(--ln)]/20">
               <Plus className="w-3.5 h-3.5" /> Add container
             </button>
           </section>
@@ -434,32 +426,25 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
           <section className="space-y-3 pt-4 border-t border-[var(--ln)]">
             <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">3. SOLAS VGM declaration</div>
             <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-              <Field label="Method" className="md:col-span-2">
-                <select value={method} onChange={(e) => setMethod(e.target.value as VgmSubmission['method'])} className={`${cls} border-[var(--ln)]`}>
+              <Field label="Shipper (responsible party)" className="md:col-span-2">
+                <input value={shipper} readOnly className={`${cls} border-[var(--ln)] bg-[var(--bg)]`} title="From the booking" />
+              </Field>
+              <Field label="Method *" className="md:col-span-2">
+                <select value={method} onChange={(e) => changeMethod(e.target.value as VgmSubmission['method'])} className={`${cls} border-[var(--ln)]`}>
                   <option value="method_1">Method 1: weigh the packed container</option>
                   <option value="method_2">Method 2: cargo + packing + tare</option>
                 </select>
               </Field>
-              <Field label={`Weighing party / weighbridge${method === 'method_1' ? ' *' : ''}`} error={err('weighingParty')} className="md:col-span-2">
-                <input value={weighingParty} onChange={(e) => setWeighingParty(e.target.value)} className={`${cls} border-[var(--ln)]`} />
-              </Field>
-              <Field label="Declaration date *" error={err('vgmDate')}>
+              <Field label="Date of weighing / declaration *" error={err('vgmDate')}>
                 <input type="date" value={vgmDate} onChange={(e) => setVgmDate(e.target.value)} className={`${cls} border-[var(--ln)]`} />
               </Field>
-              <Field label="Status">
-                <select value={vgmStatus} onChange={(e) => setVgmStatus(e.target.value as VgmSubmission['status'])} className={`${cls} border-[var(--ln)]`}>
-                  <option value="submitted">Submitted by shipper</option>
-                  <option value="verified">Verified by line</option>
-                </select>
+              <Field label="VGM status">
+                <div className={`px-2 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-bold ${vgmComplete ? 'text-[var(--ok)]' : 'text-[var(--ac2)]'}`}>
+                  {vgmComplete ? 'Complete' : 'Pending'}
+                </div>
               </Field>
-              <Field label="Authorised signatory *" error={err('authPerson')} className="md:col-span-2">
-                <input value={authPerson} onChange={(e) => setAuthPerson(e.target.value)} className={`${cls} border-[var(--ln)]`} />
-              </Field>
-              <Field label="Title" className="md:col-span-2">
-                <input value={authTitle} onChange={(e) => setAuthTitle(e.target.value)} className={`${cls} border-[var(--ln)]`} />
-              </Field>
-              <Field label="Remarks" className="md:col-span-2">
-                <input value={notes} onChange={(e) => setNotes(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              <Field label="Authorised signatory (name, position) *" error={err('authPerson')} className="md:col-span-3">
+                <input value={authPerson} onChange={(e) => setAuthPerson(e.target.value)} placeholder="e.g. Ahmed Hassan, Logistics Manager" className={`${cls} border-[var(--ln)]`} />
               </Field>
             </div>
           </section>
