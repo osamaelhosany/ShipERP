@@ -14,7 +14,8 @@ import {
   VgmSubmission,
 } from '../types/erp';
 import { logAudit, nowIso, uid } from '../services/db';
-import { checkContainerNo, CONTAINER_TYPES } from '../utils/siFields';
+import { checkContainerNo } from '../utils/siFields';
+import { MasterSelect } from './MasterForm';
 
 interface Props {
   booking: Booking;
@@ -351,16 +352,44 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r, i) => {
-                    const stamp = [r.picked_up_at && `Picked up ${r.picked_up_at.replace('T', ' ')}`, r.gated_in_at && `Gated in ${r.gated_in_at.replace('T', ' ')}`]
-                      .filter(Boolean)
-                      .join(' · ');
-                    return (
-                      <tr key={r.id} className="align-top">
-                        <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
-                        <td className="py-1 px-1 w-[140px]">
-                          <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
-                          {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className="align-top">
+                      <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
+                        {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
+                      </td>
+                      <td className="py-1 px-1 w-[78px]">
+                        <MasterSelect
+                          db={db}
+                          user={user}
+                          onSaveDb={onSaveDb}
+                          onNotify={onNotify}
+                          category="container_types"
+                          value={r.container_type}
+                          onChange={(v) => setRow(i, { container_type: v })}
+                          className={`${cell(i, 'container_type')} min-w-[74px]`}
+                        />
+                      </td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`}>
+                          {STAGES.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-1 px-1 w-[150px]">
+                        <input type="datetime-local" value={r.picked_up_at || ''} onChange={(e) => setRow(i, { picked_up_at: e.target.value })} className={cell(i, 'picked_up_at')} />
+                      </td>
+                      <td className="py-1 px-1 w-[150px]">
+                        <input type="datetime-local" value={r.gated_in_at || ''} onChange={(e) => setRow(i, { gated_in_at: e.target.value })} className={cell(i, 'gated_in_at')} />
+                      </td>
+                      {(['seal_no', 'shipper_seal', 'customs_seal'] as const).map((k) => (
+                        <td key={k} className="py-1 px-1 w-[100px]">
+                          <input value={r[k] || ''} onChange={(e) => setRow(i, { [k]: e.target.value.toUpperCase() })} className={`${cell(i, k)} font-mono`} />
+                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
                         </td>
                         <td className="py-1 px-1 w-[78px]">
                           <select value={r.container_type} onChange={(e) => setRow(i, { container_type: e.target.value })} className={`${cell(i, 'container_type')} min-w-[74px]`}>

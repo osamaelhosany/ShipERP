@@ -11,7 +11,7 @@
 ## User Experience
 - **Accessibility:** Sidebar -> **Operations** -> **Bills of lading** (`currentView === 'bls'`).
 - **3-Step Lifecycle Journey:**
-  1. **Step 1 — Draft / Proforma (`status: 'draft'`):** B/L is auto-created upon liner booking confirmation or manually via the form. User selects `Draft BL` or `Proforma BL`, enters `Client confirmed by`, and clicks **Client confirmed** -> transitions to `approved`.
+  1. **Step 1 — Draft / Proforma (`status: 'draft'`):** B/L is auto-created upon liner booking confirmation or manually via the form. User selects `Draft BL` or `Proforma BL`, and clicks **Client confirmed** -> transitions to `approved`.
   2. **Step 2 — Issuance (`status: 'approved'`):** User selects issuance type (`Original (3/3)`, `Telex Release`, or `Sea Waybill`) and clicks **Issue B/L** -> transitions to `issued` (making the B/L eligible for `ManifestView`).
   3. **Step 3 — Cargo Release (`status: 'issued'`):**
      - If linked booking invoice is `paid` (or no linked invoice exists), button shows **Surrender and Release** / **Execute Telex Release** / **Release Cargo** -> transitions to `released`.

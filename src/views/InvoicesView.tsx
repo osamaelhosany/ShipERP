@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { ShipERPDatabase, User, Invoice, InvoiceLine } from '../types/erp';
+import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
+import { MasterSelect, QuickAddButton } from '../components/MasterForm';
 import {
   seq,
   getBranchCode,
@@ -37,6 +38,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
       : db.branches.filter((b) => b.active && user.branches.includes(b.id));
 
   const canWrite = user.role === 'admin' || user.role === 'finance';
+  const masterProps = { db, user, onSaveDb };
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [deleteArmId, setDeleteArmId] = useState<string | null>(null);
@@ -114,8 +116,8 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setLines(updated);
   };
 
-  const handlePickServiceItem = (index: number, itemId: string) => {
-    const item = db.m.service_items?.find((s) => s.id === itemId);
+  const handlePickServiceItem = (index: number, itemId: string, created?: MasterGenericItem) => {
+    const item = created || db.m.service_items?.find((s) => s.id === itemId);
     if (!item) return;
 
     const updated = [...lines];
@@ -268,7 +270,10 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
             <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Customer / Billed Party *</label>
+              <label className="flex items-center justify-between gap-2 text-[11px] font-semibold text-[var(--mut)] mb-1">
+                <span>Customer / Billed Party *</span>
+                <QuickAddButton {...masterProps} category="customers" prefill={{ name: customer }} onCreated={setCustomer} />
+              </label>
               <input
                 type="text"
                 list="shiperp-customers-list"
@@ -278,7 +283,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
               />
               <datalist id="shiperp-customers-list">
-                {(db.m.customers || []).map((c) => (
+                {(db.m.customers || []).filter((c) => c.active !== false).map((c) => (
                   <option key={c.id} value={c.name} />
                 ))}
               </datalist>
@@ -375,16 +380,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Agent (for Commission)</label>
-              <select
+              <MasterSelect
+                {...masterProps}
+                category="agents"
                 value={agentId}
-                onChange={(e) => setAgentId(e.target.value)}
+                onChange={setAgentId}
+                emptyLabel="Direct Client (No Agent)"
                 className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                <option value="">Direct Client (No Agent)</option>
-                {db.m.agents?.map((a) => (
-                  <option key={a.id} value={a.id}>{a.name}</option>
-                ))}
-              </select>
+              />
             </div>
           </div>
 
@@ -411,16 +414,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                   className="grid grid-cols-12 gap-2 items-center p-2 rounded-xl border border-[var(--ln)]/60 bg-[var(--bg)]/50 text-xs"
                 >
                   <div className="col-span-3">
-                    <select
+                    <MasterSelect
+                      {...masterProps}
+                      category="service_items"
                       value={line.item || ''}
-                      onChange={(e) => handlePickServiceItem(idx, e.target.value)}
+                      onChange={(v, created) => handlePickServiceItem(idx, v, created)}
+                      emptyLabel="Predefined service..."
                       className="w-full px-2 py-1.5 rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                    >
-                      <option value="">Predefined service...</option>
-                      {db.m.service_items?.map((s) => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </select>
+                    />
                   </div>
 
                   <div className="col-span-4">

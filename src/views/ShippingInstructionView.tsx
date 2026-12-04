@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
+import { MasterSelect } from '../components/MasterForm';
 import { seq, getBranchCode, logAudit, uid, nowIso, PORTS_LIST, VESSELS_LIST, IMDG_CLASSES } from '../services/db';
 import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
 import {
@@ -519,6 +520,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
 
   // ------------------------------------------------------------------ rendering helpers
   const err = (key: string) => (showErrors ? validation.errors[key] : undefined);
+  const masterProps = { db, user, onSaveDb, onNotify };
 
   const renderInput = (f: SiFieldDef) => {
     const key = String(f.key);
@@ -558,9 +560,9 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
           </select>
         );
       case 'port':
-        return listSelect(PORTS_LIST);
+        return <MasterSelect {...masterProps} id={id} category="ports" value={value} onChange={(v) => set(key, v)} emptyLabel="— Select —" className={cls} />;
       case 'vessel':
-        return listSelect(VESSELS_LIST);
+        return <MasterSelect {...masterProps} id={id} category="vessels" value={value} onChange={(v) => set(key, v)} emptyLabel="— Select —" className={cls} />;
       case 'imo':
         return (
           <select id={id} value={value} onChange={onChange} className={cls}>
@@ -667,15 +669,15 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                       return (
                         <td key={col.key} className="py-1 px-1">
                           {col.key === 'container_type' ? (
-                            <select id={id} value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value)} className={`${cls} min-w-[76px]`}>
-                              <option value="">—</option>
-                              {val && !CONTAINER_TYPES.includes(val) && <option value={val}>{val}</option>}
-                              {CONTAINER_TYPES.map((t) => (
-                                <option key={t} value={t}>
-                                  {t}
-                                </option>
-                              ))}
-                            </select>
+                            <MasterSelect
+                              {...masterProps}
+                              id={id}
+                              category="container_types"
+                              value={val}
+                              onChange={(v) => setContainer(i, col.key, v)}
+                              emptyLabel="—"
+                              className={`${cls} min-w-[76px]`}
+                            />
                           ) : col.key === 'package_kind' ? (
                             <>
                               <input id={id} list="si-pkg-kinds" value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value.toUpperCase())} className={cls} />
