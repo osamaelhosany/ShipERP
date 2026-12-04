@@ -409,6 +409,57 @@ export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onC
                       </tr>
                     );
                   })}
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className="align-top">
+                      <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
+                        {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
+                      </td>
+                      <td className="py-1 px-1 w-[78px]">
+                        <MasterSelect
+                          db={db}
+                          user={user}
+                          onSaveDb={onSaveDb}
+                          onNotify={onNotify}
+                          category="container_types"
+                          value={r.container_type}
+                          onChange={(v) => setRow(i, { container_type: v })}
+                          className={`${cell(i, 'container_type')} min-w-[74px]`}
+                        />
+                      </td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`}>
+                          {STAGES.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-1 px-1 w-[120px]">
+                        <input value={r.seal_no || ''} onChange={(e) => setRow(i, { seal_no: e.target.value.toUpperCase() })} className={`${cell(i, 'seal_no')} font-mono`} />
+                        {err(`${i}.seal_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.seal_no`)}</div>}
+                      </td>
+                      {(method === 'method_2' ? (['cargo_weight_kg', 'tare_weight_kg', 'vgm_weight_kg'] as const) : (['vgm_weight_kg'] as const)).map((k) => (
+                        <td key={k} className="py-1 px-1 w-[100px]">
+                          <input
+                            inputMode="decimal"
+                            value={r[k] || ''}
+                            readOnly={k === 'vgm_weight_kg' && method === 'method_2'}
+                            onChange={(e) => setRow(i, { [k]: e.target.value })}
+                            className={`${cell(i, k)} font-mono ${k === 'vgm_weight_kg' && method === 'method_2' ? 'bg-[var(--bg)]' : ''}`}
+                          />
+                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                        </td>
+                      ))}
+                      <td className="py-1 px-1">
+                        <button type="button" onClick={() => setRows((p) => p.filter((_, x) => x !== i))} className="p-1 mt-1 rounded border border-[var(--ln)] text-[var(--rd)] cursor-pointer" title="Remove">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
                   <tr className="border-t border-[var(--ln)] font-semibold">
                     <td colSpan={5} className="py-1.5 px-1 text-[var(--mut)]">
                       {filled.length} container number(s) entered

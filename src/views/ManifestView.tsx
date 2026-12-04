@@ -1,5 +1,16 @@
 import React, { useState } from 'react';
 import { ShipERPDatabase, User, BillOfLading } from '../types/erp';
+import { Printer, ShieldAlert, FileSpreadsheet, Lock, Unlock, CheckCircle2, ChevronDown, ChevronRight, BarChart3 } from 'lucide-react';
+import { ManifestDoc } from '../components/documents/AdditionalDocs';
+import { logAudit, nowIso } from '../services/db';
+import {
+  eligibleBls,
+  manifestBls,
+  manifestMeta,
+  manifestVoyageKeys,
+  summariseManifest,
+  containerNumbers,
+} from '../utils/manifest';
 import { Printer, Copy, Check, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
 
@@ -10,6 +21,7 @@ interface ManifestViewProps {
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onPrintManifest: (voyageKey: string, isDg: boolean) => void;
   onNavigateToFee: (type: 'manifest', voyageKey: string) => void;
+  onOpenReports?: () => void;
 }
 
 export const ManifestView: React.FC<ManifestViewProps> = ({
@@ -19,22 +31,54 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
   onSaveDb,
   onPrintManifest,
   onNavigateToFee,
+  onOpenReports,
 }) => {
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  // Voyages whose shipment picker is collapsed (open by default while draft)
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const canFinalise = user.role === 'admin' || user.role === 'ops';
+  const canReopen = user.role === 'admin';
 
-  // Group BLs that are issued or released by vessel + voyage
-  const activeBls = db.bls.filter(
-    (b) => b.status === 'issued' || b.status === 'released'
-  );
-
+  // One manifest per vessel + voyage, built from issued / released B/Ls
   const groups: Record<string, BillOfLading[]> = {};
-  activeBls.forEach((b) => {
-    const k = `${b.vessel} / ${b.voyage_no}`;
-    if (!groups[k]) groups[k] = [];
-    groups[k].push(b);
+  manifestVoyageKeys(db).forEach((k) => {
+    groups[k] = manifestBls(db, k);
   });
 
   const voyData = db.voy || {};
+
+  const saveMeta = (voyageKey: string, patch: Record<string, any>, audit?: [string, string]) => {
+    const newDb = { ...db, voy: { ...(db.voy || {}) } };
+    newDb.voy[voyageKey] = { ...(newDb.voy[voyageKey] || {}), ...patch };
+    if (audit) logAudit(newDb, audit[0], audit[1], user.email);
+    onSaveDb(newDb);
+  };
+
+  const toggleBl = (voyageKey: string, blId: string) => {
+    const selected = new Set(manifestBls(db, voyageKey).map((b) => b.id));
+    if (selected.has(blId)) selected.delete(blId); else selected.add(blId);
+    saveMeta(voyageKey, { bl_ids: [...selected] });
+  };
+
+  const setAll = (voyageKey: string, on: boolean) =>
+    saveMeta(voyageKey, { bl_ids: on ? eligibleBls(db, voyageKey).map((b) => b.id) : [] });
+
+  const finalise = (voyageKey: string) => {
+    const bls = manifestBls(db, voyageKey);
+    if (bls.length === 0) return;
+    saveMeta(
+      voyageKey,
+      { status: 'final', bl_ids: bls.map((b) => b.id), finalised_at: nowIso(), finalised_by: user.email },
+      ['manifest.finalised', `${voyageKey}: ${bls.length} B/L(s) ${bls.map((b) => b.no).join(', ')}`]
+    );
+    setCollapsed((c) => ({ ...c, [voyageKey]: true }));
+  };
+
+  const reopen = (voyageKey: string) =>
+    saveMeta(
+      voyageKey,
+      { status: 'draft', finalised_at: undefined, finalised_by: undefined },
+      ['manifest.reopened', `${voyageKey} reopened for amendment`]
+    );
 
   const handleFieldChange = (voyageKey: string, field: string, val: string) => {
     const newDb = { ...db };
@@ -44,47 +88,26 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
     onSaveDb(newDb);
   };
 
-  const handleCopyJson = (voyageKey: string, blsInVoyage: BillOfLading[]) => {
-    const doc = {
-      schema_version: 1,
-      voyage: voyageKey,
-      generated_at: new Date().toISOString(),
-      lines: blsInVoyage.map((b) => ({
-        bl_no: b.no,
-        bl_type: b.bl_type,
-        shipper: b.shipper,
-        consignee: b.consignee,
-        pol: b.pol.slice(0, 5),
-        pod: b.pod.slice(0, 5),
-        cargo: b.cargo,
-        container_no: b.container_no,
-        seal_no: b.seal_no,
-        gross_weight_kg: b.gross_weight || null,
-        net_weight_kg: b.net_weight || null,
-        cbm: b.cbm || null,
-        acid_no: b.acid_no || null,
-        dg: b.dg === 'yes',
-      })),
-    };
-
-    navigator.clipboard.writeText(JSON.stringify(doc, null, 2));
-    setCopiedKey(voyageKey);
-    setTimeout(() => setCopiedKey(null), 2500);
-  };
-
   const voyageKeys = Object.keys(groups);
 
   return (
     <div className="space-y-6">
       <div className="p-4 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] text-xs text-[var(--mut)]">
-        <strong>Customs Sea Manifest:</strong> Automatically populated from issued and released bills of lading,
-        grouped by ocean carrier vessel and voyage number. Verify ship particulars before generating official customs manifests.
+        <strong>Customs Sea Manifest:</strong> Built from issued and released bills of lading, grouped by vessel and voyage.
+        Tick the shipments that belong on each manifest, verify the ship particulars, then <strong>Mark as done</strong> to lock it.
+        Finalised manifests feed <strong>Manifest reports</strong> for voyage analysis.
       </div>
 
       {voyageKeys.map((vk) => {
         const blsInVoyage = groups[vk];
         const vInfo = voyData[vk] || {};
         const dgCount = blsInVoyage.filter((b) => b.dg === 'yes').length;
+        const meta = manifestMeta(db, vk);
+        const locked = meta.status === 'final';
+        const pool = locked ? blsInVoyage : eligibleBls(db, vk);
+        const selectedIds = new Set(blsInVoyage.map((b) => b.id));
+        const sum = summariseManifest(blsInVoyage, db.bookings);
+        const isCollapsed = collapsed[vk] ?? locked;
 
         return (
           <div key={vk} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
@@ -92,8 +115,20 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
               <div className="flex items-center gap-2">
                 <FileSpreadsheet className="w-5 h-5 text-[var(--ac)]" />
                 <h3 className="text-base font-bold text-[var(--ink)] m-0">
-                  Voyage: {vk} ({blsInVoyage.length} B/L{blsInVoyage.length > 1 ? 's' : ''})
+                  Voyage: {vk} ({blsInVoyage.length} B/L{blsInVoyage.length === 1 ? '' : 's'})
                 </h3>
+                {locked ? (
+                  <span
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/40"
+                    title={`Finalised by ${meta.finalised_by || '—'}`}
+                  >
+                    <Lock className="w-3 h-3" /> FINAL · {String(meta.finalised_at || '').slice(0, 10)}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/40">
+                    DRAFT
+                  </span>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -118,32 +153,137 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
                 </button>
 
                 <button
-                  onClick={() => handleCopyJson(vk, blsInVoyage)}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--ln)] text-xs font-semibold text-[var(--ink)] hover:bg-[var(--ln)]/30 transition-colors"
-                >
-                  {copiedKey === vk ? (
-                    <>
-                      <Check className="w-3.5 h-3.5 text-emerald-500" />
-                      <span className="text-emerald-500 font-bold">JSON Copied!</span>
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-3.5 h-3.5" />
-                      <span>Copy Manifest JSON</span>
-                    </>
-                  )}
-                </button>
-
-                <button
                   onClick={() => onNavigateToFee('manifest', vk)}
                   className="px-2.5 py-1.5 rounded-xl border border-[var(--ln)] text-xs text-[var(--mut)] hover:text-[var(--ink)]"
                 >
                   Amend fee
                 </button>
+
+                {!locked && canFinalise && (
+                  <button
+                    onClick={() => finalise(vk)}
+                    disabled={blsInVoyage.length === 0}
+                    title="Lock the B/L list and ship particulars and send this manifest to Manifest reports"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-bold text-xs bg-emerald-600 text-white hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Mark as done</span>
+                  </button>
+                )}
+                {locked && canReopen && (
+                  <button
+                    onClick={() => reopen(vk)}
+                    title="Reopen for amendment (admin, logged in audit)"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ln)] text-xs text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer"
+                  >
+                    <Unlock className="w-3.5 h-3.5" />
+                    <span>Reopen</span>
+                  </button>
+                )}
+                {locked && onOpenReports && (
+                  <button
+                    onClick={onOpenReports}
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-[var(--ln)] text-xs text-[var(--ink)] hover:bg-[var(--ln)]/30 cursor-pointer"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>View in reports</span>
+                  </button>
+                )}
               </div>
             </div>
 
-            {/* Voyage metadata inputs */}
+            {/* Cargo summary of the selected shipments */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-9 gap-2 text-center">
+              {[
+                ['B/Ls', sum.bls],
+                ['Containers', sum.containers],
+                ['TEU', sum.teu],
+                ['Gross wt (t)', (sum.gross_kg / 1000).toFixed(2)],
+                ['CBM', sum.cbm.toFixed(2)],
+                ['Prepaid', sum.prepaid],
+                ['Collect', sum.collect],
+                ['DG', sum.dg],
+                ['Reefer', sum.reefer],
+              ].map(([label, val]) => (
+                <div key={String(label)} className="px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--bg)]">
+                  <div className="text-[9px] uppercase tracking-wide text-[var(--mut)] font-semibold">{label}</div>
+                  <div className="text-sm font-bold font-mono text-[var(--ink)]">{val}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* Shipments (B/Ls) on this manifest */}
+            <div className="rounded-xl border border-[var(--ln)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-[var(--bg)] rounded-t-xl">
+                <button
+                  onClick={() => setCollapsed((c) => ({ ...c, [vk]: !isCollapsed }))}
+                  className="flex items-center gap-1 text-xs font-bold text-[var(--ink)] cursor-pointer"
+                >
+                  {isCollapsed ? <ChevronRight className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  Shipments on this manifest: {selectedIds.size} of {pool.length}
+                </button>
+                {!locked && !isCollapsed && (
+                  <div className="flex gap-2 text-[11px]">
+                    <button onClick={() => setAll(vk, true)} className="text-[var(--ac)] font-semibold cursor-pointer">Select all</button>
+                    <button onClick={() => setAll(vk, false)} className="text-[var(--mut)] font-semibold cursor-pointer">Clear</button>
+                  </div>
+                )}
+              </div>
+              {!isCollapsed && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px]">
+                    <thead>
+                      <tr className="text-left text-[var(--mut)] border-b border-[var(--ln)]">
+                        <th className="px-3 py-1.5 w-8"></th>
+                        <th className="px-2 py-1.5">B/L no.</th>
+                        <th className="px-2 py-1.5">Booking</th>
+                        <th className="px-2 py-1.5">Shipper</th>
+                        <th className="px-2 py-1.5">POL → POD</th>
+                        <th className="px-2 py-1.5">Container(s)</th>
+                        <th className="px-2 py-1.5">Type</th>
+                        <th className="px-2 py-1.5 text-right">Gross kg</th>
+                        <th className="px-2 py-1.5">Freight</th>
+                        <th className="px-2 py-1.5">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pool.map((b) => {
+                        const on = selectedIds.has(b.id);
+                        return (
+                          <tr
+                            key={b.id}
+                            onClick={() => !locked && toggleBl(vk, b.id)}
+                            className={`border-b border-[var(--ln)] last:border-0 ${locked ? '' : 'cursor-pointer hover:bg-[var(--ln)]/20'} ${on ? '' : 'opacity-50'}`}
+                          >
+                            <td className="px-3 py-1.5">
+                              <input type="checkbox" checked={on} disabled={locked} readOnly className="accent-[var(--ac)]" />
+                            </td>
+                            <td className="px-2 py-1.5 font-mono font-semibold text-[var(--ink)]">
+                              {b.no}
+                              {b.dg === 'yes' && <span className="ml-1 text-[9px] font-bold text-red-500">DG</span>}
+                            </td>
+                            <td className="px-2 py-1.5 font-mono">{b.booking_no || db.bookings.find((x) => x.id === b.booking_id)?.no || '—'}</td>
+                            <td className="px-2 py-1.5 max-w-[180px] truncate">{(b.shipper || '').split('\n')[0]}</td>
+                            <td className="px-2 py-1.5 font-mono">{b.pol.slice(0, 5)} → {b.pod.slice(0, 5)}</td>
+                            <td className="px-2 py-1.5 font-mono">{containerNumbers(b).join(', ') || '—'}</td>
+                            <td className="px-2 py-1.5 font-mono">{b.container_type || '—'}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">{b.gross_weight || '—'}</td>
+                            <td className="px-2 py-1.5 capitalize">{b.freight_terms}</td>
+                            <td className="px-2 py-1.5 capitalize">{b.status}</td>
+                          </tr>
+                        );
+                      })}
+                      {pool.length === 0 && (
+                        <tr><td colSpan={10} className="px-3 py-3 text-center text-[var(--mut)]">No issued or released B/Ls for this voyage.</td></tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Voyage metadata inputs (locked once the manifest is final) */}
+            <fieldset disabled={locked} className={locked ? 'opacity-70' : ''}>
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5 text-xs">
               <div>
                 <label className="block text-[10px] font-semibold text-[var(--mut)] mb-1">Departure Date</label>
@@ -263,6 +403,8 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
                 />
               </div>
             </div>
+
+            </fieldset>
 
             {/* Embedded manifest document preview */}
             <div className="border border-[var(--ln)] rounded-xl overflow-hidden mt-3 max-h-[500px] overflow-y-auto">
