@@ -719,7 +719,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     let riskMessage = '';
     if (targetEntity) {
       const openInvs = db.invoices.filter((i) =>
-        agentRecord ? i.agent_id === agentRecord.id : i.customer === targetEntity.name && i.status === 'unpaid'
+        i.status === 'unpaid' &&
+        (agentRecord ? i.agent_id === agentRecord.id : i.customer === targetEntity.name)
       );
       const outstanding = openInvs.reduce((s, i) => s + toMinor(i.amount), 0);
       const limit = targetEntity.credit_limit ? toMinor(targetEntity.credit_limit) : 0;
