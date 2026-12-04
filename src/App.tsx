@@ -350,7 +350,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col md:flex-row bg-[var(--bg)] text-[var(--ink)]">
+    <div className="h-dvh flex flex-col md:flex-row overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
       {/* Toast banner */}
       {toastMessage && (
         <div id="toast" className="shadow-lg border border-[var(--ln)]">
@@ -368,7 +368,7 @@ export default function App() {
       />
 
       {/* Main Viewport */}
-      <main className="flex-1 min-w-0 p-4 md:p-6 overflow-y-auto max-h-screen">
+      <main className="flex-1 min-w-0 min-h-0 p-4 md:p-6 overflow-auto overscroll-contain">
         {/* Header Bar */}
         <Header
           title={VIEW_TITLES[currentView] || currentView.toUpperCase()}
