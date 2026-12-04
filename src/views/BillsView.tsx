@@ -6,8 +6,10 @@ import {
   VendorBillLine,
   CostRecord,
   JournalTransaction,
+  MasterGenericItem,
 } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
+import { MasterSelect } from '../components/MasterForm';
 import {
   toMinor,
   fromMinor,
@@ -107,9 +109,9 @@ export const BillsView: React.FC<BillsViewProps> = ({
     }
   }, [currency, billDate, rates, rateHistory, editingId]);
 
-  const handleVendorSelect = (id: string) => {
+  const handleVendorSelect = (id: string, created?: MasterGenericItem) => {
     setVendorId(id);
-    const v = vendors.find((x) => x.id === id);
+    const v = created || vendors.find((x) => x.id === id);
     if (v) {
       setVendorName(v.name);
       if (v.currency) setCurrency(v.currency);
@@ -420,18 +422,20 @@ export const BillsView: React.FC<BillsViewProps> = ({
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
                     Select Registered Vendor
                   </label>
-                  <select
+                  <MasterSelect
+                    db={db}
+                    user={user}
+                    onSaveDb={onSaveDb}
+                    onNotify={onNotify}
+                    category="vendors"
                     value={vendorId}
-                    onChange={(e) => handleVendorSelect(e.target.value)}
+                    onChange={handleVendorSelect}
+                    emptyLabel="-- Custom / Manual Vendor --"
+                    options={vendors
+                      .filter((v) => v.active !== false || v.id === vendorId)
+                      .map((v) => ({ value: v.id, label: `${v.name} (${v.type})` }))}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  >
-                    <option value="">-- Custom / Manual Vendor --</option>
-                    {vendors.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name} ({v.type})
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div>

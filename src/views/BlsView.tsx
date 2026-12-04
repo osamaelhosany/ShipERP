@@ -10,6 +10,7 @@ import {
   VESSELS_LIST,
   IMDG_CLASSES,
 } from '../services/db';
+import { MasterSelect } from '../components/MasterForm';
 import { Printer, Edit3, Trash2, Check, ArrowRight, Copy, AlertTriangle } from 'lucide-react';
 
 interface BlsViewProps {
@@ -404,41 +405,17 @@ export const BlsView: React.FC<BlsViewProps> = ({
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">POL</label>
-              <select
-                value={pol}
-                onChange={(e) => setPol(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {PORTS_LIST.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="ports" value={pol} onChange={setPol} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">POD</label>
-              <select
-                value={pod}
-                onChange={(e) => setPod(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {PORTS_LIST.map((p) => (
-                  <option key={p} value={p}>{p}</option>
-                ))}
-              </select>
+              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="ports" value={pod} onChange={setPod} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
             </div>
 
             <div>
               <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Vessel</label>
-              <select
-                value={vessel}
-                onChange={(e) => setVessel(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {VESSELS_LIST.map((v) => (
-                  <option key={v} value={v}>{v}</option>
-                ))}
-              </select>
+              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="vessels" value={vessel} onChange={setVessel} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
             </div>
 
             <div>
