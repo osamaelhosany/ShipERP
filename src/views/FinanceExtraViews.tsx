@@ -676,7 +676,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                 <input
                   type="text"
                   maxLength={5}
-                  placeholder="e.g. AED"
+                  placeholder="e.g. $"
                   value={newCurrCode}
                   onChange={(e) => setNewCurrCode(e.target.value.toUpperCase())}
                   required
@@ -698,7 +698,7 @@ export const RatesView: React.FC<FinanceExtraViewProps> = ({
                 Symbol
                 <input
                   type="text"
-                  placeholder="e.g. د.إ"
+                  placeholder="e.g. $"
                   value={newCurrSymbol}
                   onChange={(e) => setNewCurrSymbol(e.target.value)}
                   className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"

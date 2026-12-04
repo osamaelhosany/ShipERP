@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { ShippingInstructionDoc } from '../types/erp';
+import { SI_FIELDS } from './siFields';
 
 function escapeXml(str: string): string {
   return String(str || '')
@@ -61,6 +62,12 @@ const DOCX_FIELD_ROWS: Array<{
   { key: 'vgm_cutoff', label: 'VGM (SOLAS) Cut-Off Date/Time' },
   { key: 'notes', label: 'Special Instructions / Declaration Notes' },
 ];
+
+// Append the full export data set (shipper address, customs, B/L, DG, declaration...)
+const BASE_DOCX_KEYS = new Set(DOCX_FIELD_ROWS.map((r) => r.key));
+SI_FIELDS.filter((f) => f.kind !== 'checkbox' && !BASE_DOCX_KEYS.has(f.key)).forEach((f, i) => {
+  DOCX_FIELD_ROWS.push({ key: f.key, label: f.label, section: i === 0 ? 'ADDITIONAL EXPORT DATA' : undefined });
+});
 
 function buildTableRowXml(label: string, value: string, isHeader = false): string {
   const fill = isHeader ? '0F4C75' : 'F4F8FB';
@@ -263,6 +270,8 @@ function normalizeLabel(s: string): string {
 function matchAliasKey(rawLabel: string): keyof ShippingInstructionDoc | null {
   const norm = normalizeLabel(rawLabel);
   if (!norm) return null;
+  const exact = SI_FIELDS.find((f) => normalizeLabel(f.label) === norm);
+  if (exact) return exact.key;
   for (const item of FIELD_ALIASES) {
     if (item.aliases.some((alias) => norm === alias || norm.includes(alias))) {
       return item.key;

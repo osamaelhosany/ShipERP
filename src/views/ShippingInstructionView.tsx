@@ -1,24 +1,36 @@
-import React, { useState } from 'react';
-import { ShipERPDatabase, User, ShippingInstructionDoc } from '../types/erp';
+import React, { useMemo, useRef, useState } from 'react';
+import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
+import { seq, getBranchCode, logAudit, uid, nowIso, PORTS_LIST, VESSELS_LIST, IMDG_CLASSES } from '../services/db';
+import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
 import {
-  seq,
-  getBranchCode,
-  logAudit,
-  uid,
-  nowIso,
-  PORTS_LIST,
-  VESSELS_LIST,
-  IMDG_CLASSES,
-} from '../services/db';
-import { downloadShippingDocx } from '../utils/docxHelper';
+  CONTAINER_COLUMNS,
+  CONTAINER_TYPES,
+  PACKAGE_KINDS,
+  REEFER_TYPES,
+  SI_FIELDS,
+  SI_SECTIONS,
+  SiData,
+  SiDocType,
+  SiFieldDef,
+  emptyContainer,
+  isFieldRequired,
+  normalizeImported,
+  num,
+  validateSi,
+} from '../utils/siFields';
+import { downloadSiPdf, parseSiPdf } from '../utils/siPdf';
 import {
+  AlertTriangle,
+
+  CheckCircle2,
+  Edit3,
   FileDown,
   FileText,
-  ArrowRight,
+  Plus,
   Save,
   Trash2,
-  Edit3,
-  Plus,
+  Upload,
+  X,
 } from 'lucide-react';
 
 interface ShippingInstructionViewProps {
@@ -27,8 +39,130 @@ interface ShippingInstructionViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
-  onUseForBooking: (si: Partial<ShippingInstructionDoc>) => void;
+  /** Kept for compatibility; SIs are now created against an existing booking. */
+  onUseForBooking?: (si: Partial<ShippingInstructionDoc>) => void;
 }
+
+const inputCls =
+  'w-full mt-1 px-2.5 py-1.5 rounded-lg border bg-[var(--sf)] text-[var(--ink)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--ac)]/30';
+
+const docLabel = (t?: string) => (t === 'shipping_declaration' ? 'Shipping Declaration' : 'Shipping Instruction');
+
+const makeDefaults = (docType: SiDocType, branchId: string): SiData => ({
+  doc_type: docType,
+  branch_id: branchId,
+  bl_type: 'original',
+  bl_originals: '3',
+  vgm_method: 'method_2',
+  marine_pollutant: 'no',
+  containers: [emptyContainer(uid())],
+});
+
+/** Booking-stage particulars copied onto the SI (read-only on the SI screen). */
+export function bookingToSi(b: Booking): SiData {
+  return {
+    booking_id: b.id,
+    booking_no: b.no,
+    branch_id: b.branch_id,
+    service: b.service,
+    customer: b.customer,
+    requestor: b.requestor,
+    service_contract: b.service_contract,
+    edi_ref: b.edi_ref,
+    po_no: b.po_no,
+    freight_terms: b.freight_terms,
+    payable_at: b.payable_at,
+    place_origin: b.place_origin,
+    pol: b.pol,
+    pod: b.pod,
+    final_dest: b.final_dest,
+    transshipment_port: [b.tr1, b.tr2].filter(Boolean).join(' / '),
+    vessel: b.vessel,
+    voyage_no: b.voyage_no,
+    etd: b.etd_pol,
+    cargo_mode: b.cargo_mode,
+    container_type: b.container_type,
+    qty: b.qty,
+    gate_in: b.gate_in,
+    gate_contact: b.gate_contact,
+    first_receiving: b.first_receiving,
+    cutoff_dry: b.cutoff_dry,
+    si_cutoff: b.si_cutoff,
+    vgm_cutoff: b.vgm_cutoff,
+  };
+}
+
+/** Containers, seals and weights already recorded on the booking (Containers & VGM). */
+export function bookingContainers(b: Booking): SiContainerLine[] {
+  return (b.vgm?.containers || [])
+    .filter((c) => c.container_no)
+    .map((c) => ({
+      id: uid(),
+      container_no: c.container_no,
+      container_type: c.container_type,
+      seal_no: c.seal_no || '',
+      packages: '',
+      package_kind: '',
+      cargo_weight_kg: c.cargo_weight_kg || '',
+      tare_weight_kg: c.tare_weight_kg || '',
+      cbm: '',
+    }));
+}
+
+/** Documentation defaults taken from the booking when the SI field is still empty. */
+function bookingDefaults(b: Booking, f: SiData): SiData {
+  const hasLines = (f.containers || []).some((c) => c.container_no || c.seal_no || c.cargo_weight_kg);
+  const fromBooking = bookingContainers(b);
+  return {
+    shipper_name: f.shipper_name || b.shipper_name || b.customer,
+    consignee: f.consignee || b.consignee,
+    notify_party: f.notify_party || b.notify_party,
+    cargo_desc: f.cargo_desc || b.commodity,
+    imo_class: f.imo_class || b.imo_class,
+    temperature: f.temperature || b.reefer_temp,
+    vgm_method: b.vgm?.method || f.vgm_method,
+    vgm_responsible: f.vgm_responsible || b.vgm?.authorized_person,
+    containers: hasLines
+      ? f.containers
+      : fromBooking.length
+      ? fromBooking
+      : Array.from({ length: b.cargo_mode === 'fcl' ? Math.max(1, b.qty || 1) : 1 }, () =>
+          emptyContainer(uid(), b.container_type || '40HC')
+        ),
+  };
+}
+
+const fmtDt = (v?: string) => (v ? v.replace('T', ' ').slice(0, 16) : '');
+
+export function bookingSummaryRows(d: SiData): Array<[string, string]> {
+  return [
+    ['Customer', String(d.customer || '')],
+    ['Vessel / Voyage', [d.vessel, d.voyage_no].filter(Boolean).join(' / ')],
+    ['Service', d.service === 'charter' ? 'Charter' : 'Liner'],
+    ['Place of receipt', String(d.place_origin || '')],
+    ['Port of loading', String(d.pol || '')],
+    ['Port of discharge', String(d.pod || '')],
+    ['Place of delivery', String(d.final_dest || '')],
+    ['Transhipment', String(d.transshipment_port || '')],
+    ['Equipment', d.cargo_mode === 'lcl' ? `LCL ${d.cbm || ''} CBM` : `${d.qty || ''} x ${d.container_type || ''}`],
+    ['Freight', [d.freight_terms === 'collect' ? 'Collect' : d.freight_terms ? 'Prepaid' : '', d.payable_at].filter(Boolean).join(', payable at ')],
+    ['ETD', fmtDt(d.etd)],
+    ['SI cut-off', fmtDt(d.si_cutoff)],
+    ['VGM cut-off', fmtDt(d.vgm_cutoff)],
+  ];
+}
+
+/** Most frequent container type in the list. */
+function dominantType(lines: SiContainerLine[], fallback: string) {
+  const counts: Record<string, number> = {};
+  lines.forEach((c) => {
+    if (c.container_type) counts[c.container_type] = (counts[c.container_type] || 0) + 1;
+  });
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] || fallback;
+}
+
+const filledLines = (d: SiData) =>
+  (d.containers || []).filter((c) => c.container_no || c.seal_no || c.cargo_weight_kg || c.packages);
 
 export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = ({
   db,
@@ -36,311 +170,770 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   selectedBranch,
   onSaveDb,
   onNotify,
-  onUseForBooking,
 }) => {
   const allowedBranches =
     user.role === 'admin'
       ? db.branches.filter((b) => b.active)
       : db.branches.filter((b) => b.active && user.branches.includes(b.id));
-
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [docType, setDocType] = useState<'shipping_instruction' | 'shipping_declaration'>(
-    'shipping_instruction'
-  );
-  const [service, setService] = useState<'liner' | 'charter'>('liner');
-  const [branchId, setBranchId] = useState(allowedBranches[0]?.id || '');
-  const [customer, setCustomer] = useState('Mediterranean Agro Exports');
-  const [shipperName, setShipperName] = useState('Mediterranean Agro Exports S.A.E.');
-  const [consignee, setConsignee] = useState('Genoa Fruit & Produce Imports S.p.A.');
-  const [notifyParty, setNotifyParty] = useState('');
-  const [requestor, setRequestor] = useState('');
-  const [serviceContract, setServiceContract] = useState('');
-  const [ediRef, setEdiRef] = useState('');
-  const [customerRef, setCustomerRef] = useState('');
-  const [poNo, setPoNo] = useState('');
-  const [freightTerms, setFreightTerms] = useState<'prepaid' | 'collect'>('prepaid');
-  const [payableAt, setPayableAt] = useState('Alexandria');
-  const [placeOrigin, setPlaceOrigin] = useState('Alexandria');
-  const [haulagePol, setHaulagePol] = useState('Merchant Haulage');
-  const [gateIn, setGateIn] = useState('Alexandria Container Terminal Yard 3');
-  const [gateContact, setGateContact] = useState('+20 3 487 2200');
-  const [pol, setPol] = useState(PORTS_LIST[0]);
-  const [pod, setPod] = useState(PORTS_LIST[3]);
-  const [finalDest, setFinalDest] = useState('Genoa');
-  const [vessel, setVessel] = useState(VESSELS_LIST[0]);
-  const [voyageNo, setVoyageNo] = useState('042E');
-  const [cargoMode, setCargoMode] = useState<'fcl' | 'lcl'>('fcl');
-  const [containerType, setContainerType] = useState('40HC');
-  const [qty, setQty] = useState(1);
-  const [cbm, setCbm] = useState(28);
-  const [cargoDesc, setCargoDesc] = useState('Fresh Agricultural Produce');
-  const [packages, setPackages] = useState('1200 CARTONS');
-  const [hsCode, setHsCode] = useState('080510');
-  const [grossWeight, setGrossWeight] = useState('24500');
-  const [netWeight, setNetWeight] = useState('22800');
-  const [marks, setMarks] = useState('MED-AGRO / GENOA');
-  const [imoHaz, setImoHaz] = useState(0);
-  const [imoClass, setImoClass] = useState('');
-  const [unNo, setUnNo] = useState('');
-  const [packingGroup, setPackingGroup] = useState('');
-  const [flashPoint, setFlashPoint] = useState('');
-  const [reefer, setReefer] = useState(0);
-  const [soc, setSoc] = useState(0);
-  const [firstReceiving, setFirstReceiving] = useState('');
-  const [cutoffDry, setCutoffDry] = useState('');
-  const [siCutoff, setSiCutoff] = useState('');
-  const [vgmCutoff, setVgmCutoff] = useState('');
-  const [notes, setNotes] = useState('');
+  const defaultBranch =
+    allowedBranches.find((b) => b.id === selectedBranch)?.id || allowedBranches[0]?.id || '';
 
   const canWrite = user.role === 'admin' || user.role === 'ops';
   const savedList = db.shipping_instructions || [];
 
-  const buildPayload = (assignedNo: string): ShippingInstructionDoc => ({
-    id: editingId || uid(),
-    no: assignedNo,
-    doc_type: docType,
-    service,
-    branch_id: branchId,
-    customer: customer.trim(),
-    shipper_name: shipperName.trim() || customer.trim(),
-    consignee: consignee.trim(),
-    notify_party: notifyParty.trim(),
-    requestor: requestor.trim(),
-    service_contract: serviceContract.trim(),
-    edi_ref: ediRef.trim(),
-    customer_ref: customerRef.trim(),
-    po_no: poNo.trim(),
-    freight_terms: freightTerms,
-    payable_at: payableAt.trim(),
-    place_origin: placeOrigin.trim(),
-    haulage_pol: haulagePol.trim(),
-    gate_in: gateIn.trim(),
-    gate_contact: gateContact.trim(),
-    pol,
-    pod,
-    final_dest: finalDest.trim(),
-    vessel,
-    voyage_no: voyageNo.trim(),
-    cargo_mode: cargoMode,
-    container_type: containerType,
-    qty: Number(qty) || 1,
-    cbm: Number(cbm) || 1,
-    cargo_desc: cargoDesc.trim(),
-    packages: packages.trim(),
-    hs_code: hsCode.trim(),
-    gross_weight: grossWeight.trim(),
-    net_weight: netWeight.trim(),
-    marks: marks.trim(),
-    imo_haz: Number(imoHaz) || 0,
-    imo_class: imoClass,
-    un_no: unNo.trim(),
-    packing_group: packingGroup.trim(),
-    flash_point: flashPoint.trim(),
-    reefer: Number(reefer) || 0,
-    soc: Number(soc) || 0,
-    first_receiving: firstReceiving,
-    cutoff_dry: cutoffDry,
-    si_cutoff: siCutoff,
-    vgm_cutoff: vgmCutoff,
-    notes: notes.trim(),
-    status: 'draft',
-    created_at: nowIso(),
-    created_by: user.email,
-  });
+  const [form, setForm] = useState<SiData>(() => makeDefaults('shipping_instruction', defaultBranch));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [showErrors, setShowErrors] = useState(false);
+  const [importedKeys, setImportedKeys] = useState<Set<string>>(new Set());
+  const [importInfo, setImportInfo] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'draft' | 'complete' | 'used'>('all');
+  const fileRef = useRef<HTMLInputElement>(null);
+  const formTopRef = useRef<HTMLDivElement>(null);
 
-  const handleSave = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!customer.trim() || !consignee.trim()) {
-      alert('Please fill in Client/Customer and Consignee.');
-      return;
-    }
+  const docType = (form.doc_type || 'shipping_instruction') as SiDocType;
+  const allowedBranchIds = new Set(allowedBranches.map((b) => b.id));
+  const bookingOptions = db.bookings.filter(
+    (b) => b.status !== 'cancelled' && (!b.branch_id || allowedBranchIds.has(b.branch_id))
+  );
+  const otherSiForBooking = (bookingId?: string) =>
+    bookingId ? savedList.find((x) => x.booking_id === bookingId && x.id !== editingId) : undefined;
 
-    const bCode = getBranchCode(db, branchId);
+  const selectBooking = (id: string) => {
+    const b = bookingOptions.find((x) => x.id === id);
+    setForm((f) => {
+      if (!b) return { ...f, booking_id: undefined, booking_no: '' };
+      // Parties, cargo and containers default from the booking but stay editable for the B/L
+      return { ...f, ...bookingToSi(b), ...bookingDefaults(b, f) };
+    });
+  };
+  const validation = useMemo(() => validateSi(form), [form]);
+  const errorCount = Object.keys(validation.errors).length;
+  const pct = validation.requiredTotal
+    ? Math.round((validation.requiredFilled / validation.requiredTotal) * 100)
+    : 100;
+
+  const set = (key: string, value: unknown) => setForm((f) => ({ ...f, [key]: value }));
+
+  const setContainer = (idx: number, key: keyof SiContainerLine, value: string) =>
+    setForm((f) => {
+      const list = [...(f.containers || [])];
+      list[idx] = { ...list[idx], [key]: value };
+      return { ...f, containers: list };
+    });
+
+  const addContainer = () =>
+    setForm((f) => {
+      const list = f.containers || [];
+      const last = list[list.length - 1];
+      return {
+        ...f,
+        containers: [
+          ...list,
+          { ...emptyContainer(uid(), last?.container_type || '40HC'), package_kind: last?.package_kind || '' },
+        ],
+      };
+    });
+
+  const removeContainer = (idx: number) =>
+    setForm((f) => ({ ...f, containers: (f.containers || []).filter((_, i) => i !== idx) }));
+
+  const ctrTotals = useMemo(() => {
+    const lines = filledLines(form);
+    const cargo = lines.reduce((s, c) => s + (num(c.cargo_weight_kg) || 0), 0);
+    const tare = lines.reduce((s, c) => s + (num(c.tare_weight_kg) || 0), 0);
+    return {
+      count: lines.length,
+      pkgs: lines.reduce((s, c) => s + (num(c.packages) || 0), 0),
+      cargo,
+      vgm: cargo + tare,
+      cbm: lines.reduce((s, c) => s + (num(c.cbm) || 0), 0),
+    };
+  }, [form]);
+
+  const applyTotals = () =>
+    setForm((f) => ({
+      ...f,
+      packages: ctrTotals.pkgs ? String(ctrTotals.pkgs) : f.packages,
+      gross_weight: ctrTotals.cargo ? String(ctrTotals.cargo) : f.gross_weight,
+      cbm: (ctrTotals.cbm ? Number(ctrTotals.cbm.toFixed(3)) : f.cbm) as number,
+    }));
+
+  const resetForm = (nextType: SiDocType = docType) => {
+    setForm(makeDefaults(nextType, defaultBranch));
+    setEditingId(null);
+    setShowErrors(false);
+    setImportedKeys(new Set());
+    setImportInfo(null);
+    setImportError(null);
+  };
+
+  // ------------------------------------------------------------------ payload
+  const buildPayload = (no: string, status: ShippingInstructionDoc['status']): ShippingInstructionDoc => {
     const existing = savedList.find((x) => x.id === editingId);
-    const assignedNo =
-      existing?.no ||
-      seq(db, docType === 'shipping_declaration' ? 'SD' : 'SI', bCode);
+    const lines = filledLines(form);
+    const fallbackType = String(form.container_type || '40HC');
+    const trimmed: Record<string, unknown> = {};
+    Object.entries(form).forEach(([k, v]) => {
+      trimmed[k] = typeof v === 'string' ? v.trim() : v;
+    });
+    return {
+      ...(trimmed as Partial<ShippingInstructionDoc>),
+      id: editingId || uid(),
+      no,
+      doc_type: docType,
+      service: form.service === 'charter' ? 'charter' : 'liner',
+      branch_id: form.branch_id || defaultBranch,
+      customer: String(form.customer || form.shipper_name || '').trim(),
+      shipper_name: String(form.shipper_name || form.customer || '').trim(),
+      consignee: String(form.consignee || '').trim(),
+      freight_terms: form.freight_terms === 'collect' ? 'collect' : 'prepaid',
+      pol: String(form.pol || ''),
+      pod: String(form.pod || ''),
+      vessel: String(form.vessel || ''),
+      voyage_no: String(form.voyage_no || '').trim(),
+      cargo_mode: form.cargo_mode === 'lcl' ? 'lcl' : 'fcl',
+      container_type: String(form.container_type || dominantType(lines, fallbackType)),
+      qty: Number(form.qty) || lines.length || 1,
+      cbm: num(form.cbm) || 0,
+      imo_haz: form.imo_class ? lines.length || 1 : 0,
+      reefer: lines.filter((c) => REEFER_TYPES.includes(c.container_type)).length,
+      soc: num(form.soc) || 0,
+      containers: (form.containers || []).filter((c) => c.container_no || c.seal_no || c.cargo_weight_kg || c.packages),
+      status,
+      booking_id: form.booking_id || existing?.booking_id,
+      created_at: existing?.created_at || nowIso(),
+      created_by: existing?.created_by || user.email,
+      updated_at: nowIso(),
+    } as ShippingInstructionDoc;
+  };
 
-    const payload = buildPayload(assignedNo);
+  const persist = (status: ShippingInstructionDoc['status']): ShippingInstructionDoc => {
+    const existing = savedList.find((x) => x.id === editingId);
+    const bCode = getBranchCode(db, form.branch_id || defaultBranch);
+    const no = existing?.no || seq(db, docType === 'shipping_declaration' ? 'SD' : 'SI', bCode);
+    const finalStatus = existing?.status === 'used' ? 'used' : status;
+    const payload = buildPayload(no, finalStatus);
     const nextList = editingId
       ? savedList.map((x) => (x.id === editingId ? payload : x))
       : [payload, ...savedList];
-
-    logAudit(db, 'si.saved', `${assignedNo} (${docType})`, user.email);
-    onSaveDb({ ...db, shipping_instructions: nextList });
-    if (onNotify) onNotify(`${assignedNo} saved!`);
-    setEditingId(null);
+    logAudit(db, 'si.saved', `${no} (${docType}, ${finalStatus})`, user.email);
+    let bookings = db.bookings;
+    let bls = db.bls;
+    if (payload.booking_id && status === 'complete') {
+      const pk = [payload.packages, payload.package_kind].filter(Boolean).join(' ');
+      const lines = payload.containers || [];
+      bookings = db.bookings.map((b) =>
+        b.id === payload.booking_id
+          ? {
+              ...b,
+              shipper_name: payload.shipper_name,
+              consignee: payload.consignee,
+              notify_party: payload.notify_party,
+              cargo_desc: payload.cargo_desc,
+              packages: pk,
+              hs_code: payload.hs_code,
+              gross_weight: payload.gross_weight,
+              net_weight: payload.net_weight,
+              imo_class: payload.imo_class || b.imo_class,
+              si_doc: { name: no, doc_type: docType, uploaded_at: nowIso(), si_id: payload.id },
+            }
+          : b
+      );
+      const bkg = bookings.find((b) => b.id === payload.booking_id);
+      bls = db.bls.map((l) => {
+        if (l.booking_id !== payload.booking_id || l.status !== 'draft' || !bkg) return l;
+        const equip = bkg.cargo_mode === 'fcl' ? `${bkg.qty} x ${bkg.container_type}` : `${bkg.cbm} CBM LCL`;
+        const blType = ['original', 'telex_release', 'seaway_bill'].includes(String(payload.bl_type))
+          ? (payload.bl_type as 'original' | 'telex_release' | 'seaway_bill')
+          : l.bl_type;
+        return {
+          ...l,
+          shipper: payload.shipper_name || l.shipper,
+          consignee: payload.consignee || l.consignee,
+          notify: payload.notify_party || l.notify,
+          cargo: payload.cargo_desc ? `${equip} - ${payload.cargo_desc}` : l.cargo,
+          packages: pk || l.packages,
+          hs_code: payload.hs_code || l.hs_code,
+          gross_weight: payload.gross_weight || l.gross_weight,
+          net_weight: payload.net_weight || l.net_weight,
+          container_no: lines.map((c) => c.container_no).filter(Boolean).join(', ') || l.container_no,
+          seal_no: lines.map((c) => c.seal_no).filter(Boolean).join(', ') || l.seal_no,
+          bl_type: blType,
+        };
+      });
+    }
+    onSaveDb({ ...db, bookings, bls, shipping_instructions: nextList });
+    setEditingId(payload.id);
+    setForm((f) => ({ ...f, no }));
+    return payload;
   };
 
-  const handleDownloadDocx = async (item?: ShippingInstructionDoc) => {
-    const data = item || buildPayload('DRAFT');
-    await downloadShippingDocx(data, db.brand?.name || 'ShipERP Lines Ltd.');
-    if (onNotify) onNotify('Downloaded .docx form!');
+  const scrollToFirstError = () => {
+    const first = Object.keys(validation.errors)[0];
+    if (!first) return;
+    const id = first.startsWith('ctr.') ? `si-${first.replace(/\./g, '-')}` : first === 'containers' ? 'si-containers' : `si-f-${first}`;
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    (el as HTMLInputElement | null)?.focus?.();
   };
 
-  const handleDownloadBlankTemplate = async () => {
-    await downloadShippingDocx(
-      { doc_type: docType, service: 'liner', cargo_mode: 'fcl', freight_terms: 'prepaid' },
-      db.brand?.name || 'ShipERP Lines Ltd.',
-      `${docType === 'shipping_declaration' ? 'Blank_Shipping_Declaration' : 'Blank_Shipping_Instruction'}.docx`
+  const handleSaveDraft = () => {
+    if (!form.booking_id && !String(form.shipper_name || '').trim()) {
+      setShowErrors(true);
+      setImportError('Select the booking or enter the shipper name to save a draft.');
+      return;
+    }
+    setImportError(null);
+    const p = persist('draft');
+    onNotify?.(`${p.no} saved as draft (${errorCount} mandatory item(s) still missing).`);
+  };
+
+  const handleSaveComplete = (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setShowErrors(true);
+    if (errorCount > 0) {
+      onNotify?.(`Cannot save: ${errorCount} mandatory / invalid field(s).`);
+      setTimeout(scrollToFirstError, 50);
+      return;
+    }
+    const p = persist('complete');
+    setShowErrors(false);
+    onNotify?.(`${p.no} saved and validated.`);
+  };
+
+  // ------------------------------------------------------------------ import
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportError(null);
+    setImportInfo(null);
+    setBusy(true);
+    try {
+      let fields: SiData;
+      let kind: 'pdf' | 'docx';
+      let extra = '';
+      if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+        const parsed = await parseSiPdf(file);
+        fields = parsed.fields;
+        kind = 'pdf';
+        if (parsed.containerCount) extra = ` + ${parsed.containerCount} container(s)`;
+      } else if (/\.docx$/i.test(file.name)) {
+        const parsed = await parseShippingDocx(file);
+        if (!parsed.matchedKeys.length) throw new Error('No Shipping Instruction fields were recognised in this .docx file.');
+        fields = {
+          ...normalizeImported(parsed.fields as Record<string, string>),
+          doc_type: parsed.docType,
+        };
+        kind = 'docx';
+      } else {
+        throw new Error('Unsupported file. Upload the customer PDF form (.pdf) or a .docx SI.');
+      }
+
+      const keys = Object.keys(fields).filter((k) => {
+        const v = (fields as Record<string, unknown>)[k];
+        return k !== 'doc_type' && k !== 'containers' && v !== '' && v != null && v !== false;
+      });
+      const bkNo = String(fields.booking_no || '').trim().toUpperCase().replace(/\s+/g, '');
+      const linked = bkNo ? bookingOptions.find((b) => b.no.toUpperCase() === bkNo) : undefined;
+      setForm((prev) => {
+        const base = editingId ? prev : makeDefaults((fields.doc_type as SiDocType) || docType, defaultBranch);
+        const merged: SiData = {
+          ...base,
+          ...fields,
+          containers: fields.containers?.length ? fields.containers : base.containers,
+          source_kind: kind,
+          source_file: file.name,
+        };
+        if (linked) return { ...merged, ...bookingToSi(linked), ...bookingDefaults(linked, merged) };
+        // Unknown booking number: keep what was typed so the user can see it, but unlink
+        return bkNo ? { ...merged, booking_id: undefined } : merged;
+      });
+      if (bkNo && !linked) {
+        setImportError(`Booking "${fields.booking_no}" from the customer file was not found. Select the correct booking below.`);
+      }
+      setImportedKeys(new Set(keys));
+      setShowErrors(true);
+      setImportInfo(
+        `Imported ${keys.length} field(s)${extra} from "${file.name}" (${docLabel(fields.doc_type)}). Complete the fields highlighted in red, then save.`
+      );
+      onNotify?.(`Loaded ${keys.length} fields from ${file.name}`);
+      setTimeout(() => formTopRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to read the file.');
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = '';
+    }
+  };
+
+  // ------------------------------------------------------------------ export
+  const brandName = db.brand?.name || 'ShipERP Lines Ltd.';
+
+  const handleBlankPdf = async (t: SiDocType) => {
+    await downloadSiPdf(
+      { docType: t, companyName: brandName },
+      t === 'shipping_declaration' ? 'Shipping_Declaration_Form.pdf' : 'Shipping_Instruction_Form.pdf'
     );
-    if (onNotify) onNotify('Blank .docx template downloaded!');
+    onNotify?.('Blank PDF form downloaded. Send it to the customer to fill in.');
   };
 
-  const handleLoadIntoForm = (item: ShippingInstructionDoc) => {
+  const handleFilledPdf = async (item?: ShippingInstructionDoc) => {
+    const data = item || buildPayload(String(form.no || 'DRAFT'), 'draft');
+    await downloadSiPdf(
+      { docType: data.doc_type, companyName: brandName, data, bookingSummary: bookingSummaryRows(data) },
+      `${data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_${data.no || 'DRAFT'}.pdf`
+    );
+  };
+
+  const handleLoad = (item: ShippingInstructionDoc) => {
     setEditingId(item.id);
-    setDocType(item.doc_type);
-    setService(item.service);
-    setBranchId(item.branch_id || allowedBranches[0]?.id || '');
-    setCustomer(item.customer);
-    setShipperName(item.shipper_name || '');
-    setConsignee(item.consignee);
-    setNotifyParty(item.notify_party || '');
-    setRequestor(item.requestor || '');
-    setServiceContract(item.service_contract || '');
-    setEdiRef(item.edi_ref || '');
-    setCustomerRef(item.customer_ref || '');
-    setPoNo(item.po_no || '');
-    setFreightTerms(item.freight_terms);
-    setPayableAt(item.payable_at || '');
-    setPlaceOrigin(item.place_origin || '');
-    setHaulagePol(item.haulage_pol || '');
-    setGateIn(item.gate_in || '');
-    setGateContact(item.gate_contact || '');
-    setPol(item.pol);
-    setPod(item.pod);
-    setFinalDest(item.final_dest || '');
-    setVessel(item.vessel);
-    setVoyageNo(item.voyage_no);
-    setCargoMode(item.cargo_mode);
-    setContainerType(item.container_type || '40HC');
-    setQty(item.qty);
-    setCbm(item.cbm);
-    setCargoDesc(item.cargo_desc || '');
-    setPackages(item.packages || '');
-    setHsCode(item.hs_code || '');
-    setGrossWeight(item.gross_weight || '');
-    setNetWeight(item.net_weight || '');
-    setMarks(item.marks || '');
-    setImoHaz(item.imo_haz || 0);
-    setImoClass(item.imo_class || '');
-    setUnNo(item.un_no || '');
-    setPackingGroup(item.packing_group || '');
-    setFlashPoint(item.flash_point || '');
-    setReefer(item.reefer || 0);
-    setSoc(item.soc || 0);
-    setFirstReceiving(item.first_receiving || '');
-    setCutoffDry(item.cutoff_dry || '');
-    setSiCutoff(item.si_cutoff || '');
-    setVgmCutoff(item.vgm_cutoff || '');
-    setNotes(item.notes || '');
+    setForm({
+      ...makeDefaults(item.doc_type, item.branch_id || defaultBranch),
+      ...item,
+      bl_type: item.bl_type || 'original',
+      containers: item.containers?.length ? item.containers : [emptyContainer(uid(), item.container_type || '40HC')],
+    });
+    setImportedKeys(new Set());
+    setImportInfo(null);
+    setImportError(null);
+    setShowErrors(item.status !== 'draft');
+    setTimeout(() => formTopRef.current?.scrollIntoView({ behavior: 'smooth' }), 50);
   };
 
   const handleDelete = (id: string) => {
-    onSaveDb({
-      ...db,
-      shipping_instructions: savedList.filter((x) => x.id !== id),
-    });
-    if (onNotify) onNotify('Shipping Instruction removed.');
+    const item = savedList.find((x) => x.id === id);
+    onSaveDb({ ...db, shipping_instructions: savedList.filter((x) => x.id !== id) });
+    if (item) logAudit(db, 'si.deleted', item.no, user.email);
+    if (editingId === id) resetForm();
+    setConfirmDeleteId(null);
+    onNotify?.('Shipping Instruction removed.');
   };
+
+  // ------------------------------------------------------------------ rendering helpers
+  const err = (key: string) => (showErrors ? validation.errors[key] : undefined);
+
+  const renderInput = (f: SiFieldDef) => {
+    const key = String(f.key);
+    const v = (form as Record<string, unknown>)[key];
+    const value = v == null ? '' : String(v);
+    const e = err(key);
+    const cls = `${inputCls} ${e ? 'border-[var(--rd)]' : importedKeys.has(key) ? 'border-[var(--ok)]' : 'border-[var(--ln)]'}`;
+    const id = `si-f-${key}`;
+    const onChange = (ev: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) =>
+      set(key, ev.target.value);
+
+    const listSelect = (list: string[]) => (
+      <select id={id} value={value} onChange={onChange} className={cls}>
+        <option value="">— Select —</option>
+        {value && !list.includes(value) && <option value={value}>{value} (imported)</option>}
+        {list.map((p) => (
+          <option key={p} value={p}>
+            {p}
+          </option>
+        ))}
+      </select>
+    );
+
+    switch (f.kind) {
+      case 'textarea':
+        return <textarea id={id} rows={2} value={value} onChange={onChange} className={cls} placeholder={f.placeholder} />;
+      case 'select':
+        return (
+          <select id={id} value={value} onChange={onChange} className={cls}>
+            <option value="">— Select —</option>
+            {value && !(f.options || []).some((o) => o.value === value) && <option value={value}>{value} (imported)</option>}
+            {(f.options || []).map((o) => (
+              <option key={o.value} value={o.value}>
+                {o.label}
+              </option>
+            ))}
+          </select>
+        );
+      case 'port':
+        return listSelect(PORTS_LIST);
+      case 'vessel':
+        return listSelect(VESSELS_LIST);
+      case 'imo':
+        return (
+          <select id={id} value={value} onChange={onChange} className={cls}>
+            <option value="">Non-hazardous</option>
+            {value && !IMDG_CLASSES.includes(value) && <option value={value}>{value} (imported)</option>}
+            {IMDG_CLASSES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        );
+      case 'date':
+        return <input id={id} type="date" value={value} onChange={onChange} className={cls} />;
+      case 'datetime':
+        return <input id={id} type="datetime-local" value={value} onChange={onChange} className={cls} />;
+      case 'number':
+        return (
+          <input id={id} type="text" inputMode="decimal" value={value} onChange={onChange} className={`${cls} font-mono`} placeholder={f.placeholder} />
+        );
+      case 'checkbox':
+        return null;
+      default:
+        return <input id={id} type="text" value={value} onChange={onChange} className={cls} placeholder={f.placeholder} />;
+    }
+  };
+
+  const renderField = (f: SiFieldDef) => {
+    const key = String(f.key);
+    const required = isFieldRequired(f, form);
+    const e = err(key);
+    const span = f.span === 4 ? 'md:col-span-4 sm:col-span-2' : f.span === 2 ? 'sm:col-span-2' : '';
+    if (f.kind === 'checkbox') {
+      return (
+        <label key={key} className={`flex items-start gap-2 text-xs ${span} ${e ? 'text-[var(--rd)]' : 'text-[var(--ink)]'}`}>
+          <input
+            id={`si-f-${key}`}
+            type="checkbox"
+            checked={!!(form as Record<string, unknown>)[key]}
+            onChange={(ev) => set(key, ev.target.checked)}
+            className="mt-0.5"
+          />
+          <span>
+            {f.label}
+            {required && <span className="text-[var(--rd)] font-bold"> *</span>}
+            {e && <span className="block text-[10px] font-semibold">{e}</span>}
+          </span>
+        </label>
+      );
+    }
+    return (
+      <label key={key} className={`flex flex-col text-[11px] font-semibold text-[var(--mut)] ${span}`}>
+        <span>
+          {f.label.replace(' (YYYY-MM-DD)', '')}
+          {required && <span className="text-[var(--rd)] font-bold"> *</span>}
+        </span>
+        <span className="block mt-auto">
+          {renderInput(f)}
+          <span className={`block mt-0.5 min-h-[14px] text-[10px] ${e ? 'text-[var(--rd)]' : 'text-[var(--ok)]'}`}>
+            {e || (importedKeys.has(key) ? 'From customer file' : '')}
+          </span>
+        </span>
+      </label>
+    );
+  };
+
+  const renderContainers = () => {
+    const lines = form.containers || [];
+    const blockErr = err('containers');
+    return (
+      <div id="si-containers" className="space-y-2">
+        {blockErr && <div className="text-[11px] text-[var(--rd)] font-semibold">{blockErr}</div>}
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs border-collapse min-w-[860px]">
+            <thead>
+              <tr className="text-[10px] uppercase text-[var(--mut)] border-b border-[var(--ln)]">
+                <th className="py-1.5 px-1 text-left w-6">#</th>
+                {CONTAINER_COLUMNS.map((c) => (
+                  <th key={c.key} className="py-1.5 px-1 text-left">
+                    {c.label}
+                    {['container_no', 'container_type', 'seal_no', 'cargo_weight_kg'].includes(c.key) && (
+                      <span className="text-[var(--rd)]"> *</span>
+                    )}
+                  </th>
+                ))}
+                <th className="py-1.5 px-1 text-right">VGM KG</th>
+                <th className="w-6" />
+              </tr>
+            </thead>
+            <tbody>
+              {lines.map((c, i) => {
+                const vgm = (num(c.cargo_weight_kg) || 0) + (num(c.tare_weight_kg) || 0);
+                return (
+                  <tr key={c.id} className="align-top">
+                    <td className="py-1 px-1 text-[var(--mut)] font-mono">{i + 1}</td>
+                    {CONTAINER_COLUMNS.map((col) => {
+                      const ek = `ctr.${i}.${col.key}`;
+                      const e = err(ek);
+                      const cls = `${inputCls} mt-0 ${e ? 'border-[var(--rd)]' : 'border-[var(--ln)]'} ${
+                        ['container_no', 'seal_no', 'cargo_weight_kg', 'tare_weight_kg', 'packages', 'cbm'].includes(col.key) ? 'font-mono' : ''
+                      }`;
+                      const id = `si-ctr-${i}-${col.key}`;
+                      const val = String(c[col.key] ?? '');
+                      return (
+                        <td key={col.key} className="py-1 px-1">
+                          {col.key === 'container_type' ? (
+                            <select id={id} value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value)} className={`${cls} min-w-[76px]`}>
+                              <option value="">—</option>
+                              {val && !CONTAINER_TYPES.includes(val) && <option value={val}>{val}</option>}
+                              {CONTAINER_TYPES.map((t) => (
+                                <option key={t} value={t}>
+                                  {t}
+                                </option>
+                              ))}
+                            </select>
+                          ) : col.key === 'package_kind' ? (
+                            <>
+                              <input id={id} list="si-pkg-kinds" value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value.toUpperCase())} className={cls} />
+                            </>
+                          ) : (
+                            <input
+                              id={id}
+                              value={val}
+                              onChange={(ev) =>
+                                setContainer(
+                                  i,
+                                  col.key,
+                                  col.key === 'container_no' || col.key === 'seal_no' ? ev.target.value.toUpperCase() : ev.target.value
+                                )
+                              }
+                              placeholder={col.key === 'container_no' ? 'ABCU1234567' : ''}
+                              className={cls}
+                            />
+                          )}
+                          {e && <div className="text-[9px] text-[var(--rd)] leading-tight mt-0.5">{e}</div>}
+                        </td>
+                      );
+                    })}
+                    <td className="py-1 px-1 text-right font-mono pt-2.5">{vgm ? vgm.toLocaleString() : '—'}</td>
+                    <td className="py-1 px-1">
+                      <button
+                        type="button"
+                        onClick={() => removeContainer(i)}
+                        className="p-1 mt-1 rounded border border-[var(--ln)] text-[var(--rd)] cursor-pointer"
+                        title="Remove container"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+              <tr className="border-t border-[var(--ln)] font-semibold text-[var(--ink)]">
+                <td colSpan={4} className="py-1.5 px-1 text-[var(--mut)]">
+                  Totals: {ctrTotals.count} container(s)
+                </td>
+                <td className="py-1.5 px-1 font-mono">{ctrTotals.pkgs || ''}</td>
+                <td />
+                <td className="py-1.5 px-1 font-mono">{ctrTotals.cargo ? ctrTotals.cargo.toLocaleString() : ''}</td>
+                <td />
+                <td className="py-1.5 px-1 font-mono">{ctrTotals.cbm ? ctrTotals.cbm.toFixed(2) : ''}</td>
+                <td className="py-1.5 px-1 font-mono text-right">{ctrTotals.vgm ? ctrTotals.vgm.toLocaleString() : ''}</td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
+          <datalist id="si-pkg-kinds">
+            {PACKAGE_KINDS.map((k) => (
+              <option key={k} value={k} />
+            ))}
+          </datalist>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={addContainer} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-semibold cursor-pointer hover:bg-[var(--ln)]/20">
+            <Plus className="w-3.5 h-3.5" /> Add container
+          </button>
+          {ctrTotals.count > 0 && (
+            <button type="button" onClick={applyTotals} className="px-3 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-semibold text-[var(--ac)] cursor-pointer hover:bg-[var(--ln)]/20">
+              Copy totals to cargo particulars
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  const renderBooking = (fields: SiFieldDef[]) => {
+    const e = err('booking_no');
+    const dup = otherSiForBooking(form.booking_id);
+    const siCut = form.si_cutoff ? new Date(String(form.si_cutoff)) : null;
+    const late = siCut && !isNaN(siCut.getTime()) && siCut.getTime() < Date.now();
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+          <label className="flex flex-col text-[11px] font-semibold text-[var(--mut)] sm:col-span-2">
+            <span>
+              Booking No.<span className="text-[var(--rd)] font-bold"> *</span>
+            </span>
+            <select
+              id="si-f-booking_no"
+              value={String(form.booking_id || '')}
+              onChange={(ev) => selectBooking(ev.target.value)}
+              className={`${inputCls} ${e ? 'border-[var(--rd)]' : form.booking_id ? 'border-[var(--ok)]' : 'border-[var(--ln)]'}`}
+            >
+              <option value="">
+                {form.booking_no && !form.booking_id ? `"${form.booking_no}" not found: select booking` : '— Select booking —'}
+              </option>
+              {bookingOptions.map((b) => {
+                const si = otherSiForBooking(b.id);
+                return (
+                  <option key={b.id} value={b.id}>
+                    {b.no} · {b.customer} · {b.vessel} / {b.voyage_no} · {b.pol.slice(0, 5)} → {b.pod.slice(0, 5)}
+                    {b.status === 'requested' ? ' (pending approval)' : ''}
+                    {si ? ` · has ${si.no}` : ''}
+                  </option>
+                );
+              })}
+            </select>
+            <span className="block mt-0.5 min-h-[14px] text-[10px] text-[var(--rd)]">{e || ''}</span>
+          </label>
+          {fields.filter((f) => f.key !== 'booking_no').map(renderField)}
+        </div>
+        {form.booking_id ? (
+          <div className="rounded-xl border border-[var(--ln)] bg-[var(--bg)] p-3 space-y-2">
+            <div className="text-[10px] font-bold uppercase tracking-wider text-[var(--mut)]">
+              From booking {form.booking_no} (edit these on the Booking screen)
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-x-4 gap-y-2 text-xs">
+              {bookingSummaryRows(form).map(([k, v]) => (
+                <div key={k}>
+                  <div className="text-[10px] text-[var(--mut)]">{k}</div>
+                  <div className="font-semibold text-[var(--ink)] truncate">{v || '—'}</div>
+                </div>
+              ))}
+            </div>
+            {dup && (
+              <div className="text-[11px] text-[var(--ac2)] font-semibold">
+                {dup.no} is already linked to this booking. Edit that one instead unless this is an amendment.
+              </div>
+            )}
+            {late && (
+              <div className="text-[11px] text-[var(--rd)] font-semibold">SI cut-off has passed for this booking.</div>
+            )}
+          </div>
+        ) : (
+          <div className="text-[11px] text-[var(--mut)]">
+            Vessel, voyage, ports, equipment, freight terms and cut-offs are taken from the booking. Create the booking first on the Bookings screen.
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // ------------------------------------------------------------------ list
+  const filteredList = savedList.filter((x) => {
+    if (statusFilter !== 'all' && x.status !== statusFilter) return false;
+    if (!search.trim()) return true;
+    const q = search.toLowerCase();
+    return [x.no, x.booking_no, x.customer, x.shipper_name, x.consignee, x.vessel, x.voyage_no, x.customs_decl_no, ...(x.containers || []).map((c) => c.container_no)]
+      .filter(Boolean)
+      .some((s) => String(s).toLowerCase().includes(q));
+  });
+
+  const statusBadge = (s: ShippingInstructionDoc['status']) => {
+    const map: Record<string, string> = {
+      draft: 'bg-amber-500/15 text-amber-600 border-amber-500/30',
+      complete: 'bg-emerald-500/15 text-emerald-600 border-emerald-500/30',
+      used: 'bg-sky-500/15 text-sky-600 border-sky-500/30',
+    };
+    const label: Record<string, string> = { draft: 'Draft', complete: 'Complete', used: 'Booked' };
+    return <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${map[s] || ''}`}>{label[s] || s}</span>;
+  };
+
+  const stepCls = 'flex items-start gap-2 p-3 rounded-xl border border-[var(--ln)] bg-[var(--bg)] text-[11px]';
 
   return (
     <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-            <FileText className="w-5 h-5 text-[var(--ac)]" />
-            Pre-Booking Shipping Instruction / Shipping Declaration (.docx)
-          </h3>
-          <p className="text-xs text-[var(--mut)] mt-1 m-0">
-            Prepare or export a Shipping Instruction or Shipping Declaration as a Microsoft Word (.docx) file before creating a booking, then upload it directly in Bookings to auto-fill all data.
-          </p>
+      {/* Header & workflow */}
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
+              <FileText className="w-5 h-5 text-[var(--ac)]" />
+              Export Shipping Instruction / Shipping Declaration
+            </h3>
+            <p className="text-xs text-[var(--mut)] mt-1 m-0">
+              Send the blank form to the customer, upload the completed file, then complete the mandatory fields.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => handleBlankPdf('shipping_instruction')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
+            >
+              <FileDown className="w-4 h-4" /> Blank SI form (PDF)
+            </button>
+            <button
+              type="button"
+              onClick={() => handleBlankPdf('shipping_declaration')}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
+            >
+              <FileDown className="w-4 h-4" /> Blank Declaration form (PDF)
+            </button>
+            {canWrite && (
+              <>
+                <input ref={fileRef} type="file" accept=".pdf,.docx,application/pdf" onChange={handleUpload} className="hidden" />
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => fileRef.current?.click()}
+                  className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-sm cursor-pointer disabled:opacity-60"
+                >
+                  <Upload className="w-4 h-4" /> {busy ? 'Reading…' : 'Upload customer form (PDF)'}
+                </button>
+              </>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadBlankTemplate}
-            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
-          >
-            <FileDown className="w-4 h-4" /> Blank .docx Template
-          </button>
-          <button
-            type="button"
-            onClick={() => handleDownloadDocx()}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-sm cursor-pointer"
-          >
-            <FileDown className="w-4 h-4" /> Export Filled Form as .docx
-          </button>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+          {[
+            ['1', 'Create the booking, then send the blank PDF form to the customer'],
+            ['2', 'Customer fills it electronically and returns it'],
+            ['3', 'Upload the PDF: data is extracted and linked to the booking'],
+            ['4', 'Complete mandatory fields and save: booking and draft B/L are updated'],
+          ].map(([n, en]) => (
+            <div key={n} className={stepCls}>
+              <span className="w-5 h-5 shrink-0 rounded-full bg-[var(--ac)] text-[var(--onac)] flex items-center justify-center text-[10px] font-bold">{n}</span>
+              <span>
+                <span className="block font-semibold text-[var(--ink)]">{en}</span>
+              </span>
+            </div>
+          ))}
         </div>
+        {importInfo && (
+          <div className="flex items-start gap-2 p-3 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-xs text-[var(--ink)]">
+            <CheckCircle2 className="w-4 h-4 text-[var(--ok)] shrink-0" />
+            <span className="flex-1">{importInfo}</span>
+            <button type="button" onClick={() => setImportInfo(null)} className="cursor-pointer text-[var(--mut)]">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+        {importError && (
+          <div className="flex items-start gap-2 p-3 rounded-xl border border-[var(--rd)]/40 bg-[var(--rd)]/10 text-xs text-[var(--ink)]">
+            <AlertTriangle className="w-4 h-4 text-[var(--rd)] shrink-0" />
+            <span className="flex-1">{importError}</span>
+            <button type="button" onClick={() => setImportError(null)} className="cursor-pointer text-[var(--mut)]">
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Form */}
       {canWrite && (
-        <form
-          onSubmit={handleSave}
-          className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--ln)] pb-3">
-            <div className="flex rounded-xl border border-[var(--ln)] overflow-hidden text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setDocType('shipping_instruction')}
-                className={`px-4 py-1.5 cursor-pointer ${
-                  docType === 'shipping_instruction'
-                    ? 'bg-[var(--ac)] text-[var(--onac)]'
-                    : 'bg-[var(--bg)] text-[var(--mut)]'
-                }`}
-              >
-                Shipping Instruction (SI)
-              </button>
-              <button
-                type="button"
-                onClick={() => setDocType('shipping_declaration')}
-                className={`px-4 py-1.5 cursor-pointer ${
-                  docType === 'shipping_declaration'
-                    ? 'bg-[var(--ac)] text-[var(--onac)]'
-                    : 'bg-[var(--bg)] text-[var(--mut)]'
-                }`}
-              >
-                Shipping Declaration
-              </button>
-            </div>
-            {editingId && (
-              <button
-                type="button"
-                onClick={() => setEditingId(null)}
-                className="text-xs px-3 py-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
-              >
-                Cancel Edit
-              </button>
-            )}
-          </div>
-
-          {/* Section 1: Parties & References */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
-              1. Parties &amp; Commercial References
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <label className="block font-semibold text-[var(--mut)]">
-                Service Type
+        <form onSubmit={handleSaveComplete} className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
+          <div ref={formTopRef} className="sticky top-0 z-10 p-4 border-b border-[var(--ln)] bg-[var(--sf)] rounded-t-2xl space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex rounded-xl border border-[var(--ln)] overflow-hidden text-xs font-bold">
+                  {(['shipping_instruction', 'shipping_declaration'] as SiDocType[]).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => set('doc_type', t)}
+                      className={`px-4 py-1.5 cursor-pointer ${docType === t ? 'bg-[var(--ac)] text-[var(--onac)]' : 'bg-[var(--bg)] text-[var(--mut)]'}`}
+                    >
+                      {t === 'shipping_instruction' ? 'Shipping Instruction (SI)' : 'Shipping Declaration'}
+                    </button>
+                  ))}
+                </div>
                 <select
-                  value={service}
-                  onChange={(e) => setService(e.target.value as 'liner' | 'charter')}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  <option value="liner">Liner (Containerized)</option>
-                  <option value="charter">Charter Party</option>
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Operating Branch
-                <select
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
+                  value={String(form.branch_id || '')}
+                  onChange={(e) => set('branch_id', e.target.value)}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] text-xs"
+                  title="Operating branch"
                 >
                   {allowedBranches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -348,497 +941,246 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                     </option>
                   ))}
                 </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Client / Merchant *
-                <input
-                  type="text"
-                  list="si-customers-list"
-                  value={customer}
-                  onChange={(e) => setCustomer(e.target.value)}
-                  required
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
-                />
-                <datalist id="si-customers-list">
-                  {(db.m.customers || []).map((c) => (
-                    <option key={c.id} value={c.name} />
-                  ))}
-                </datalist>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Shipper Name
-                <input
-                  type="text"
-                  value={shipperName}
-                  onChange={(e) => setShipperName(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Consignee *
-                <input
-                  type="text"
-                  value={consignee}
-                  onChange={(e) => setConsignee(e.target.value)}
-                  required
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Notify Party
-                <input
-                  type="text"
-                  value={notifyParty}
-                  onChange={(e) => setNotifyParty(e.target.value)}
-                  placeholder="Same as consignee"
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Requestor / Contact Person
-                <input
-                  type="text"
-                  value={requestor}
-                  onChange={(e) => setRequestor(e.target.value)}
-                  placeholder="Name & phone/email"
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Service Contract / PO No.
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="text"
-                    value={serviceContract}
-                    onChange={(e) => setServiceContract(e.target.value)}
-                    placeholder="SC No."
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={poNo}
-                    onChange={(e) => setPoNo(e.target.value)}
-                    placeholder="PO No."
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                </div>
-              </label>
+                <span className="text-xs font-mono font-bold text-[var(--ac)]">
+                  {editingId ? form.no : 'New'}
+                  {form.source_file && <span className="ml-2 font-sans font-normal text-[var(--mut)]">from {form.source_file}</span>}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => resetForm()}
+                className="text-xs px-3 py-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
+              >
+                {editingId ? 'Close / New' : 'Clear form'}
+              </button>
             </div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex-1 min-w-[180px]">
+                <div className="flex justify-between text-[10px] font-semibold text-[var(--mut)] mb-1">
+                  <span>
+                    Mandatory fields: {validation.requiredFilled}/{validation.requiredTotal}
+                  </span>
+                  <span>{pct}%</span>
+                </div>
+                <div className="h-1.5 rounded-full bg-[var(--ln)] overflow-hidden">
+                  <div className={`h-full ${errorCount ? 'bg-[var(--ac2)]' : 'bg-[var(--ok)]'}`} style={{ width: `${pct}%` }} />
+                </div>
+              </div>
+              {showErrors && errorCount > 0 && (
+                <button type="button" onClick={scrollToFirstError} className="flex items-center gap-1 text-[11px] font-semibold text-[var(--rd)] cursor-pointer">
+                  <AlertTriangle className="w-3.5 h-3.5" /> {errorCount} issue(s): go to first
+                </button>
+              )}
+              {!errorCount && (
+                <span className="flex items-center gap-1 text-[11px] font-semibold text-[var(--ok)]">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> All mandatory data valid
+                </span>
+              )}
+            </div>
+            {validation.warnings.length > 0 && (
+              <ul className="m-0 pl-4 text-[11px] text-[var(--ac2)] list-disc">
+                {validation.warnings.map((w) => (
+                  <li key={w}>{w}</li>
+                ))}
+              </ul>
+            )}
           </div>
 
-          {/* Section 2: Route & Vessel */}
-          <div className="space-y-2 pt-3 border-t border-[var(--ln)]">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
-              2. Routing, Vessel &amp; Freight Terms
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <label className="block font-semibold text-[var(--mut)]">
-                Port of Loading (POL)
-                <select
-                  value={pol}
-                  onChange={(e) => setPol(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  {PORTS_LIST.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Port of Discharge (POD)
-                <select
-                  value={pod}
-                  onChange={(e) => setPod(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  {PORTS_LIST.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Vessel
-                <select
-                  value={vessel}
-                  onChange={(e) => setVessel(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  {VESSELS_LIST.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Voyage No.
-                <input
-                  type="text"
-                  value={voyageNo}
-                  onChange={(e) => setVoyageNo(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Place of Origin
-                <input
-                  type="text"
-                  value={placeOrigin}
-                  onChange={(e) => setPlaceOrigin(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Final Destination
-                <input
-                  type="text"
-                  value={finalDest}
-                  onChange={(e) => setFinalDest(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Freight Terms
-                <select
-                  value={freightTerms}
-                  onChange={(e) => setFreightTerms(e.target.value as 'prepaid' | 'collect')}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  <option value="prepaid">Prepaid</option>
-                  <option value="collect">Collect</option>
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Payable At
-                <input
-                  type="text"
-                  value={payableAt}
-                  onChange={(e) => setPayableAt(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-            </div>
+          <div className="p-6 space-y-6">
+            {SI_SECTIONS.map((sec, idx) => {
+              const fields = SI_FIELDS.filter((f) => f.section === sec.id);
+              return (
+                <section key={sec.id} className={`space-y-3 ${idx ? 'pt-5 border-t border-[var(--ln)]' : ''}`}>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
+                      {idx + 1}. {sec.title}
+                    </div>
+                  </div>
+                  {sec.id === 'containers' ? (
+                    renderContainers()
+                  ) : sec.id === 'booking' ? (
+                    renderBooking(fields)
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">{fields.map(renderField)}</div>
+                  )}
+                </section>
+              );
+            })}
           </div>
 
-          {/* Section 3: Cargo & Dangerous Goods */}
-          <div className="space-y-2 pt-3 border-t border-[var(--ln)]">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
-              3. Cargo Particulars, Equipment &amp; Dangerous Goods
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <label className="block font-semibold text-[var(--mut)]">
-                Cargo Mode
-                <select
-                  value={cargoMode}
-                  onChange={(e) => setCargoMode(e.target.value as 'fcl' | 'lcl')}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  <option value="fcl">FCL</option>
-                  <option value="lcl">LCL</option>
-                </select>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Container Type &amp; Qty
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <select
-                    value={containerType}
-                    onChange={(e) => setContainerType(e.target.value)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  >
-                    <option value="20GP">20GP</option>
-                    <option value="40GP">40GP</option>
-                    <option value="40HC">40HC</option>
-                  </select>
-                  <input
-                    type="number"
-                    min={1}
-                    value={qty}
-                    onChange={(e) => setQty(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                </div>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Cargo Description
-                <input
-                  type="text"
-                  value={cargoDesc}
-                  onChange={(e) => setCargoDesc(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                HS Code &amp; Packages
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="text"
-                    value={hsCode}
-                    onChange={(e) => setHsCode(e.target.value)}
-                    placeholder="HS Code"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={packages}
-                    onChange={(e) => setPackages(e.target.value)}
-                    placeholder="Packages"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Gross Weight (KG) / Net (KG)
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="text"
-                    value={grossWeight}
-                    onChange={(e) => setGrossWeight(e.target.value)}
-                    placeholder="Gross KG"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={netWeight}
-                    onChange={(e) => setNetWeight(e.target.value)}
-                    placeholder="Net KG"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                </div>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                Volume (CBM) &amp; Marks
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="number"
-                    step="0.1"
-                    value={cbm}
-                    onChange={(e) => setCbm(parseFloat(e.target.value) || 1)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={marks}
-                    onChange={(e) => setMarks(e.target.value)}
-                    placeholder="Marks"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                IMO / Haz Count &amp; Class
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="number"
-                    min={0}
-                    value={imoHaz}
-                    onChange={(e) => setImoHaz(parseInt(e.target.value, 10) || 0)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <select
-                    value={imoClass}
-                    onChange={(e) => setImoClass(e.target.value)}
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  >
-                    <option value="">Non-Haz</option>
-                    {IMDG_CLASSES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </label>
-
-              <label className="block font-semibold text-[var(--mut)]">
-                UN No. / PG (if Declaration)
-                <div className="grid grid-cols-2 gap-1.5 mt-1">
-                  <input
-                    type="text"
-                    value={unNo}
-                    onChange={(e) => setUnNo(e.target.value)}
-                    placeholder="UN No."
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                  <input
-                    type="text"
-                    value={packingGroup}
-                    onChange={(e) => setPackingGroup(e.target.value)}
-                    placeholder="PG (I/II/III)"
-                    className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-              </label>
-            </div>
-          </div>
-
-          {/* Section 4: Cut-offs & Notes */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs pt-3 border-t border-[var(--ln)]">
-            <label className="block font-semibold text-[var(--mut)]">
-              Gate-In Terminal
-              <input
-                type="text"
-                value={gateIn}
-                onChange={(e) => setGateIn(e.target.value)}
-                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </label>
-            <label className="block font-semibold text-[var(--mut)]">
-              Dry Cut-Off
-              <input
-                type="datetime-local"
-                value={cutoffDry}
-                onChange={(e) => setCutoffDry(e.target.value)}
-                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </label>
-            <label className="block font-semibold text-[var(--mut)]">
-              VGM (SOLAS) Cut-Off
-              <input
-                type="datetime-local"
-                value={vgmCutoff}
-                onChange={(e) => setVgmCutoff(e.target.value)}
-                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </label>
-            <label className="block font-semibold text-[var(--mut)]">
-              Declaration / Special Notes
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Handling or customs remarks"
-                className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </label>
-          </div>
-
-          <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--ln)]">
+          <div className="flex flex-wrap justify-end gap-2 p-4 border-t border-[var(--ln)]">
             <button
               type="button"
-              onClick={() => handleDownloadDocx()}
+              onClick={() => handleFilledPdf()}
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
             >
-              <FileDown className="w-4 h-4" /> Download .docx
+              <FileDown className="w-4 h-4" /> Export PDF
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveDraft}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--mut)] hover:bg-[var(--ln)]/20 cursor-pointer"
+            >
+              <Save className="w-4 h-4" /> Save draft
             </button>
             <button
               type="submit"
               className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ac)] text-[var(--ac)] hover:bg-[var(--ac)]/10 cursor-pointer"
             >
-              <Save className="w-4 h-4" /> {editingId ? 'Save Changes' : 'Save SI / Declaration'}
-            </button>
-            <button
-              type="button"
-              onClick={() => onUseForBooking(buildPayload('SI-DIRECT'))}
-              className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-md cursor-pointer"
-            >
-              <span>Create Booking from Form</span>
-              <ArrowRight className="w-4 h-4" />
+              <CheckCircle2 className="w-4 h-4" /> Validate &amp; save
             </button>
           </div>
         </form>
       )}
 
-      {/* Saved SI / Declarations Table */}
+      {/* Saved list */}
       <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
-        <h3 className="text-base font-bold text-[var(--ink)] m-0">
-          Saved Shipping Instructions &amp; Declarations ({savedList.length})
-        </h3>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h3 className="text-base font-bold text-[var(--ink)] m-0">
+            Saved Shipping Instructions &amp; Declarations ({savedList.length})
+          </h3>
+          <div className="flex flex-wrap gap-2">
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search ref, shipper, container, declaration…"
+              className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] text-xs w-64"
+            />
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+              className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] text-xs"
+            >
+              <option value="all">All statuses</option>
+              <option value="draft">Draft</option>
+              <option value="complete">Complete</option>
+              <option value="used">Booked</option>
+            </select>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
               <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
                 <th className="py-2 px-3">Ref No.</th>
-                <th className="py-2 px-3">Type</th>
-                <th className="py-2 px-3">Client &amp; Consignee</th>
+                <th className="py-2 px-3">Type / Status</th>
+                <th className="py-2 px-3">Shipper &rarr; Consignee</th>
                 <th className="py-2 px-3">Route &amp; Vessel</th>
-                <th className="py-2 px-3">Cargo</th>
+                <th className="py-2 px-3">Cargo &amp; Containers</th>
+                <th className="py-2 px-3">Customs</th>
                 <th className="py-2 px-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--ln)]">
-              {savedList.map((item) => (
-                <tr key={item.id} className="hover:bg-[var(--ln)]/15">
-                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{item.no}</td>
-                  <td className="py-2.5 px-3">
-                    <span className="px-2 py-0.5 rounded-full bg-[var(--bg)] border border-[var(--ln)] text-[10px] font-bold uppercase">
-                      {item.doc_type === 'shipping_declaration' ? 'Declaration' : 'SI'}
-                    </span>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <div className="font-semibold">{item.customer}</div>
-                    <div className="text-[10px] text-[var(--mut)]">&rarr; {item.consignee}</div>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <div>{item.pol.slice(0, 5)} &rarr; {item.pod.slice(0, 5)}</div>
-                    <div className="text-[10px] text-[var(--mut)]">{item.vessel} / {item.voyage_no}</div>
-                  </td>
-                  <td className="py-2.5 px-3">
-                    <div>{item.qty} x {item.container_type} ({item.gross_weight || '—'} KG)</div>
-                    <div className="text-[10px] text-[var(--mut)]">{item.cargo_desc}</div>
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        onClick={() => handleDownloadDocx(item)}
-                        className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--ln)] text-[11px] font-semibold hover:bg-[var(--ln)]/20 cursor-pointer"
-                      >
-                        <FileDown className="w-3.5 h-3.5" /> .docx
-                      </button>
-                      <button
-                        onClick={() => onUseForBooking(item)}
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--ac)] text-[var(--onac)] text-[11px] font-bold cursor-pointer"
-                      >
-                        <Plus className="w-3.5 h-3.5" /> To Booking
-                      </button>
-                      {canWrite && (
-                        <>
-                          <button
-                            onClick={() => handleLoadIntoForm(item)}
-                            className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
-                            title="Edit"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
-                          <button
-                            onClick={() => handleDelete(item.id)}
-                            className="p-1 rounded-lg border border-[var(--ln)] text-red-400 cursor-pointer"
-                            title="Delete"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </>
+              {filteredList.map((item) => {
+                const v = validateSi(item);
+                const p = v.requiredTotal ? Math.round((v.requiredFilled / v.requiredTotal) * 100) : 100;
+                const ctrs = item.containers || [];
+                return (
+                  <tr key={item.id} className={`hover:bg-[var(--ln)]/15 ${editingId === item.id ? 'bg-[var(--ac)]/5' : ''}`}>
+                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">
+                      {item.no}
+                      <div className="text-[10px] font-sans font-semibold text-[var(--ink)]">{item.booking_no || 'No booking'}</div>
+                      {item.source_kind && item.source_kind !== 'manual' && (
+                        <div className="text-[9px] font-sans font-semibold text-[var(--mut)] uppercase">via {item.source_kind}</div>
                       )}
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {savedList.length === 0 && (
+                    </td>
+                    <td className="py-2.5 px-3 space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-[var(--mut)]">
+                        {item.doc_type === 'shipping_declaration' ? 'Declaration' : 'SI'}
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        {statusBadge(item.status)}
+                        <span className="text-[10px] text-[var(--mut)]">{p}%</span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold">{item.shipper_name || item.customer}</div>
+                      <div className="text-[10px] text-[var(--mut)]">&rarr; {item.consignee}</div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div>
+                        {(item.pol || '').slice(0, 5)} &rarr; {(item.pod || '').slice(0, 5)}
+                      </div>
+                      <div className="text-[10px] text-[var(--mut)]">
+                        {item.vessel} / {item.voyage_no}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div>
+                        {ctrs.length || item.qty} x {item.container_type} ({item.gross_weight || '—'} KG)
+                      </div>
+                      <div className="text-[10px] text-[var(--mut)] max-w-[220px] truncate">
+                        {ctrs.length ? ctrs.map((c) => c.container_no).filter(Boolean).join(', ') : item.cargo_desc}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-3 text-[10px]">
+                      <div className="font-mono">{item.customs_decl_no || '—'}</div>
+                      <div className="text-[var(--mut)]">HS {item.hs_code || '—'}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          onClick={() => handleFilledPdf(item)}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--ln)] text-[11px] font-semibold hover:bg-[var(--ln)]/20 cursor-pointer"
+                          title="Download as PDF"
+                        >
+                          <FileDown className="w-3.5 h-3.5" /> PDF
+                        </button>
+                        <button
+                          onClick={() => downloadShippingDocx(item, brandName)}
+                          className="px-2 py-1 rounded-lg border border-[var(--ln)] text-[11px] font-semibold hover:bg-[var(--ln)]/20 cursor-pointer"
+                          title="Download as Word"
+                        >
+                          .docx
+                        </button>
+                        {canWrite && (
+                          <>
+                            <button
+                              onClick={() => handleLoad(item)}
+                              className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
+                              title="Edit / complete"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                            {confirmDeleteId === item.id ? (
+                              <>
+                                <button
+                                  onClick={() => handleDelete(item.id)}
+                                  className="px-2 py-1 rounded-lg bg-[var(--rd)] text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                                <button
+                                  onClick={() => setConfirmDeleteId(null)}
+                                  className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
+                                  title="Cancel"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </>
+                            ) : (
+                              <button
+                                onClick={() => setConfirmDeleteId(item.id)}
+                                className="p-1 rounded-lg border border-[var(--ln)] text-red-400 cursor-pointer"
+                                title="Delete"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {filteredList.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-[var(--mut)] italic">
-                    No saved Shipping Instructions or Declarations yet. Fill the form above and download as .docx or send directly to Bookings.
+                  <td colSpan={7} className="py-6 text-center text-[var(--mut)] italic">
+                    {savedList.length
+                      ? 'No records match the filter.'
+                      : 'No Shipping Instructions yet. Send the blank PDF form to your customer, then upload the returned file here.'}
                   </td>
                 </tr>
               )}

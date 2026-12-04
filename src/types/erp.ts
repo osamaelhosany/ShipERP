@@ -99,17 +99,39 @@ export interface Booking extends BaseEntity {
     si_id?: string;
   };
   vgm?: VgmSubmission;
+  commodity?: string;
+  est_weight_kg?: string;
+  reefer_temp?: string;
+  empty_release?: EmptyRelease;
 }
+
+export interface EmptyRelease {
+  depot: string;
+  release_no: string;
+  issued_at?: string;
+  valid_until?: string;
+  trucker?: string;
+  qty?: number;
+  notes?: string;
+}
+
+export type ContainerStage = 'released' | 'picked_up' | 'gated_in' | 'loaded';
 
 export interface VgmContainerEntry {
   id: string;
   container_no: string;
   container_type: string;
   seal_no?: string;
+  shipper_seal?: string;
+  customs_seal?: string;
   cargo_weight_kg: string;
   tare_weight_kg: string;
   vgm_weight_kg: string;
   weighbridge_ticket?: string;
+  stage?: ContainerStage;
+  picked_up_at?: string;
+  gated_in_at?: string;
+  loaded_at?: string;
 }
 
 export interface VgmSubmission {
@@ -117,11 +139,24 @@ export interface VgmSubmission {
   containers: VgmContainerEntry[];
   authorized_person: string;
   authorized_title?: string;
+  weighing_party?: string;
   declaration_date: string;
   status: 'submitted' | 'verified';
   notes?: string;
   submitted_at: string;
   submitted_by?: string;
+}
+
+export interface SiContainerLine {
+  id: string;
+  container_no: string;
+  container_type: string;
+  seal_no: string;
+  packages: string;
+  package_kind: string;
+  cargo_weight_kg: string;
+  tare_weight_kg: string;
+  cbm: string;
 }
 
 export interface ShippingInstructionDoc extends BaseEntity {
@@ -171,7 +206,55 @@ export interface ShippingInstructionDoc extends BaseEntity {
   vgm_cutoff?: string;
   notes?: string;
   booking_id?: string;
-  status: 'draft' | 'used';
+  booking_no?: string;
+  status: 'draft' | 'complete' | 'used';
+  // Full export shipment data set (all optional for backward compatibility)
+  shipper_address?: string;
+  shipper_tax_id?: string;
+  shipper_exporter_reg?: string;
+  shipper_contact?: string;
+  consignee_address?: string;
+  consignee_tax_id?: string;
+  consignee_contact?: string;
+  notify_address?: string;
+  notify_contact?: string;
+  customs_broker?: string;
+  transshipment_port?: string;
+  etd?: string;
+  incoterms?: string;
+  bl_type?: string;
+  bl_originals?: string;
+  bl_copies?: string;
+  bl_issue_place?: string;
+  package_kind?: string;
+  cargo_value?: string;
+  cargo_currency?: string;
+  invoice_no?: string;
+  invoice_date?: string;
+  customs_decl_no?: string;
+  customs_decl_date?: string;
+  export_license_no?: string;
+  cert_origin_no?: string;
+  acid_no?: string;
+  ucr_no?: string;
+  temperature?: string;
+  ventilation?: string;
+  humidity?: string;
+  proper_shipping_name?: string;
+  ems_no?: string;
+  marine_pollutant?: string;
+  dg_emergency_contact?: string;
+  vgm_method?: string;
+  vgm_responsible?: string;
+  declarant_name?: string;
+  declarant_title?: string;
+  declaration_place?: string;
+  declaration_date?: string;
+  declaration_confirmed?: boolean;
+  containers?: SiContainerLine[];
+  source_kind?: 'manual' | 'pdf' | 'docx';
+  source_file?: string;
+  updated_at?: string;
 }
 
 export interface BillOfLading extends BaseEntity {

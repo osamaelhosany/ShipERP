@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   ShipERPDatabase,
   User,
@@ -21,20 +21,18 @@ import {
   VESSELS_LIST,
   IMDG_CLASSES,
 } from '../services/db';
+import { BookingContainersModal, containerProgress } from '../components/BookingContainersModal';
 import {
   calculateLinerFreight,
   calculateCharterFreight,
   toMinor,
   getRateOfForDate,
 } from '../utils/calculations';
-import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
 import {
   Printer,
   Edit3,
   CheckCircle2,
   XCircle,
-  Upload,
-  FileDown,
   Scale,
   Plus,
   Trash2,
@@ -68,6 +66,25 @@ function matchListOption(value: string | undefined, list: string[], fallback: st
   return partial || clean;
 }
 
+const bkInput =
+  'w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]';
+
+const BF: React.FC<{ label: string; children: React.ReactNode; wide?: boolean }> = ({ label, children, wide }) => (
+  <div className={wide ? 'sm:col-span-2' : ''}>
+    <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">{label}</label>
+    {children}
+  </div>
+);
+
+const BkSection: React.FC<{ n: number; title: string; children: React.ReactNode }> = ({ n, title, children }) => (
+  <section className="space-y-2 pt-3 border-t border-[var(--ln)] first:border-t-0 first:pt-0">
+    <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">
+      {n}. {title}
+    </div>
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3 text-xs">{children}</div>
+  </section>
+);
+
 export const BookingsView: React.FC<BookingsViewProps> = ({
   db,
   user,
@@ -87,10 +104,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmWarnId, setConfirmWarnId] = useState<string | null>(null);
-  const [showMoreFields, setShowMoreFields] = useState(false);
 
   // Uploaded / Prefilled SI metadata banner
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [siMeta, setSiMeta] = useState<Booking['si_doc'] | null>(null);
   const [siBanner, setSiBanner] = useState<string | null>(null);
   const [siError, setSiError] = useState<string | null>(null);
@@ -111,6 +126,13 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const [payableAt, setPayableAt] = useState('');
   const [placeOrigin, setPlaceOrigin] = useState('');
   const [haulagePol, setHaulagePol] = useState('');
+  const [etaPol, setEtaPol] = useState('');
+  const [etdPol, setEtdPol] = useState('');
+  const [tr1, setTr1] = useState('');
+  const [cv1, setCv1] = useState('');
+  const [tr2, setTr2] = useState('');
+  const [terminalPod, setTerminalPod] = useState('');
+  const [etaPod, setEtaPod] = useState('');
   const [pol, setPol] = useState(PORTS_LIST[0]);
   const [pod, setPod] = useState(PORTS_LIST[3]); // Genoa
   const [finalDest, setFinalDest] = useState('');
@@ -146,14 +168,11 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const [notes, setNotes] = useState('');
 
   // VGM Modal state
-  const [vgmModalBooking, setVgmModalBooking] = useState<Booking | null>(null);
-  const [vgmMethod, setVgmMethod] = useState<'method_1' | 'method_2'>('method_2');
-  const [vgmContainers, setVgmContainers] = useState<VgmContainerEntry[]>([]);
-  const [vgmAuthPerson, setVgmAuthPerson] = useState('');
-  const [vgmAuthTitle, setVgmAuthTitle] = useState('Logistics & Export Manager');
-  const [vgmDate, setVgmDate] = useState(new Date().toISOString().slice(0, 10));
-  const [vgmStatus, setVgmStatus] = useState<'submitted' | 'verified'>('submitted');
-  const [vgmNotes, setVgmNotes] = useState('');
+  const [containersBooking, setContainersBooking] = useState<Booking | null>(null);
+  const [commodity, setCommodity] = useState('');
+  const [estWeight, setEstWeight] = useState('');
+  const [reeferTemp, setReeferTemp] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
 
   const canWrite = user.role === 'admin' || user.role === 'ops';
 
@@ -206,7 +225,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     if (fields.vgm_cutoff) setVgmCutoff(fields.vgm_cutoff);
     if (fields.notes) setNotes(fields.notes);
 
-    setShowMoreFields(true);
     setSiMeta({
       name: fileName || fields.no || 'SI Form',
       doc_type: fields.doc_type || 'shipping_instruction',
@@ -231,71 +249,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     }
   }, [prefillSi]);
 
-  const handleUploadSiDocx = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setSiError(null);
-    try {
-      const parsed = await parseShippingDocx(file);
-      if (parsed.matchedKeys.length === 0) {
-        setSiError(
-          `Uploaded "${file.name}", but no Shipping Instruction/Declaration fields were recognized. Ensure the .docx uses the standard template table or "Field: Value" lines.`
-        );
-        return;
-      }
-      applySiFieldsToForm(
-        parsed.fields,
-        `Uploaded "${file.name}" (${
-          parsed.docType === 'shipping_declaration' ? 'Shipping Declaration' : 'Shipping Instruction'
-        }) — ${parsed.matchedKeys.length} fields populated.`,
-        file.name
-      );
-      if (onNotify) {
-        onNotify(`Loaded ${parsed.matchedKeys.length} fields from ${file.name}`);
-      }
-    } catch (err: any) {
-      setSiError(err?.message || 'Failed to parse .docx file. Ensure it is a valid Word (.docx) file.');
-    } finally {
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleDownloadSiTemplate = async (docType: 'shipping_instruction' | 'shipping_declaration') => {
-    await downloadShippingDocx(
-      {
-        doc_type: docType,
-        service,
-        customer,
-        shipper_name: shipperName || customer,
-        consignee,
-        notify_party: notifyParty,
-        requestor,
-        service_contract: serviceContract,
-        freight_terms: freightTerms,
-        payable_at: payableAt,
-        pol,
-        pod,
-        vessel,
-        voyage_no: voyageNo,
-        cargo_mode: cargoMode,
-        container_type: containerType,
-        qty,
-        cbm,
-        cargo_desc: cargoDesc,
-        packages,
-        hs_code: hsCode,
-        gross_weight: grossWeight,
-        net_weight: netWeight,
-        gate_in: gateIn,
-        gate_contact: gateContact,
-        notes,
-      },
-      db.brand?.name || 'ShipERP Lines Ltd.',
-      `${docType === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_Template.docx`
-    );
-    if (onNotify) onNotify('Downloaded .docx template.');
-  };
-
   const resetForm = () => {
     setEditingId(null);
     setCustomer('');
@@ -310,6 +263,17 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setPayableAt('');
     setPlaceOrigin('');
     setHaulagePol('');
+    setEtaPol('');
+    setEtdPol('');
+    setTr1('');
+    setCv1('');
+    setTr2('');
+    setTerminalPod('');
+    setEtaPod('');
+    setCommodity('');
+    setEstWeight('');
+    setReeferTemp('');
+    setFormError(null);
     setFinalDest('');
     setQty(1);
     setCbm(5);
@@ -350,6 +314,16 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setPayableAt(b.payable_at || '');
     setPlaceOrigin(b.place_origin || '');
     setHaulagePol(b.haulage_pol || '');
+    setEtaPol(b.eta_pol || '');
+    setEtdPol(b.etd_pol || '');
+    setTr1(b.tr1 || '');
+    setCv1(b.cv1 || '');
+    setTr2(b.tr2 || '');
+    setTerminalPod(b.terminal_pod || '');
+    setEtaPod(b.eta_pod || '');
+    setCommodity(b.commodity || '');
+    setEstWeight(b.est_weight_kg || '');
+    setReeferTemp(b.reefer_temp || '');
     setPol(b.pol);
     setPod(b.pod);
     setFinalDest(b.final_dest || '');
@@ -384,7 +358,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setVgmCutoff(b.vgm_cutoff || '');
     setNotes(b.notes || '');
     setSiMeta(b.si_doc || null);
-    setShowMoreFields(true);
   };
 
   const executeApproveOnDb = (targetDb: ShipERPDatabase, bookingId: string) => {
@@ -483,10 +456,30 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   };
 
   const saveBooking = (approveImmediately: boolean) => {
-    if (!customer.trim() || !consignee.trim()) {
-      alert('Please fill in Client/Customer and Consignee.');
+    const missing = [
+      [!customer.trim(), 'Customer'],
+      [!consignee.trim(), 'Consignee'],
+      [!vessel, 'Vessel'],
+      [!voyageNo.trim(), 'Voyage no.'],
+      [!commodity.trim(), 'Commodity'],
+    ]
+      .filter(([m]) => m)
+      .map(([, l]) => l);
+    const problems: string[] = [];
+    if (missing.length) problems.push(`Required: ${missing.join(', ')}`);
+    if (pol === pod) problems.push('Port of discharge must differ from port of loading');
+    if (imoHaz > 0 && !imoClass) problems.push('IMO class is required when there are haz containers');
+    if (reefer > 0 && !reeferTemp.trim()) problems.push('Reefer set temperature is required when there are reefer containers');
+    if (service === 'liner' && cargoMode === 'fcl' && (imoHaz > qty || reefer > qty || soc > qty)) {
+      problems.push('Haz / reefer / SOC counts cannot exceed the container quantity');
+    }
+    if (etaPol && etdPol && etdPol < etaPol) problems.push('Departure from POL cannot be before arrival at POL');
+    if (etdPol && etaPod && etaPod < etdPol) problems.push('Arrival at POD cannot be before departure from POL');
+    if (problems.length) {
+      setFormError(problems.join(' · '));
       return;
     }
+    setFormError(null);
 
     const newDb: ShipERPDatabase = {
       ...db,
@@ -521,6 +514,16 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
           payable_at: payableAt.trim(),
           place_origin: placeOrigin.trim(),
           haulage_pol: haulagePol.trim(),
+          eta_pol: etaPol,
+          etd_pol: etdPol,
+          tr1: tr1.trim(),
+          cv1: cv1.trim(),
+          tr2: tr2.trim(),
+          terminal_pod: terminalPod.trim(),
+          eta_pod: etaPod,
+          commodity: commodity.trim(),
+          est_weight_kg: estWeight.trim(),
+          reefer_temp: reeferTemp.trim(),
           pol,
           pod,
           final_dest: finalDest.trim(),
@@ -645,6 +648,16 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         payable_at: payableAt.trim(),
         place_origin: placeOrigin.trim(),
         haulage_pol: haulagePol.trim(),
+          eta_pol: etaPol,
+          etd_pol: etdPol,
+          tr1: tr1.trim(),
+          cv1: cv1.trim(),
+          tr2: tr2.trim(),
+          terminal_pod: terminalPod.trim(),
+          eta_pod: etaPod,
+          commodity: commodity.trim(),
+          est_weight_kg: estWeight.trim(),
+          reefer_temp: reeferTemp.trim(),
         pol,
         pod,
         final_dest: finalDest.trim(),
@@ -682,7 +695,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         created_by: user.email,
       };
 
-      newBooking.ucr_id = createNewUcr(newDb, newBooking, user.email).id;
+      newBooking.ucr_id = ucrId || createNewUcr(newDb, newBooking, user.email).id;
       newDb.bookings.unshift(newBooking);
       logAudit(newDb, 'booking.created', newNo, user.email);
 
@@ -760,153 +773,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     onSaveDb(newDb);
   };
 
-  // VGM Form Handlers
-  const openVgmModal = (b: Booking) => {
-    setVgmModalBooking(b);
-    if (b.vgm) {
-      setVgmMethod(b.vgm.method);
-      setVgmContainers(b.vgm.containers);
-      setVgmAuthPerson(b.vgm.authorized_person);
-      setVgmAuthTitle(b.vgm.authorized_title || '');
-      setVgmDate(b.vgm.declaration_date);
-      setVgmStatus(b.vgm.status);
-      setVgmNotes(b.vgm.notes || '');
-    } else {
-      const count = b.cargo_mode === 'fcl' ? Math.max(1, Math.min(b.qty || 1, 20)) : 1;
-      const defaultTare = b.container_type === '20GP' ? '2200' : b.container_type === '40GP' ? '3700' : '3900';
-      const totalCargoNum = parseFloat(String(b.gross_weight || '20000')) || 20000;
-      const perUnitCargo = (totalCargoNum / count).toFixed(0);
-      const linkedBl = db.bls.find((bl) => bl.booking_id === b.id);
-
-      const initialRows: VgmContainerEntry[] = Array.from({ length: count }).map((_, idx) => {
-        const cargoNum = parseFloat(perUnitCargo) || 0;
-        const tareNum = parseFloat(defaultTare) || 0;
-        return {
-          id: uid(),
-          container_no: idx === 0 && linkedBl?.container_no ? linkedBl.container_no : '',
-          container_type: b.container_type || '40HC',
-          seal_no: idx === 0 && linkedBl?.seal_no ? linkedBl.seal_no : '',
-          cargo_weight_kg: perUnitCargo,
-          tare_weight_kg: defaultTare,
-          vgm_weight_kg: String(cargoNum + tareNum),
-          weighbridge_ticket: '',
-        };
-      });
-
-      setVgmMethod('method_2');
-      setVgmContainers(initialRows);
-      setVgmAuthPerson(b.requestor || b.shipper_name || b.customer);
-      setVgmAuthTitle('Authorized Shipper Representative');
-      setVgmDate(new Date().toISOString().slice(0, 10));
-      setVgmStatus('submitted');
-      setVgmNotes('');
-    }
-  };
-
-  const updateVgmRow = (idx: number, field: keyof VgmContainerEntry, val: string) => {
-    setVgmContainers((prev) => {
-      const next = [...prev];
-      const updated = { ...next[idx], [field]: val };
-      if (vgmMethod === 'method_2' && (field === 'cargo_weight_kg' || field === 'tare_weight_kg')) {
-        const cargo = parseFloat(updated.cargo_weight_kg) || 0;
-        const tare = parseFloat(updated.tare_weight_kg) || 0;
-        updated.vgm_weight_kg = String(Math.round((cargo + tare) * 100) / 100);
-      }
-      next[idx] = updated;
-      return next;
-    });
-  };
-
-  const addVgmRow = () => {
-    if (!vgmModalBooking) return;
-    const defaultTare = vgmModalBooking.container_type === '20GP' ? '2200' : '3900';
-    setVgmContainers((prev) => [
-      ...prev,
-      {
-        id: uid(),
-        container_no: '',
-        container_type: vgmModalBooking.container_type || '40HC',
-        seal_no: '',
-        cargo_weight_kg: '0',
-        tare_weight_kg: defaultTare,
-        vgm_weight_kg: defaultTare,
-        weighbridge_ticket: '',
-      },
-    ]);
-  };
-
-  const removeVgmRow = (idx: number) => {
-    setVgmContainers((prev) => prev.filter((_, i) => i !== idx));
-  };
-
-  const handleSaveVgm = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!vgmModalBooking) return;
-    if (vgmContainers.some((c) => !c.container_no.trim() || !(parseFloat(c.vgm_weight_kg) > 0))) {
-      alert('Please enter Container Number and valid VGM weight (> 0 KG) for every row.');
-      return;
-    }
-
-    const vgmPayload: VgmSubmission = {
-      method: vgmMethod,
-      containers: vgmContainers.map((c) => ({
-        ...c,
-        container_no: c.container_no.trim().toUpperCase(),
-      })),
-      authorized_person: vgmAuthPerson.trim() || vgmModalBooking.customer,
-      authorized_title: vgmAuthTitle.trim(),
-      declaration_date: vgmDate,
-      status: vgmStatus,
-      notes: vgmNotes.trim(),
-      submitted_at: nowIso(),
-      submitted_by: user.email,
-    };
-
-    const totalVgmKg = vgmPayload.containers.reduce(
-      (s, c) => s + (parseFloat(c.vgm_weight_kg) || 0),
-      0
-    );
-    const totalTareKg = vgmPayload.containers.reduce(
-      (s, c) => s + (parseFloat(c.tare_weight_kg) || 0),
-      0
-    );
-
-    const nextBookings = db.bookings.map((b) =>
-      b.id === vgmModalBooking.id ? { ...b, vgm: vgmPayload } : b
-    );
-
-    // Sync first container/seal/weights into linked draft B/L if applicable
-    const nextBls = db.bls.map((bl) => {
-      if (bl.booking_id === vgmModalBooking.id) {
-        const first = vgmPayload.containers[0];
-        return {
-          ...bl,
-          container_no: bl.container_no || vgmPayload.containers.map((c) => c.container_no).join(', '),
-          seal_no: bl.seal_no || first?.seal_no || '',
-          tare_weight: bl.tare_weight || String(totalTareKg),
-          gross_weight: String(totalVgmKg),
-        };
-      }
-      return bl;
-    });
-
-    const newDb: ShipERPDatabase = {
-      ...db,
-      bookings: nextBookings,
-      bls: nextBls,
-      audit: [...db.audit],
-    };
-    logAudit(
-      newDb,
-      'booking.vgm_submitted',
-      `${vgmModalBooking.no} (${vgmPayload.containers.length} ctr, ${totalVgmKg} KG)`,
-      user.email
-    );
-    onSaveDb(newDb);
-    if (onNotify) onNotify(`VGM declaration saved for ${vgmModalBooking.no} (${totalVgmKg.toLocaleString()} KG)`);
-    setVgmModalBooking(null);
-  };
-
   const filteredBookings = db.bookings.filter((b) => {
     if (selectedBranch === 'all') {
       return allowedBranches.some((br) => br.id === b.branch_id);
@@ -932,45 +798,11 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 {editingId ? 'Edit Booking Particulars' : 'Create New Booking Request'}
               </h3>
               <p className="text-[11px] text-[var(--mut)] m-0 mt-0.5">
-                Upload a Shipping Instruction or Shipping Declaration (.docx) to auto-fill all booking data, then Submit or Submit &amp; Approve.
+                Booking-stage data only: vessel, routing, equipment and cut-offs. Parties, cargo, containers and customs data go on the Shipping Instruction linked to this booking.
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".docx"
-                onChange={handleUploadSiDocx}
-                className="hidden"
-                id="si-docx-upload"
-              />
-              <label
-                htmlFor="si-docx-upload"
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--ac2)] text-white hover:brightness-105 cursor-pointer shadow-sm"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload SI / Declaration (.docx)</span>
-              </label>
-
-              <button
-                type="button"
-                onClick={() => handleDownloadSiTemplate('shipping_instruction')}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
-                title="Download Shipping Instruction .docx template"
-              >
-                <FileDown className="w-3.5 h-3.5" /> SI .docx
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleDownloadSiTemplate('shipping_declaration')}
-                className="flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-[11px] font-semibold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/20 cursor-pointer"
-                title="Download Shipping Declaration .docx template"
-              >
-                <FileDown className="w-3.5 h-3.5" /> Declaration .docx
-              </button>
-
               {editingId && (
                 <button
                   type="button"
@@ -1012,567 +844,272 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Service Type
-              </label>
-              <select
-                value={service}
-                onChange={(e) => setService(e.target.value as 'liner' | 'charter')}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                <option value="liner">Liner (Containerized)</option>
-                <option value="charter">Charter Party</option>
-              </select>
+          {formError && (
+            <div className="px-3.5 py-2 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-[var(--rd)] font-semibold">
+              {formError}
             </div>
+          )}
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Operating Branch
-              </label>
-              <select
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
+          <BkSection n={1} title="Booking party & commercial terms">
+            <BF label="Service">
+              <select value={service} onChange={(e) => setService(e.target.value as 'liner' | 'charter')} className={bkInput}>
+                <option value="liner">Liner</option>
+                <option value="charter">Charter</option>
+              </select>
+            </BF>
+            <BF label="Branch">
+              <select value={branchId} onChange={(e) => setBranchId(e.target.value)} className={bkInput}>
                 {allowedBranches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.code} - {b.name}
                   </option>
                 ))}
               </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Client / Merchant (Customer) *
-              </label>
-              <input
-                type="text"
-                list="bkg-customers-list"
-                value={customer}
-                onChange={(e) => setCustomer(e.target.value)}
-                placeholder="Client legal name"
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
-              />
+            </BF>
+            <BF label="Customer *" wide>
+              <input type="text" list="bkg-customers-list" value={customer} onChange={(e) => setCustomer(e.target.value)} required className={`${bkInput} font-semibold`} />
               <datalist id="bkg-customers-list">
                 {(db.m.customers || []).map((c) => (
                   <option key={c.id} value={c.name} />
                 ))}
               </datalist>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Consignee *
-              </label>
-              <input
-                type="text"
-                value={consignee}
-                onChange={(e) => setConsignee(e.target.value)}
-                placeholder="Consignee name & address"
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Port of Loading (POL)
-              </label>
-              <select
-                value={pol}
-                onChange={(e) => setPol(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {portOptions.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Port of Discharge (POD)
-              </label>
-              <select
-                value={pod}
-                onChange={(e) => setPod(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {portOptions.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Vessel
-              </label>
-              <select
-                value={vessel}
-                onChange={(e) => setVessel(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {vesselOptions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Voyage No.
-              </label>
-              <input
-                type="text"
-                value={voyageNo}
-                onChange={(e) => setVoyageNo(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            {service === 'liner' ? (
-              <>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Cargo Mode
-                  </label>
-                  <select
-                    value={cargoMode}
-                    onChange={(e) => setCargoMode(e.target.value as 'fcl' | 'lcl')}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  >
-                    <option value="fcl">FCL (Full Container Load)</option>
-                    <option value="lcl">LCL (Less than Container Load)</option>
-                  </select>
-                </div>
-
-                {cargoMode === 'fcl' ? (
-                  <>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                        Container Type
-                      </label>
-                      <select
-                        value={containerType}
-                        onChange={(e) => setContainerType(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                      >
-                        <option value="20GP">20GP ($950)</option>
-                        <option value="40GP">40GP ($1,600)</option>
-                        <option value="40HC">40HC ($1,750)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                        Quantity of Containers
-                      </label>
-                      <input
-                        type="number"
-                        min={1}
-                        value={qty}
-                        onChange={(e) => setQty(parseInt(e.target.value, 10) || 1)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                      />
-                    </div>
-                  </>
-                ) : (
-                  <div>
-                    <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                      Volume (CBM)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.1"
-                      min={1}
-                      value={cbm}
-                      onChange={(e) => setCbm(parseFloat(e.target.value) || 1)}
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                )}
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Charter Type
-                  </label>
-                  <select
-                    value={charterType}
-                    onChange={(e) => setCharterType(e.target.value as 'voyage' | 'time')}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  >
-                    <option value="voyage">Voyage Charter</option>
-                    <option value="time">Time Charter</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Daily Rate (USD)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={dailyRate}
-                    onChange={(e) => setDailyRate(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Days
-                  </label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={days}
-                    onChange={(e) => setDays(parseInt(e.target.value, 10) || 1)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                  />
-                </div>
-              </>
-            )}
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Freight Payment Terms
-              </label>
-              <select
-                value={freightTerms}
-                onChange={(e) => setFreightTerms(e.target.value as 'prepaid' | 'collect')}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                <option value="prepaid">Prepaid</option>
-                <option value="collect">Collect</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Freight Payable At
-              </label>
-              <input
-                type="text"
-                value={payableAt}
-                onChange={(e) => setPayableAt(e.target.value)}
-                placeholder="e.g. Alexandria"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Booking Agent (if any)
-              </label>
-              <select
-                value={agentId}
-                onChange={(e) => setAgentId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                <option value="">Direct Client (No Agent)</option>
+            </BF>
+            <BF label="Consignee *" wide>
+              <input type="text" value={consignee} onChange={(e) => setConsignee(e.target.value)} required className={bkInput} />
+            </BF>
+            <BF label="Shipper (if different)" wide>
+              <input type="text" value={shipperName} onChange={(e) => setShipperName(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Booking requestor (name / phone / email)" wide>
+              <input type="text" value={requestor} onChange={(e) => setRequestor(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Agent" wide>
+              <select value={agentId} onChange={(e) => setAgentId(e.target.value)} className={bkInput}>
+                <option value="">No agent (direct client)</option>
                 {db.m.agents?.map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}
                   </option>
                 ))}
               </select>
-            </div>
+            </BF>
+            <BF label="Reference">
+              <select value={refId} onChange={(e) => setRefId(e.target.value)} className={bkInput}>
+                <option value="">New reference (automatic)</option>
+                {(db.refs || [])
+                  .filter((r) => r.status === 'open' || r.id === refId)
+                  .map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.no} - {r.name}
+                    </option>
+                  ))}
+              </select>
+            </BF>
+            <BF label="UCR">
+              <select value={ucrId} onChange={(e) => setUcrId(e.target.value)} className={bkInput}>
+                <option value="">New UCR (automatic)</option>
+                {(db.ucrs || [])
+                  .filter((u) => !u.closed || u.id === ucrId)
+                  .map((u) => (
+                    <option key={u.id} value={u.id}>
+                      {u.no}
+                    </option>
+                  ))}
+              </select>
+            </BF>
+            <BF label="Service contract ref.">
+              <input type="text" value={serviceContract} onChange={(e) => setServiceContract(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="EDI transaction no.">
+              <input type="text" value={ediRef} onChange={(e) => setEdiRef(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Customer reference no.">
+              <input type="text" value={customerRef} onChange={(e) => setCustomerRef(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Purchase order no.">
+              <input type="text" value={poNo} onChange={(e) => setPoNo(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Freight payment terms">
+              <select value={freightTerms} onChange={(e) => setFreightTerms(e.target.value as 'prepaid' | 'collect')} className={bkInput}>
+                <option value="prepaid">Prepaid</option>
+                <option value="collect">Collect</option>
+              </select>
+            </BF>
+            <BF label="Freight payable at">
+              <input type="text" value={payableAt} onChange={(e) => setPayableAt(e.target.value)} className={bkInput} />
+            </BF>
+          </BkSection>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                IMO / Haz Containers
-              </label>
-              <input
-                type="number"
-                min={0}
-                value={imoHaz}
-                onChange={(e) => setImoHaz(parseInt(e.target.value, 10) || 0)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
+          <BkSection n={2} title="Vessel, routing & schedule">
+            <BF label="Vessel *">
+              <select value={vessel} onChange={(e) => setVessel(e.target.value)} className={bkInput}>
+                {vesselOptions.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+            </BF>
+            <BF label="Voyage no. *">
+              <input type="text" value={voyageNo} onChange={(e) => setVoyageNo(e.target.value)} required className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Place of origin">
+              <input type="text" value={placeOrigin} onChange={(e) => setPlaceOrigin(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Carrier haulage by">
+              <input type="text" value={haulagePol} onChange={(e) => setHaulagePol(e.target.value)} placeholder="Merchant haulage if blank" className={bkInput} />
+            </BF>
+            <BF label="Port of loading *">
+              <select value={pol} onChange={(e) => setPol(e.target.value)} className={bkInput}>
+                {portOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </BF>
+            <BF label="Port of discharge *">
+              <select value={pod} onChange={(e) => setPod(e.target.value)} className={bkInput}>
+                {portOptions.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </BF>
+            <BF label="Est. arrival at POL">
+              <input type="datetime-local" value={etaPol} onChange={(e) => setEtaPol(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Est. departure from POL">
+              <input type="datetime-local" value={etdPol} onChange={(e) => setEtdPol(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Transhipment port 1">
+              <input type="text" value={tr1} onChange={(e) => setTr1(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Connecting vessel 1">
+              <input type="text" value={cv1} onChange={(e) => setCv1(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Transhipment port 2">
+              <input type="text" value={tr2} onChange={(e) => setTr2(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Terminal of discharge">
+              <input type="text" value={terminalPod} onChange={(e) => setTerminalPod(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Est. arrival at POD">
+              <input type="datetime-local" value={etaPod} onChange={(e) => setEtaPod(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Final destination">
+              <input type="text" value={finalDest} onChange={(e) => setFinalDest(e.target.value)} className={bkInput} />
+            </BF>
+          </BkSection>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                IMO Class (if Haz)
-              </label>
-              <select
-                value={imoClass}
-                onChange={(e) => setImoClass(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                <option value="">- Non-Hazardous -</option>
+          <BkSection n={3} title="Equipment & cargo">
+            {service === 'liner' ? (
+              <>
+                <BF label="Cargo">
+                  <select value={cargoMode} onChange={(e) => setCargoMode(e.target.value as 'fcl' | 'lcl')} className={bkInput}>
+                    <option value="fcl">FCL</option>
+                    <option value="lcl">LCL</option>
+                  </select>
+                </BF>
+                {cargoMode === 'fcl' ? (
+                  <>
+                    <BF label="Container">
+                      <select value={containerType} onChange={(e) => setContainerType(e.target.value)} className={bkInput}>
+                        <option value="20GP">20GP</option>
+                        <option value="40GP">40GP</option>
+                        <option value="40HC">40HC</option>
+                      </select>
+                    </BF>
+                    <BF label="Quantity *">
+                      <input type="number" min={1} value={qty} onChange={(e) => setQty(parseInt(e.target.value, 10) || 1)} className={`${bkInput} font-mono`} />
+                    </BF>
+                  </>
+                ) : (
+                  <BF label="Volume (CBM) *">
+                    <input type="number" step="0.1" min={1} value={cbm} onChange={(e) => setCbm(parseFloat(e.target.value) || 1)} className={`${bkInput} font-mono`} />
+                  </BF>
+                )}
+              </>
+            ) : (
+              <>
+                <BF label="Charter type">
+                  <select value={charterType} onChange={(e) => setCharterType(e.target.value as 'voyage' | 'time')} className={bkInput}>
+                    <option value="voyage">Voyage charter</option>
+                    <option value="time">Time charter</option>
+                  </select>
+                </BF>
+                <BF label="Daily rate (USD)">
+                  <input type="number" step="0.01" value={dailyRate} onChange={(e) => setDailyRate(e.target.value)} className={`${bkInput} font-mono`} />
+                </BF>
+                <BF label="Days">
+                  <input type="number" min={1} value={days} onChange={(e) => setDays(parseInt(e.target.value, 10) || 1)} className={`${bkInput} font-mono`} />
+                </BF>
+              </>
+            )}
+            <BF label="Commodity *" wide>
+              <input type="text" value={commodity} onChange={(e) => setCommodity(e.target.value)} placeholder="e.g. Fresh oranges" className={bkInput} />
+            </BF>
+            <BF label="Est. cargo weight per container (KG)">
+              <input type="text" inputMode="decimal" value={estWeight} onChange={(e) => setEstWeight(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="IMO / haz containers">
+              <input type="number" min={0} value={imoHaz} onChange={(e) => setImoHaz(parseInt(e.target.value, 10) || 0)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="IMO class (if haz)" wide>
+              <select value={imoClass} onChange={(e) => setImoClass(e.target.value)} className={bkInput}>
+                <option value="">-</option>
                 {imdgOptions.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
               </select>
-            </div>
+            </BF>
+            <BF label="Reefer containers">
+              <input type="number" min={0} value={reefer} onChange={(e) => setReefer(parseInt(e.target.value, 10) || 0)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Reefer set temp (°C)">
+              <input type="text" inputMode="decimal" value={reeferTemp} onChange={(e) => setReeferTemp(e.target.value)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="S.O.C. containers">
+              <input type="number" min={0} value={soc} onChange={(e) => setSoc(parseInt(e.target.value, 10) || 0)} className={`${bkInput} font-mono`} />
+            </BF>
+            <BF label="Booking remarks" wide>
+              <input type="text" value={notes} onChange={(e) => setNotes(e.target.value)} className={bkInput} />
+            </BF>
+          </BkSection>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Gate-in Terminal / Depot
-              </label>
-              <input
-                type="text"
-                value={gateIn}
-                onChange={(e) => setGateIn(e.target.value)}
-                placeholder="Depot name"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
+          <BkSection n={4} title="Terminal & cut-offs">
+            <BF label="Gate-in terminal / depot" wide>
+              <input type="text" value={gateIn} onChange={(e) => setGateIn(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Depot contact details" wide>
+              <input type="text" value={gateContact} onChange={(e) => setGateContact(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="First receiving (gate-in)">
+              <input type="datetime-local" value={firstReceiving} onChange={(e) => setFirstReceiving(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Cut-off dry">
+              <input type="datetime-local" value={cutoffDry} onChange={(e) => setCutoffDry(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Cut-off reefer">
+              <input type="datetime-local" value={cutoffReefer} onChange={(e) => setCutoffReefer(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Haz / IMO cut-off">
+              <input type="datetime-local" value={hazCutoff} onChange={(e) => setHazCutoff(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="Shipping instructions cut-off">
+              <input type="datetime-local" value={siCutoff} onChange={(e) => setSiCutoff(e.target.value)} className={bkInput} />
+            </BF>
+            <BF label="VGM (SOLAS) cut-off">
+              <input type="datetime-local" value={vgmCutoff} onChange={(e) => setVgmCutoff(e.target.value)} className={bkInput} />
+            </BF>
+          </BkSection>
 
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                Dry Cut-Off (Date / Time)
-              </label>
-              <input
-                type="datetime-local"
-                value={cutoffDry}
-                onChange={(e) => setCutoffDry(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                VGM (SOLAS) Cut-Off
-              </label>
-              <input
-                type="datetime-local"
-                value={vgmCutoff}
-                onChange={(e) => setVgmCutoff(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-          </div>
-
-          {/* Toggle & Extended Shipping Instruction Particulars */}
-          <div>
-            <button
-              type="button"
-              onClick={() => setShowMoreFields((prev) => !prev)}
-              className="text-[11px] font-bold text-[var(--ac)] hover:underline cursor-pointer"
-            >
-              {showMoreFields
-                ? 'Hide Extended Cargo, Shipper & Cut-off Particulars'
-                : '+ Show Extended Cargo, Shipper, HS Code, Weight & Reference Particulars'}
-            </button>
-
-            {showMoreFields && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs mt-3 pt-3 border-t border-[var(--ln)]/60">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Shipper Name
-                  </label>
-                  <input
-                    type="text"
-                    value={shipperName}
-                    onChange={(e) => setShipperName(e.target.value)}
-                    placeholder="Defaults to Customer"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Notify Party
-                  </label>
-                  <input
-                    type="text"
-                    value={notifyParty}
-                    onChange={(e) => setNotifyParty(e.target.value)}
-                    placeholder="Notify party"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Requestor / Contact
-                  </label>
-                  <input
-                    type="text"
-                    value={requestor}
-                    onChange={(e) => setRequestor(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Service Contract / EDI Ref
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={serviceContract}
-                      onChange={(e) => setServiceContract(e.target.value)}
-                      placeholder="SC No."
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                    <input
-                      type="text"
-                      value={ediRef}
-                      onChange={(e) => setEdiRef(e.target.value)}
-                      placeholder="EDI Ref"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Cargo Description
-                  </label>
-                  <input
-                    type="text"
-                    value={cargoDesc}
-                    onChange={(e) => setCargoDesc(e.target.value)}
-                    placeholder="Commodity / Goods"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Packages &amp; HS Code
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={packages}
-                      onChange={(e) => setPackages(e.target.value)}
-                      placeholder="Packages"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                    />
-                    <input
-                      type="text"
-                      value={hsCode}
-                      onChange={(e) => setHsCode(e.target.value)}
-                      placeholder="HS Code"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Gross / Net Weight (KG)
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={grossWeight}
-                      onChange={(e) => setGrossWeight(e.target.value)}
-                      placeholder="Gross KG"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                    <input
-                      type="text"
-                      value={netWeight}
-                      onChange={(e) => setNetWeight(e.target.value)}
-                      placeholder="Net KG"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Origin / Final Destination
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={placeOrigin}
-                      onChange={(e) => setPlaceOrigin(e.target.value)}
-                      placeholder="Place of Origin"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                    />
-                    <input
-                      type="text"
-                      value={finalDest}
-                      onChange={(e) => setFinalDest(e.target.value)}
-                      placeholder="Final Dest"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Customer Ref / PO No.
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="text"
-                      value={customerRef}
-                      onChange={(e) => setCustomerRef(e.target.value)}
-                      placeholder="Cust Ref"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                    <input
-                      type="text"
-                      value={poNo}
-                      onChange={(e) => setPoNo(e.target.value)}
-                      placeholder="PO No."
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Reefer / SOC Count
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <input
-                      type="number"
-                      min={0}
-                      value={reefer}
-                      onChange={(e) => setReefer(parseInt(e.target.value, 10) || 0)}
-                      placeholder="Reefer"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                    <input
-                      type="number"
-                      min={0}
-                      value={soc}
-                      onChange={(e) => setSoc(parseInt(e.target.value, 10) || 0)}
-                      placeholder="SOC"
-                      className="w-full px-2 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    SI Cut-Off
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={siCutoff}
-                    onChange={(e) => setSiCutoff(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
-                    Booking Notes
-                  </label>
-                  <input
-                    type="text"
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Special instructions"
-                    className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                  />
-                </div>
-              </div>
-            )}
+          <div className="text-[11px] text-[var(--mut)]">
+            After the booking is approved, use <strong>Containers &amp; VGM</strong> in the ledger below for the empty release,
+            container numbers, seals, gate-in and VGM.
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-[var(--ln)]">
@@ -1625,7 +1162,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                 <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider">Client &amp; Consignee</th>
                 <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider">Route &amp; Vessel</th>
                 <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider text-right">Freight (USD)</th>
-                <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider text-center">VGM</th>
+                <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider text-center">Containers &amp; VGM</th>
                 <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider text-center">Status</th>
                 <th className="py-2.5 px-3 font-semibold uppercase text-[10px] tracking-wider text-right">Actions</th>
               </tr>
@@ -1636,9 +1173,6 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                   b.service === 'liner'
                     ? calculateLinerFreight(b.cargo_mode, b.container_type, b.qty, b.cbm)
                     : calculateCharterFreight(b.daily_rate, b.days);
-                const totalVgmKg = b.vgm
-                  ? b.vgm.containers.reduce((s, c) => s + (parseFloat(c.vgm_weight_kg) || 0), 0)
-                  : 0;
 
                 return (
                   <tr key={b.id} className="hover:bg-[var(--ln)]/15 transition-colors">
@@ -1683,26 +1217,28 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                       ${freight}
                     </td>
                     <td className="py-3 px-3 text-center">
-                      {b.vgm ? (
-                        <div className="space-y-0.5">
-                          <span
-                            className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                              b.vgm.status === 'verified'
-                                ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
-                                : 'bg-sky-500/15 text-sky-400 border border-sky-500/30'
-                            }`}
-                          >
-                            VGM {b.vgm.status}
-                          </span>
-                          <div className="text-[10px] font-mono text-[var(--mut)]">
-                            {totalVgmKg.toLocaleString()} KG
+                      {(() => {
+                        const pr = containerProgress(b);
+                        if (b.cargo_mode !== 'fcl' && !b.vgm) {
+                          return <span className="text-[10px] text-[var(--mut)]">LCL</span>;
+                        }
+                        return (
+                          <div className="space-y-0.5 text-[10px] leading-tight">
+                            <div className="font-semibold text-[var(--ink)]">
+                              {pr.numbered}/{pr.booked} ctr · {pr.gatedIn} in · {pr.loaded} loaded
+                            </div>
+                            <span
+                              className={`inline-block px-2 py-0.5 rounded-full font-bold uppercase ${
+                                pr.vgmDone
+                                  ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
+                                  : 'bg-[var(--bg)] text-[var(--mut)] border border-[var(--ln)]'
+                              }`}
+                            >
+                              {pr.vgmDone ? `VGM ${pr.vgmKg.toLocaleString()} KG` : 'VGM pending'}
+                            </span>
                           </div>
-                        </div>
-                      ) : (
-                        <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[var(--bg)] text-[var(--mut)] border border-[var(--ln)]">
-                          Pending VGM
-                        </span>
-                      )}
+                        );
+                      })()}
                     </td>
                     <td className="py-3 px-3 text-center">
                       <span
@@ -1722,12 +1258,12 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                         {/* VGM Form */}
                         {b.status !== 'cancelled' && (
                           <button
-                            onClick={() => openVgmModal(b)}
+                            onClick={() => setContainersBooking(b)}
                             className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--ac2)]/50 text-[var(--ac2)] hover:bg-[var(--ac2)]/10 text-[11px] font-bold cursor-pointer"
-                            title="Submit or update Client VGM data"
+                            title="Empty release, container numbers, seals and VGM"
                           >
                             <Scale className="w-3.5 h-3.5" />
-                            <span>VGM Form</span>
+                            <span>Containers &amp; VGM</span>
                           </button>
                         )}
 
@@ -1814,7 +1350,7 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
               {filteredBookings.length === 0 && (
                 <tr>
                   <td colSpan={8} className="py-6 text-center text-xs text-[var(--mut)] italic">
-                    No bookings found in this branch scope. Upload an SI/Declaration .docx or create a booking above.
+                    No bookings found in this branch scope. Create a booking above.
                   </td>
                 </tr>
               )}
@@ -1823,255 +1359,15 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         </div>
       </div>
 
-      {/* VGM Data Collection Modal */}
-      {vgmModalBooking && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <form
-            onSubmit={handleSaveVgm}
-            className="w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-2xl space-y-4"
-          >
-            <div className="flex items-center justify-between border-b border-[var(--ln)] pb-3">
-              <div>
-                <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-                  <Scale className="w-5 h-5 text-[var(--ac)]" />
-                  Client VGM (SOLAS Verified Gross Mass) Data Form — {vgmModalBooking.no}
-                </h3>
-                <p className="text-[11px] text-[var(--mut)] m-0 mt-0.5">
-                  Client: {vgmModalBooking.customer} &bull; Vessel: {vgmModalBooking.vessel} / {vgmModalBooking.voyage_no}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setVgmModalBooking(null)}
-                className="p-1.5 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-              <label className="font-semibold text-[var(--mut)]">
-                SOLAS Weighing Method
-                <select
-                  value={vgmMethod}
-                  onChange={(e) => setVgmMethod(e.target.value as 'method_1' | 'method_2')}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  <option value="method_2">Method 2 (Cargo + Dunnage + Tare)</option>
-                  <option value="method_1">Method 1 (Certified Weighbridge)</option>
-                </select>
-              </label>
-
-              <label className="font-semibold text-[var(--mut)]">
-                Authorized Signatory (Client) *
-                <input
-                  type="text"
-                  value={vgmAuthPerson}
-                  onChange={(e) => setVgmAuthPerson(e.target.value)}
-                  required
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="font-semibold text-[var(--mut)]">
-                Declaration Date
-                <input
-                  type="date"
-                  value={vgmDate}
-                  onChange={(e) => setVgmDate(e.target.value)}
-                  required
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-
-              <label className="font-semibold text-[var(--mut)]">
-                Verification Status
-                <select
-                  value={vgmStatus}
-                  onChange={(e) => setVgmStatus(e.target.value as 'submitted' | 'verified')}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                >
-                  <option value="submitted">Submitted by Client</option>
-                  <option value="verified">Verified at Terminal</option>
-                </select>
-              </label>
-            </div>
-
-            {/* Container Rows */}
-            <div className="space-y-2 pt-2 border-t border-[var(--ln)]">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wider text-[var(--mut)]">
-                  Container Weight Particulars ({vgmContainers.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={addVgmRow}
-                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ln)] text-xs font-semibold cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" /> Add Container Row
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                      <th className="py-2 px-2">Container No. *</th>
-                      <th className="py-2 px-2">Type</th>
-                      <th className="py-2 px-2">Seal No.</th>
-                      <th className="py-2 px-2 text-right">Cargo (KG)</th>
-                      <th className="py-2 px-2 text-right">Tare (KG)</th>
-                      <th className="py-2 px-2 text-right">VGM Weight (KG) *</th>
-                      <th className="py-2 px-2">Ticket / Cert No.</th>
-                      <th className="py-2 px-1"></th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--ln)]">
-                    {vgmContainers.map((row, idx) => (
-                      <tr key={row.id}>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="text"
-                            placeholder="MSKU1234567"
-                            value={row.container_no}
-                            onChange={(e) => updateVgmRow(idx, 'container_no', e.target.value)}
-                            required
-                            className="w-full min-w-[115px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)] font-mono uppercase"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <select
-                            value={row.container_type}
-                            onChange={(e) => updateVgmRow(idx, 'container_type', e.target.value)}
-                            className="px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)]"
-                          >
-                            <option value="20GP">20GP</option>
-                            <option value="40GP">40GP</option>
-                            <option value="40HC">40HC</option>
-                          </select>
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="text"
-                            placeholder="SL-9901"
-                            value={row.seal_no || ''}
-                            onChange={(e) => updateVgmRow(idx, 'seal_no', e.target.value)}
-                            className="w-full min-w-[85px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)] font-mono"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={row.cargo_weight_kg}
-                            onChange={(e) => updateVgmRow(idx, 'cargo_weight_kg', e.target.value)}
-                            className="w-full min-w-[85px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)] font-mono text-right"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={row.tare_weight_kg}
-                            onChange={(e) => updateVgmRow(idx, 'tare_weight_kg', e.target.value)}
-                            className="w-full min-w-[75px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)] font-mono text-right"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={row.vgm_weight_kg}
-                            onChange={(e) => updateVgmRow(idx, 'vgm_weight_kg', e.target.value)}
-                            required
-                            className="w-full min-w-[90px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--bg)] font-mono font-bold text-right text-[var(--ac)]"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1">
-                          <input
-                            type="text"
-                            placeholder="WB-001"
-                            value={row.weighbridge_ticket || ''}
-                            onChange={(e) => updateVgmRow(idx, 'weighbridge_ticket', e.target.value)}
-                            className="w-full min-w-[90px] px-2 py-1 rounded border border-[var(--ln)] bg-[var(--sf)] font-mono"
-                          />
-                        </td>
-                        <td className="py-1.5 px-1 text-right">
-                          <button
-                            type="button"
-                            disabled={vgmContainers.length === 1}
-                            onClick={() => removeVgmRow(idx)}
-                            className="p-1 text-red-400 disabled:opacity-30 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <label className="font-semibold text-[var(--mut)]">
-                Authorized Title / Role
-                <input
-                  type="text"
-                  value={vgmAuthTitle}
-                  onChange={(e) => setVgmAuthTitle(e.target.value)}
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-              <label className="font-semibold text-[var(--mut)]">
-                VGM Remarks / Terminal Notes
-                <input
-                  type="text"
-                  value={vgmNotes}
-                  onChange={(e) => setVgmNotes(e.target.value)}
-                  placeholder="Optional calibration or terminal notes"
-                  className="w-full mt-1 px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-                />
-              </label>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--ln)]">
-              <div className="text-xs text-[var(--mut)]">
-                Total Declared VGM:{' '}
-                <strong className="font-mono text-sm text-[var(--ac)]">
-                  {vgmContainers
-                    .reduce((s, c) => s + (parseFloat(c.vgm_weight_kg) || 0), 0)
-                    .toLocaleString()}{' '}
-                  KG
-                </strong>
-              </div>
-              <div className="flex gap-2">
-                {vgmModalBooking.vgm && onPrintVgm && (
-                  <button
-                    type="button"
-                    onClick={() => onPrintVgm(vgmModalBooking)}
-                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" /> Print VGM Certificate
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setVgmModalBooking(null)}
-                  className="px-4 py-2 rounded-xl text-xs border border-[var(--ln)] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-md cursor-pointer"
-                >
-                  Save VGM Submission
-                </button>
-              </div>
-            </div>
-          </form>
-        </div>
+      {containersBooking && (
+        <BookingContainersModal
+          booking={containersBooking}
+          db={db}
+          user={user}
+          onClose={() => setContainersBooking(null)}
+          onSaveDb={onSaveDb}
+          onNotify={onNotify}
+        />
       )}
     </div>
   );
