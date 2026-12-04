@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { ShipERPDatabase, User, BillOfLading } from '../types/erp';
-import { Printer, ShieldAlert, FileSpreadsheet, Lock, Unlock, CheckCircle2, ChevronDown, ChevronRight, BarChart3 } from 'lucide-react';
+import { Printer, Copy, Check, ShieldAlert, FileSpreadsheet, Lock, Unlock, CheckCircle2, ChevronDown, ChevronRight, BarChart3 } from 'lucide-react';
 import { ManifestDoc } from '../components/documents/AdditionalDocs';
 import { logAudit, nowIso } from '../services/db';
 import {
@@ -11,7 +11,6 @@ import {
   summariseManifest,
   containerNumbers,
 } from '../utils/manifest';
-import { Printer, Copy, Check, ShieldAlert, FileSpreadsheet } from 'lucide-react';
 import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
 
 interface ManifestViewProps {
