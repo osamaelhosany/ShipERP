@@ -144,7 +144,12 @@ export function ensureLedger(db: ShipERPDatabase): ShipERPDatabase {
       ? { ...a, type: normalizeAccountType(a.type, a) }
       : a
   );
-  if (!db.journals) db.journals = [];
+  if (!db.journals) {
+    // First run: documents created before the ledger are posted only when backfilled.
+    db.journals = [];
+    db.invoices = (db.invoices || []).map((i) => ({ ...i, legacy_gl: true }));
+    db.bills = (db.bills || []).map((b) => ({ ...b, legacy_gl: true }));
+  }
   const now = new Date().toISOString();
   for (const def of SYSTEM_ACCOUNTS) {
     if (db.acct.some((a) => a.sys === def.key)) continue;
@@ -233,6 +238,7 @@ export interface EntryInput {
   ref_id?: string;
   branch_id?: string;
   no?: string;
+  sig?: string;
   lines: LineInput[];
 }
 
@@ -347,6 +353,7 @@ export function postEntry(db: ShipERPDatabase, input: EntryInput, user: string):
   if (input.source_no) entry.source_no = input.source_no;
   if (input.ref_id) entry.ref_id = input.ref_id;
   if (input.branch_id) entry.branch_id = input.branch_id;
+  if (input.sig) entry.sig = input.sig;
   next.journals = [entry, ...(db.journals || [])];
   const total = lines.reduce((s, l) => s + toMinor(l.debit), 0);
   audit(next, `ledger.${input.source}`, `${entry.no} ${input.memo} (${fromMinor(total)} ${BASE_CCY})`, user);

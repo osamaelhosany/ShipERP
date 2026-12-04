@@ -44,6 +44,8 @@ export type ViewKey =
   | 'storage'
   | 'fees'
   | 'invoices'
+  | 'receipts'
+  | 'arreports'
   | 'bills'
   | 'stmt'
   | 'agstmt'
@@ -120,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Keep active department open automatically
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
+    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'bills', 'rates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
@@ -160,8 +162,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'accounting', label: 'Chart of accounts', icon: <Landmark className="w-4 h-4" />, section: 'General ledger' },
         { key: 'clients', label: 'Clients & agents', icon: <Users className="w-4 h-4" />, section: 'Clients & agents' },
         { key: 'invoices', label: 'Invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
+        { key: 'receipts', label: 'Receipts, debit & credit notes', icon: <Coins className="w-4 h-4" /> },
         { key: 'stmt', label: 'Client statements', icon: <FileText className="w-4 h-4" /> },
         { key: 'agstmt', label: 'Agent statements', icon: <FileText className="w-4 h-4" /> },
+        { key: 'arreports', label: 'Client & agent reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" />, section: 'Vendors' },
         { key: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
         { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" />, section: 'Settings & reports' },

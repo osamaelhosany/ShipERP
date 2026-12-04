@@ -4,7 +4,7 @@ import { logAudit, uid, nowIso } from '../services/db';
 import { toMinor, fromMinor } from '../utils/calculations';
 import { isMoneyAccount, normalizeAccountType, accountTypeMeta, ACCOUNT_TYPES } from '../utils/ledger';
 import { ChartOfAccountsPanel, JournalPanel, TrialBalancePanel } from './LedgerPanels';
-import { BookOpen, CheckCircle2, FileText, Layers, Scale, Lock, CheckSquare, Square } from 'lucide-react';
+import { BookOpen, CheckCircle2, Layers, Scale, Lock, CheckSquare, Square } from 'lucide-react';
 
 interface AccountingViewProps {
   db: ShipERPDatabase;
@@ -19,7 +19,7 @@ export const ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPES;
 export { normalizeAccountType };
 export const getAccountTypeMeta = accountTypeMeta;
 
-type Tab = 'coa' | 'journal' | 'trial' | 'reconciliation' | 'aging';
+type Tab = 'coa' | 'journal' | 'trial' | 'reconciliation';
 
 export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
   const [activeTab, setActiveTab] = useState<Tab>('coa');
@@ -68,15 +68,12 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
     if (onNotify) onNotify(`Reconciliation locked successfully for ${targetReconAccount?.name}!`);
   };
 
-  const unpaidInvoices = db.invoices.filter((i) => i.status === 'unpaid');
-  const nowMs = Date.now();
 
   const tabs: Array<{ key: Tab; label: string; icon: React.ReactNode }> = [
     { key: 'coa', label: `Chart of accounts (${accounts.length})`, icon: <Layers className="w-4 h-4" /> },
     { key: 'journal', label: `Journal entries (${(db.journals || []).length})`, icon: <BookOpen className="w-4 h-4" /> },
     { key: 'trial', label: 'Trial balance', icon: <Scale className="w-4 h-4" /> },
     { key: 'reconciliation', label: 'Bank & cash reconciliation', icon: <CheckCircle2 className="w-4 h-4" /> },
-    { key: 'aging', label: 'Receivables aging', icon: <FileText className="w-4 h-4" /> },
   ];
   const panelProps = { db, user, selectedBranch, onSaveDb, onNotify };
 
@@ -251,70 +248,6 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
         </div>
       )}
 
-      {/* 4. RECEIVABLES AGING TAB */}
-      {activeTab === 'aging' && (
-        <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
-          <h3 className="text-base font-bold text-[var(--ink)]">Accounts Receivable Aging Summary</h3>
-          <p className="text-xs text-[var(--mut)]">
-            Distribution of unpaid freight invoices across maturation brackets.
-          </p>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                  <th className="py-2 px-3">Client Name</th>
-                  <th className="py-2 px-3 text-right">Current (0-30d)</th>
-                  <th className="py-2 px-3 text-right">31 - 60 Days</th>
-                  <th className="py-2 px-3 text-right">61 - 90 Days</th>
-                  <th className="py-2 px-3 text-right">90+ Days</th>
-                  <th className="py-2 px-3 text-right">Total Outstanding</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--ln)]">
-                {unpaidInvoices.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="p-4 text-center text-[var(--mut)]">
-                      All invoices are fully settled. Zero outstanding receivables!
-                    </td>
-                  </tr>
-                ) : (
-                  Array.from(new Set(unpaidInvoices.map((i) => i.customer))).map((cust) => {
-                    const custInvs = unpaidInvoices.filter((i) => i.customer === cust);
-                    let b0 = 0;
-                    let b31 = 0;
-                    let b61 = 0;
-                    let b90 = 0;
-                    custInvs.forEach((inv) => {
-                      const days = Math.floor(
-                        (nowMs - new Date(inv.created_at).getTime()) / 86400000
-                      );
-                      const amt = toMinor(inv.amount);
-                      if (days <= 30) b0 += amt;
-                      else if (days <= 60) b31 += amt;
-                      else if (days <= 90) b61 += amt;
-                      else b90 += amt;
-                    });
-                    const total = b0 + b31 + b61 + b90;
-                    return (
-                      <tr key={cust}>
-                        <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{cust}</td>
-                        <td className="py-2.5 px-3 text-right font-mono">${fromMinor(b0)}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[var(--ac2)]">${fromMinor(b31)}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[var(--ac2)]">${fromMinor(b61)}</td>
-                        <td className="py-2.5 px-3 text-right font-mono text-[var(--rd)]">${fromMinor(b90)}</td>
-                        <td className="py-2.5 px-3 text-right font-mono font-bold text-[var(--ink)]">
-                          ${fromMinor(total)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
     </div>
   );
 };

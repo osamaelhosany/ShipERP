@@ -39,6 +39,8 @@ import { pendingGateCount } from './utils/nafeza';
 import { InvoicesView } from './views/InvoicesView';
 import { BillsView } from './views/BillsView';
 import { StatementsView } from './views/StatementsView';
+import { ReceivablesView, ArReportsView } from './views/ReceivablesView';
+import { syncInvoices } from './utils/receivables';
 import { AccountingView } from './views/AccountingView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
@@ -73,6 +75,8 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   clients: 'ACCOUNTING — CLIENTS & AGENTS',
   accounting: 'ACCOUNTING — CHART OF ACCOUNTS & GENERAL LEDGER',
   invoices: 'ACCOUNTING — INVOICES',
+  receipts: 'ACCOUNTING — RECEIPTS, DEBIT & CREDIT NOTES',
+  arreports: 'ACCOUNTING — CLIENT & AGENT REPORTS',
   bills: 'ACCOUNTING — BILLS & PAYMENTS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
   taxreports: 'ACCOUNTING — TAX REPORTS',
@@ -143,8 +147,11 @@ export default function App() {
   };
 
   const handleSaveDb = (newDb: ShipERPDatabase) => {
-    setDb(newDb);
-    saveDatabase(newDb);
+    // Keep the general ledger in step with invoices (post / re-post / reverse, paid status).
+    const synced = syncInvoices(newDb, currentUser?.email || 'system');
+    if (synced.errors.length) notify(`Not posted to the ledger: ${synced.errors.join('; ')}`);
+    setDb(synced.db);
+    saveDatabase(synced.db);
   };
 
   const handleThemeChange = (themeKey: string) => {
@@ -497,7 +504,16 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onPrintInvoice={handlePrintInvoice}
+              onNotify={notify}
             />
+          )}
+
+          {currentView === 'receipts' && (
+            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {currentView === 'arreports' && (
+            <ArReportsView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
           )}
 
           {currentView === 'bills' && (

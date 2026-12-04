@@ -353,6 +353,63 @@ export interface Invoice extends BaseEntity {
   lines?: InvoiceLine[];
   subtotal?: string;
   tax?: string;
+  /** Created before the general ledger existed: not posted until backfilled. */
+  legacy_gl?: boolean;
+}
+
+/** A receipt or payment allocation against an open document. */
+export interface Allocation {
+  doc_id: string;
+  doc_kind: 'invoice' | 'debit_note' | 'bill';
+  /** Amount in the document currency. */
+  amount: string;
+}
+
+/** Money received from a client or agent into a bank account or cash box. */
+export interface Receipt extends BaseEntity {
+  no: string;
+  date: string;
+  party_kind: 'client' | 'agent';
+  party_id: string;
+  party_name: string;
+  /** Bank / cash account (or cheques under collection) receiving the money. */
+  acct: string;
+  /** Currency of the receiving account. */
+  currency: string;
+  amount: string;
+  rate: string;
+  method?: 'cash' | 'transfer' | 'cheque';
+  cheque_id?: string;
+  allocations: Allocation[];
+  notes?: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
+}
+
+/** Debit or credit note issued to a client or agent. */
+export interface ArNote extends BaseEntity {
+  no: string;
+  kind: 'debit' | 'credit';
+  date: string;
+  party_kind: 'client' | 'agent';
+  party_id: string;
+  party_name: string;
+  /** Original invoice the note adjusts (credit notes reduce its open balance). */
+  invoice_id?: string;
+  ref_id?: string;
+  currency: string;
+  rate: string;
+  lines: InvoiceLine[];
+  taxable?: boolean;
+  tax_rate?: string;
+  subtotal: string;
+  tax: string;
+  amount: string;
+  reason: string;
+  journal_id?: string;
+  status: 'posted' | 'void';
+  void_reason?: string;
 }
 
 export interface CostRecord extends BaseEntity {
@@ -630,6 +687,8 @@ export interface JournalEntry extends BaseEntity {
   reversal_of?: string;
   reversed_by?: string;
   reverse_reason?: string;
+  /** Snapshot of the source document's posted values; a change triggers re-posting. */
+  sig?: string;
   lines: JournalLine[];
 }
 
@@ -661,6 +720,8 @@ export interface VendorBill extends BaseEntity {
   paid_on?: string;
   paid_account_id?: string;
   notes?: string;
+  /** Created before the general ledger existed: not posted until backfilled. */
+  legacy_gl?: boolean;
 }
 
 export interface JournalTransaction extends BaseEntity {
@@ -938,6 +999,8 @@ export interface ShipERPDatabase {
   txns?: JournalTransaction[];
   /** Double-entry general ledger. */
   journals?: JournalEntry[];
+  receipts?: Receipt[];
+  arnotes?: ArNote[];
   recs?: ReconciliationHistory[];
   cmoves?: ContainerMove[];
   audits?: ContainerAuditRecord[];
