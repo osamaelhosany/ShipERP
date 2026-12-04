@@ -20,6 +20,7 @@ import {
   VendorBill,
 } from '../types/erp';
 import { calculateLinerFreight, calculateCharterFreight } from '../utils/calculations';
+import { defaultsForBooking } from '../utils/ucr';
 
 export const KEY = 'shiperp.v1';
 
@@ -177,7 +178,8 @@ export function createNewReference(
 export function createNewUcr(
   db: ShipERPDatabase,
   booking: Booking,
-  userEmail = 'system'
+  userEmail = 'system',
+  customs?: { customs_ucr?: string; exporter_tax?: string }
 ): UcrItem {
   db.ucrs = db.ucrs || [];
   const ucr: UcrItem = {
@@ -191,6 +193,12 @@ export function createNewUcr(
     shipper: booking.shipper_name || booking.customer,
     consignee: booking.consignee,
     branch_id: booking.branch_id,
+    booking_id: booking.id,
+    ...defaultsForBooking(booking),
+    stage: 'registered',
+    ...(customs?.customs_ucr ? { customs_ucr: customs.customs_ucr.trim() } : {}),
+    ...(customs?.exporter_tax ? { exporter_tax: customs.exporter_tax.trim() } : {}),
+    events: [{ id: uid(), at: nowIso(), user: userEmail, stage: 'registered', note: `Created with booking ${booking.no || ''}`.trim() }],
     created_at: nowIso(),
     created_by: userEmail,
   };
@@ -661,7 +669,10 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     created_by: adminUser.email,
   };
 
-  initialBooking.ucr_id = createNewUcr(db, initialBooking, adminUser.email).id;
+  initialBooking.ucr_id = createNewUcr(db, initialBooking, adminUser.email, {
+    customs_ucr: '2026100045678912345',
+    exporter_tax: '204518736',
+  }).id;
   db.bookings.push(initialBooking);
 
   // Link invoice

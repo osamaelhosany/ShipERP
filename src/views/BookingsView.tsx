@@ -24,6 +24,8 @@ import {
 import { BookingContainersModal, containerProgress } from '../components/BookingContainersModal';
 import { MasterSelect, QuickAddButton } from '../components/MasterForm';
 import { masterOptions } from '../utils/masterData';
+import { isEgyptPort } from '../utils/nafeza';
+import { validateEgyptUcr, validateEgyptTaxId } from '../utils/ucr';
 import {
   calculateLinerFreight,
   calculateCharterFreight,
@@ -154,6 +156,9 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   const [days, setDays] = useState(10);
   const [refId, setRefId] = useState('');
   const [ucrId, setUcrId] = useState('');
+  // Nafeza export UCR + exporter tax ID are stored on the UCR record, captured here at booking (carrier practice)
+  const [ucrCustoms, setUcrCustoms] = useState('');
+  const [exporterTax, setExporterTax] = useState('');
   const [agentId, setAgentId] = useState('');
   const [gateIn, setGateIn] = useState('Alexandria Container Terminal Yard 3');
   const [gateContact, setGateContact] = useState('+20 3 487 2200');
@@ -189,6 +194,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
       setBranchId(fields.branch_id);
     }
     if (fields.customer) setCustomer(fields.customer);
+    if (fields.ucr_no) setUcrCustoms(fields.ucr_no.replace(/\s/g, ''));
+    if (fields.shipper_tax_id) setExporterTax(fields.shipper_tax_id.trim());
     if (fields.shipper_name) setShipperName(fields.shipper_name);
     if (fields.consignee) setConsignee(fields.consignee);
     if (fields.notify_party) setNotifyParty(fields.notify_party);
@@ -292,6 +299,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setDailyRate('12000.00');
     setRefId('');
     setUcrId('');
+    setUcrCustoms('');
+    setExporterTax('');
     setAgentId('');
     setImoHaz(0);
     setImoClass('');
@@ -349,6 +358,11 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     setDays(b.days);
     setRefId(b.ref_id || '');
     setUcrId(b.ucr_id || '');
+    {
+      const u = (db.ucrs || []).find((x) => x.id === b.ucr_id);
+      setUcrCustoms(u?.customs_ucr || '');
+      setExporterTax(u?.exporter_tax || '');
+    }
     setAgentId(b.agent_id || '');
     setGateIn(b.gate_in || '');
     setGateContact(b.gate_contact || '');
@@ -479,6 +493,8 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
     if (service === 'liner' && cargoMode === 'fcl' && (imoHaz > qty || reefer > qty || soc > qty)) {
       problems.push('Haz / reefer / SOC counts cannot exceed the container quantity');
     }
+    if (isEgyptPort(pol) && ucrCustoms.trim() && validateEgyptUcr(ucrCustoms)) problems.push(validateEgyptUcr(ucrCustoms) as string);
+    if (isEgyptPort(pol) && exporterTax.trim() && validateEgyptTaxId(exporterTax)) problems.push(validateEgyptTaxId(exporterTax) as string);
     if (etaPol && etdPol && etdPol < etaPol) problems.push('Departure from POL cannot be before arrival at POL');
     if (etdPol && etaPod && etaPod < etdPol) problems.push('Arrival at POD cannot be before departure from POL');
     if (problems.length) {
@@ -567,6 +583,13 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         };
 
         newDb.bookings[idx] = updated;
+        if (updated.ucr_id) {
+          newDb.ucrs = (newDb.ucrs || []).map((u) =>
+            u.id === updated.ucr_id
+              ? { ...u, customs_ucr: ucrCustoms.trim() || u.customs_ucr, exporter_tax: exporterTax.trim() || u.exporter_tax }
+              : u
+          );
+        }
 
         newDb.bls = newDb.bls.map((l) => {
           if (l.booking_id === updated.id) {
@@ -701,7 +724,17 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         created_by: user.email,
       };
 
-      newBooking.ucr_id = ucrId || createNewUcr(newDb, newBooking, user.email).id;
+      const customs = { customs_ucr: ucrCustoms.trim(), exporter_tax: exporterTax.trim() };
+      if (ucrId) {
+        newBooking.ucr_id = ucrId;
+        newDb.ucrs = (newDb.ucrs || []).map((u) =>
+          u.id === ucrId
+            ? { ...u, booking_id: u.booking_id || newBooking.id, customs_ucr: customs.customs_ucr || u.customs_ucr, exporter_tax: customs.exporter_tax || u.exporter_tax }
+            : u
+        );
+      } else {
+        newBooking.ucr_id = createNewUcr(newDb, newBooking, user.email, customs).id;
+      }
       newDb.bookings.unshift(newBooking);
       logAudit(newDb, 'booking.created', newNo, user.email);
 
@@ -919,10 +952,28 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
                   .filter((u) => !u.closed || u.id === ucrId)
                   .map((u) => (
                     <option key={u.id} value={u.id}>
-                      {u.no}
+                      {u.no}{u.customs_ucr ? ` · ${u.customs_ucr}` : ''}
                     </option>
                   ))}
               </select>
+            </BF>
+            <BF label={isEgyptPort(pol) ? 'Nafeza export UCR (19 digits, required)' : 'Customs UCR (if known)'}>
+              <input
+                type="text"
+                value={ucrCustoms}
+                maxLength={isEgyptPort(pol) ? 19 : 35}
+                onChange={(e) => setUcrCustoms(e.target.value.toUpperCase().replace(/\s/g, ''))}
+                className={`${bkInput} font-mono`}
+              />
+              {isEgyptPort(pol) && ucrCustoms && validateEgyptUcr(ucrCustoms) && (
+                <div className="text-[10px] text-red-500 mt-0.5">{validateEgyptUcr(ucrCustoms)}</div>
+              )}
+            </BF>
+            <BF label={isEgyptPort(pol) ? 'Exporter tax ID (9 digits, required)' : 'Exporter tax ID'}>
+              <input type="text" value={exporterTax} onChange={(e) => setExporterTax(e.target.value.trim())} className={`${bkInput} font-mono`} />
+              {isEgyptPort(pol) && exporterTax && validateEgyptTaxId(exporterTax) && (
+                <div className="text-[10px] text-red-500 mt-0.5">{validateEgyptTaxId(exporterTax)}</div>
+              )}
             </BF>
             <BF label="Service contract ref.">
               <input type="text" value={serviceContract} onChange={(e) => setServiceContract(e.target.value)} className={`${bkInput} font-mono`} />
