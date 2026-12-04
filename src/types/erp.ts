@@ -124,6 +124,18 @@ export interface VgmSubmission {
   submitted_by?: string;
 }
 
+export interface SiContainerLine {
+  id: string;
+  container_no: string;
+  container_type: string;
+  seal_no: string;
+  packages: string;
+  package_kind: string;
+  cargo_weight_kg: string;
+  tare_weight_kg: string;
+  cbm: string;
+}
+
 export interface ShippingInstructionDoc extends BaseEntity {
   no: string;
   doc_type: 'shipping_instruction' | 'shipping_declaration';
@@ -171,7 +183,54 @@ export interface ShippingInstructionDoc extends BaseEntity {
   vgm_cutoff?: string;
   notes?: string;
   booking_id?: string;
-  status: 'draft' | 'used';
+  status: 'draft' | 'complete' | 'used';
+  // Full export shipment data set (all optional for backward compatibility)
+  shipper_address?: string;
+  shipper_tax_id?: string;
+  shipper_exporter_reg?: string;
+  shipper_contact?: string;
+  consignee_address?: string;
+  consignee_tax_id?: string;
+  consignee_contact?: string;
+  notify_address?: string;
+  notify_contact?: string;
+  customs_broker?: string;
+  transshipment_port?: string;
+  etd?: string;
+  incoterms?: string;
+  bl_type?: string;
+  bl_originals?: string;
+  bl_copies?: string;
+  bl_issue_place?: string;
+  package_kind?: string;
+  cargo_value?: string;
+  cargo_currency?: string;
+  invoice_no?: string;
+  invoice_date?: string;
+  customs_decl_no?: string;
+  customs_decl_date?: string;
+  export_license_no?: string;
+  cert_origin_no?: string;
+  acid_no?: string;
+  ucr_no?: string;
+  temperature?: string;
+  ventilation?: string;
+  humidity?: string;
+  proper_shipping_name?: string;
+  ems_no?: string;
+  marine_pollutant?: string;
+  dg_emergency_contact?: string;
+  vgm_method?: string;
+  vgm_responsible?: string;
+  declarant_name?: string;
+  declarant_title?: string;
+  declaration_place?: string;
+  declaration_date?: string;
+  declaration_confirmed?: boolean;
+  containers?: SiContainerLine[];
+  source_kind?: 'manual' | 'pdf' | 'docx';
+  source_file?: string;
+  updated_at?: string;
 }
 
 export interface BillOfLading extends BaseEntity {
