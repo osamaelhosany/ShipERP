@@ -92,6 +92,46 @@ export function bookingToSi(b: Booking): SiData {
   };
 }
 
+/** Containers, seals and weights already recorded on the booking (Containers & VGM). */
+export function bookingContainers(b: Booking): SiContainerLine[] {
+  return (b.vgm?.containers || [])
+    .filter((c) => c.container_no)
+    .map((c) => ({
+      id: uid(),
+      container_no: c.container_no,
+      container_type: c.container_type,
+      seal_no: c.seal_no || '',
+      packages: '',
+      package_kind: '',
+      cargo_weight_kg: c.cargo_weight_kg || '',
+      tare_weight_kg: c.tare_weight_kg || '',
+      cbm: '',
+    }));
+}
+
+/** Documentation defaults taken from the booking when the SI field is still empty. */
+function bookingDefaults(b: Booking, f: SiData): SiData {
+  const hasLines = (f.containers || []).some((c) => c.container_no || c.seal_no || c.cargo_weight_kg);
+  const fromBooking = bookingContainers(b);
+  return {
+    shipper_name: f.shipper_name || b.shipper_name || b.customer,
+    consignee: f.consignee || b.consignee,
+    notify_party: f.notify_party || b.notify_party,
+    cargo_desc: f.cargo_desc || b.commodity,
+    imo_class: f.imo_class || b.imo_class,
+    temperature: f.temperature || b.reefer_temp,
+    vgm_method: b.vgm?.method || f.vgm_method,
+    vgm_responsible: f.vgm_responsible || b.vgm?.authorized_person,
+    containers: hasLines
+      ? f.containers
+      : fromBooking.length
+      ? fromBooking
+      : Array.from({ length: b.cargo_mode === 'fcl' ? Math.max(1, b.qty || 1) : 1 }, () =>
+          emptyContainer(uid(), b.container_type || '40HC')
+        ),
+  };
+}
+
 const fmtDt = (v?: string) => (v ? v.replace('T', ' ').slice(0, 16) : '');
 
 export function bookingSummaryRows(d: SiData): Array<[string, string]> {
@@ -166,21 +206,8 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     const b = bookingOptions.find((x) => x.id === id);
     setForm((f) => {
       if (!b) return { ...f, booking_id: undefined, booking_no: '' };
-      return {
-        ...f,
-        ...bookingToSi(b),
-        // Parties default from the booking but stay editable for the B/L
-        shipper_name: f.shipper_name || b.shipper_name || b.customer,
-        consignee: f.consignee || b.consignee,
-        notify_party: f.notify_party || b.notify_party,
-        imo_class: f.imo_class || b.imo_class,
-        containers:
-          (f.containers || []).some((c) => c.container_no || c.seal_no || c.cargo_weight_kg)
-            ? f.containers
-            : Array.from({ length: b.cargo_mode === 'fcl' ? Math.max(1, b.qty || 1) : 1 }, () =>
-                emptyContainer(uid(), b.container_type || '40HC')
-              ),
-      };
+      // Parties, cargo and containers default from the booking but stay editable for the B/L
+      return { ...f, ...bookingToSi(b), ...bookingDefaults(b, f) };
     });
   };
   const validation = useMemo(() => validateSi(form), [form]);
@@ -421,7 +448,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
           source_kind: kind,
           source_file: file.name,
         };
-        if (linked) return { ...merged, ...bookingToSi(linked) };
+        if (linked) return { ...merged, ...bookingToSi(linked), ...bookingDefaults(linked, merged) };
         // Unknown booking number: keep what was typed so the user can see it, but unlink
         return bkNo ? { ...merged, booking_id: undefined } : merged;
       });

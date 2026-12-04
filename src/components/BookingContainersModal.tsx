@@ -1,0 +1,490 @@
+/**
+ * Post-booking container control: empty release / pick-up, container numbers,
+ * seals, gate-in / loading status and SOLAS VGM, per container.
+ */
+import React, { useMemo, useState } from 'react';
+import { CheckCircle2, Plus, Scale, X } from 'lucide-react';
+import {
+  Booking,
+  ContainerStage,
+  EmptyRelease,
+  ShipERPDatabase,
+  User,
+  VgmContainerEntry,
+  VgmSubmission,
+} from '../types/erp';
+import { logAudit, nowIso, uid } from '../services/db';
+import { checkContainerNo, CONTAINER_TYPES } from '../utils/siFields';
+
+interface Props {
+  booking: Booking;
+  db: ShipERPDatabase;
+  user: User;
+  onClose: () => void;
+  onSaveDb: (db: ShipERPDatabase) => void;
+  onNotify?: (msg: string) => void;
+}
+
+export const STAGES: Array<{ value: ContainerStage; label: string }> = [
+  { value: 'released', label: 'Empty released' },
+  { value: 'picked_up', label: 'Empty picked up' },
+  { value: 'gated_in', label: 'Full gated-in' },
+  { value: 'loaded', label: 'Loaded on board' },
+];
+const stageRank = (s?: ContainerStage) => Math.max(0, STAGES.findIndex((x) => x.value === (s || 'released')));
+
+const DEFAULT_TARE: Record<string, string> = {
+  '20GP': '2200',
+  '40GP': '3750',
+  '40HC': '3900',
+  '45HC': '4800',
+  '20RF': '3000',
+  '40RH': '4800',
+};
+
+const n = (v?: string) => {
+  const x = parseFloat(String(v ?? '').replace(/,/g, ''));
+  return Number.isFinite(x) ? x : 0;
+};
+
+/** Summary used by the bookings ledger. */
+export function containerProgress(b: Booking) {
+  const rows = b.vgm?.containers || [];
+  const count = (s: ContainerStage) => rows.filter((c) => stageRank(c.stage) >= stageRank(s)).length;
+  return {
+    booked: b.cargo_mode === 'fcl' ? b.qty || 0 : 0,
+    numbered: rows.filter((c) => c.container_no).length,
+    pickedUp: count('picked_up'),
+    gatedIn: count('gated_in'),
+    loaded: count('loaded'),
+    vgmKg: rows.reduce((s, c) => s + n(c.vgm_weight_kg), 0),
+    vgmDone: rows.length > 0 && rows.every((c) => n(c.vgm_weight_kg) > 0),
+  };
+}
+
+const cls =
+  'w-full px-2 py-1.5 rounded-lg border bg-[var(--sf)] text-[var(--ink)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--ac)]/30';
+
+const Field: React.FC<{ label: string; error?: string; children: React.ReactNode; className?: string }> = ({
+  label,
+  error,
+  children,
+  className,
+}) => (
+  <label className={`block text-[11px] font-semibold text-[var(--mut)] ${className || ''}`}>
+    <span className="block mb-1">{label}</span>
+    {children}
+    {error && <span className="block mt-0.5 text-[10px] text-[var(--rd)]">{error}</span>}
+  </label>
+);
+
+const blankRow = (type: string): VgmContainerEntry => ({
+  id: uid(),
+  container_no: '',
+  container_type: type,
+  seal_no: '',
+  shipper_seal: '',
+  customs_seal: '',
+  cargo_weight_kg: '',
+  tare_weight_kg: DEFAULT_TARE[type] || '',
+  vgm_weight_kg: '',
+  weighbridge_ticket: '',
+  stage: 'released',
+});
+
+export const BookingContainersModal: React.FC<Props> = ({ booking, db, user, onClose, onSaveDb, onNotify }) => {
+  const type = booking.container_type || '40HC';
+  const [release, setRelease] = useState<EmptyRelease>(
+    () =>
+      booking.empty_release || {
+        depot: booking.gate_in || '',
+        release_no: `REL-${booking.no}`,
+        issued_at: new Date().toISOString().slice(0, 10),
+        valid_until: '',
+        trucker: booking.haulage_pol || '',
+        qty: booking.qty || 1,
+      }
+  );
+  const [rows, setRows] = useState<VgmContainerEntry[]>(() =>
+    booking.vgm?.containers?.length
+      ? booking.vgm.containers.map((c) => ({ ...c, id: c.id || uid(), stage: c.stage || 'gated_in' }))
+      : Array.from({ length: Math.max(1, booking.cargo_mode === 'fcl' ? booking.qty || 1 : 1) }, () => blankRow(type))
+  );
+  const [method, setMethod] = useState<VgmSubmission['method']>(booking.vgm?.method || 'method_2');
+  const [authPerson, setAuthPerson] = useState(booking.vgm?.authorized_person || booking.requestor || '');
+  const [authTitle, setAuthTitle] = useState(booking.vgm?.authorized_title || '');
+  const [weighingParty, setWeighingParty] = useState(booking.vgm?.weighing_party || '');
+  const [vgmDate, setVgmDate] = useState(booking.vgm?.declaration_date || new Date().toISOString().slice(0, 10));
+  const [vgmStatus, setVgmStatus] = useState<VgmSubmission['status']>(booking.vgm?.status || 'submitted');
+  const [notes, setNotes] = useState(booking.vgm?.notes || '');
+  const [showErrors, setShowErrors] = useState(false);
+  const [bulkStage, setBulkStage] = useState<ContainerStage>('picked_up');
+
+  const setRow = (i: number, patch: Partial<VgmContainerEntry>) =>
+    setRows((prev) => {
+      const next = [...prev];
+      const r = { ...next[i], ...patch };
+      if (patch.container_no !== undefined) r.container_no = patch.container_no.toUpperCase().replace(/\s+/g, '');
+      if (patch.container_type && !next[i].tare_weight_kg) r.tare_weight_kg = DEFAULT_TARE[patch.container_type] || '';
+      if (method === 'method_2' && ('cargo_weight_kg' in patch || 'tare_weight_kg' in patch)) {
+        const sum = n(r.cargo_weight_kg) + n(r.tare_weight_kg);
+        r.vgm_weight_kg = n(r.cargo_weight_kg) > 0 ? String(Math.round(sum * 100) / 100) : '';
+      }
+      // Stamp the date when a stage is first reached
+      if (patch.stage) {
+        const today = new Date().toISOString().slice(0, 16);
+        if (stageRank(patch.stage) >= 1 && !r.picked_up_at) r.picked_up_at = today;
+        if (stageRank(patch.stage) >= 2 && !r.gated_in_at) r.gated_in_at = today;
+        if (stageRank(patch.stage) >= 3 && !r.loaded_at) r.loaded_at = today;
+      }
+      next[i] = r;
+      return next;
+    });
+
+  const errors = useMemo(() => {
+    const e: Record<string, string> = {};
+    const seen = new Map<string, number>();
+    rows.forEach((r, i) => {
+      const rank = stageRank(r.stage);
+      if (r.container_no) {
+        const res = checkContainerNo(r.container_no);
+        if (res === 'format') e[`${i}.container_no`] = 'Format: ABCU1234567';
+        else if (res === 'check_digit') e[`${i}.container_no`] = 'Wrong check digit';
+        if (seen.has(r.container_no)) e[`${i}.container_no`] = `Duplicate of row ${(seen.get(r.container_no) || 0) + 1}`;
+        seen.set(r.container_no, i);
+      } else if (rank >= 1) {
+        e[`${i}.container_no`] = 'Required once picked up';
+      }
+      if (rank >= 2) {
+        if (!r.seal_no) e[`${i}.seal_no`] = 'Carrier seal required';
+        if (!(n(r.vgm_weight_kg) > 0)) e[`${i}.vgm_weight_kg`] = 'VGM required before gate-in';
+        if (method === 'method_1' && !r.weighbridge_ticket) e[`${i}.weighbridge_ticket`] = 'Ticket required (method 1)';
+      }
+      if (n(r.vgm_weight_kg) > 0 && n(r.tare_weight_kg) > 0 && n(r.vgm_weight_kg) <= n(r.tare_weight_kg)) {
+        e[`${i}.vgm_weight_kg`] = 'VGM must exceed tare';
+      }
+    });
+    if (rows.some((r) => n(r.vgm_weight_kg) > 0)) {
+      if (!authPerson.trim()) e.authPerson = 'Signatory required for VGM';
+      if (!vgmDate) e.vgmDate = 'Required';
+      if (method === 'method_1' && !weighingParty.trim()) e.weighingParty = 'Weighbridge / weighing party required';
+    }
+    if (rows.some((r) => stageRank(r.stage) >= 1) && !release.release_no.trim()) e.release_no = 'Release no. required';
+    if (rows.some((r) => stageRank(r.stage) >= 1) && !release.depot.trim()) e.depot = 'Empty depot required';
+    return e;
+  }, [rows, authPerson, vgmDate, method, weighingParty, release]);
+
+  const err = (k: string) => (showErrors ? errors[k] : undefined);
+  const errorCount = Object.keys(errors).length;
+  const filled = rows.filter((r) => r.container_no);
+  const totals = {
+    vgm: rows.reduce((s, r) => s + n(r.vgm_weight_kg), 0),
+    cargo: rows.reduce((s, r) => s + n(r.cargo_weight_kg), 0),
+    tare: rows.reduce((s, r) => s + n(r.tare_weight_kg), 0),
+  };
+  const stageCount = (s: ContainerStage) => rows.filter((r) => stageRank(r.stage) >= stageRank(s)).length;
+  const overBooked = booking.cargo_mode === 'fcl' && rows.length > (booking.qty || 0);
+
+  const handleSave = (e: React.FormEvent) => {
+    e.preventDefault();
+    setShowErrors(true);
+    if (errorCount) {
+      onNotify?.(`Cannot save: ${errorCount} issue(s) in the container list.`);
+      return;
+    }
+    const containers = rows.filter((r) => r.container_no || stageRank(r.stage) > 0 || n(r.cargo_weight_kg) > 0);
+    const vgm: VgmSubmission = {
+      method,
+      containers,
+      authorized_person: authPerson.trim(),
+      authorized_title: authTitle.trim(),
+      weighing_party: weighingParty.trim(),
+      declaration_date: vgmDate,
+      status: vgmStatus,
+      notes: notes.trim(),
+      submitted_at: nowIso(),
+      submitted_by: user.email,
+    };
+    const updated: Booking = { ...booking, empty_release: { ...release, qty: Number(release.qty) || 0 }, vgm };
+    const nos = containers.map((c) => c.container_no).filter(Boolean);
+    const newDb: ShipERPDatabase = {
+      ...db,
+      bookings: db.bookings.map((b) => (b.id === booking.id ? updated : b)),
+      // Keep the draft B/L in step with the containers actually used
+      bls: db.bls.map((bl) =>
+        bl.booking_id === booking.id && bl.status === 'draft' && nos.length
+          ? {
+              ...bl,
+              container_no: nos.join(', '),
+              seal_no: containers.map((c) => c.seal_no).filter(Boolean).join(', '),
+              tare_weight: String(totals.tare),
+            }
+          : bl
+      ),
+      audit: [...db.audit],
+    };
+    logAudit(
+      newDb,
+      'booking.containers_saved',
+      `${booking.no}: ${nos.length} ctr, ${stageCount('gated_in')} gated-in, VGM ${totals.vgm} KG`,
+      user.email
+    );
+    onSaveDb(newDb);
+    onNotify?.(`Containers & VGM saved for ${booking.no}.`);
+    onClose();
+  };
+
+  const th = 'py-1.5 px-1 text-left text-[10px] uppercase text-[var(--mut)] font-bold whitespace-nowrap';
+  const cell = (i: number, key: string) => `${cls} ${err(`${i}.${key}`) ? 'border-[var(--rd)]' : 'border-[var(--ln)]'}`;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+      <form
+        onSubmit={handleSave}
+        className="w-full max-w-[1280px] max-h-[92vh] overflow-y-auto rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-2xl"
+      >
+        <div className="sticky top-0 z-10 bg-[var(--sf)] p-5 border-b border-[var(--ln)] flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="m-0 text-base font-bold text-[var(--ink)] flex items-center gap-2">
+              <Scale className="w-5 h-5 text-[var(--ac2)]" /> Containers, Seals &amp; VGM: {booking.no}
+            </h3>
+            <p className="m-0 mt-1 text-xs text-[var(--mut)]">
+              {booking.customer} · {booking.vessel} / {booking.voyage_no} · {booking.pol} → {booking.pod} · Booked{' '}
+              {booking.cargo_mode === 'fcl' ? `${booking.qty} x ${booking.container_type}` : `LCL ${booking.cbm} CBM`}
+              {booking.vgm_cutoff && ` · VGM cut-off ${booking.vgm_cutoff.replace('T', ' ')}`}
+              {booking.cutoff_dry && ` · Dry cut-off ${booking.cutoff_dry.replace('T', ' ')}`}
+            </p>
+          </div>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="p-5 space-y-6">
+          {/* Progress */}
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
+            {[
+              ['Booked', booking.cargo_mode === 'fcl' ? booking.qty : '-'],
+              ['Empty picked up', stageCount('picked_up')],
+              ['Full gated-in', stageCount('gated_in')],
+              ['Loaded', stageCount('loaded')],
+              ['Total VGM (KG)', totals.vgm.toLocaleString()],
+            ].map(([k, v]) => (
+              <div key={String(k)} className="p-3 rounded-xl border border-[var(--ln)] bg-[var(--bg)]">
+                <div className="text-[10px] uppercase font-bold text-[var(--mut)]">{k}</div>
+                <div className="text-lg font-bold font-mono text-[var(--ink)]">{v}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* 1. Empty release */}
+          <section className="space-y-3">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">1. Empty container release</div>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              <Field label="Release order no. *" error={err('release_no')}>
+                <input value={release.release_no} onChange={(e) => setRelease({ ...release, release_no: e.target.value })} className={`${cls} border-[var(--ln)] font-mono`} />
+              </Field>
+              <Field label="Empty depot *" error={err('depot')} className="md:col-span-2">
+                <input value={release.depot} onChange={(e) => setRelease({ ...release, depot: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Released qty">
+                <input type="number" min={0} value={release.qty ?? ''} onChange={(e) => setRelease({ ...release, qty: parseInt(e.target.value, 10) || 0 })} className={`${cls} border-[var(--ln)] font-mono`} />
+              </Field>
+              <Field label="Issued on">
+                <input type="date" value={release.issued_at || ''} onChange={(e) => setRelease({ ...release, issued_at: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Valid until">
+                <input type="date" value={release.valid_until || ''} onChange={(e) => setRelease({ ...release, valid_until: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Trucking company / haulier" className="md:col-span-2">
+                <input value={release.trucker || ''} onChange={(e) => setRelease({ ...release, trucker: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Release remarks" className="md:col-span-4">
+                <input value={release.notes || ''} onChange={(e) => setRelease({ ...release, notes: e.target.value })} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+            </div>
+          </section>
+
+          {/* 2. Containers */}
+          <section className="space-y-3 pt-4 border-t border-[var(--ln)]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">2. Containers, seals &amp; weights</div>
+              <div className="flex items-center gap-2 text-xs">
+                <span className="text-[var(--mut)]">Set all to</span>
+                <select value={bulkStage} onChange={(e) => setBulkStage(e.target.value as ContainerStage)} className={`${cls} border-[var(--ln)] w-auto`}>
+                  {STAGES.map((s) => (
+                    <option key={s.value} value={s.value}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => rows.forEach((_, i) => setRow(i, { stage: bulkStage }))}
+                  className="px-2.5 py-1.5 rounded-lg border border-[var(--ln)] font-semibold cursor-pointer hover:bg-[var(--ln)]/20"
+                >
+                  Apply
+                </button>
+              </div>
+            </div>
+            {overBooked && (
+              <div className="text-[11px] font-semibold text-[var(--ac2)]">
+                {rows.length} containers listed but only {booking.qty} booked. Amend the booking quantity if this is intended.
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1400px] border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-[var(--ln)]">
+                    <th className={th}>#</th>
+                    <th className={th}>Container no.</th>
+                    <th className={th}>Type</th>
+                    <th className={th}>Status</th>
+                    <th className={th}>Picked up</th>
+                    <th className={th}>Gated in</th>
+                    <th className={th}>Carrier seal</th>
+                    <th className={th}>Shipper seal</th>
+                    <th className={th}>Customs seal</th>
+                    <th className={th}>Cargo KG</th>
+                    <th className={th}>Tare KG</th>
+                    <th className={th}>VGM KG</th>
+                    <th className={th}>Weighbridge ticket</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r, i) => (
+                    <tr key={r.id} className="align-top">
+                      <td className="py-1 px-1 pt-2.5 font-mono text-[var(--mut)]">{i + 1}</td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <input value={r.container_no} onChange={(e) => setRow(i, { container_no: e.target.value })} placeholder="ABCU1234567" className={`${cell(i, 'container_no')} font-mono min-w-[118px]`} />
+                        {err(`${i}.container_no`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.container_no`)}</div>}
+                      </td>
+                      <td className="py-1 px-1 w-[78px]">
+                        <select value={r.container_type} onChange={(e) => setRow(i, { container_type: e.target.value })} className={`${cell(i, 'container_type')} min-w-[74px]`}>
+                          {Array.from(new Set([...CONTAINER_TYPES, r.container_type])).map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-1 px-1 w-[130px]">
+                        <select value={r.stage || 'released'} onChange={(e) => setRow(i, { stage: e.target.value as ContainerStage })} className={`${cell(i, 'stage')} min-w-[128px]`}>
+                          {STAGES.map((s) => (
+                            <option key={s.value} value={s.value}>
+                              {s.label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td className="py-1 px-1 w-[150px]">
+                        <input type="datetime-local" value={r.picked_up_at || ''} onChange={(e) => setRow(i, { picked_up_at: e.target.value })} className={cell(i, 'picked_up_at')} />
+                      </td>
+                      <td className="py-1 px-1 w-[150px]">
+                        <input type="datetime-local" value={r.gated_in_at || ''} onChange={(e) => setRow(i, { gated_in_at: e.target.value })} className={cell(i, 'gated_in_at')} />
+                      </td>
+                      {(['seal_no', 'shipper_seal', 'customs_seal'] as const).map((k) => (
+                        <td key={k} className="py-1 px-1 w-[100px]">
+                          <input value={r[k] || ''} onChange={(e) => setRow(i, { [k]: e.target.value.toUpperCase() })} className={`${cell(i, k)} font-mono`} />
+                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                        </td>
+                      ))}
+                      {(['cargo_weight_kg', 'tare_weight_kg', 'vgm_weight_kg'] as const).map((k) => (
+                        <td key={k} className="py-1 px-1 w-[86px]">
+                          <input
+                            inputMode="decimal"
+                            value={r[k] || ''}
+                            readOnly={k === 'vgm_weight_kg' && method === 'method_2'}
+                            onChange={(e) => setRow(i, { [k]: e.target.value })}
+                            className={`${cell(i, k)} font-mono ${k === 'vgm_weight_kg' && method === 'method_2' ? 'bg-[var(--bg)]' : ''}`}
+                          />
+                          {err(`${i}.${k}`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.${k}`)}</div>}
+                        </td>
+                      ))}
+                      <td className="py-1 px-1 w-[100px]">
+                        <input value={r.weighbridge_ticket || ''} onChange={(e) => setRow(i, { weighbridge_ticket: e.target.value })} className={`${cell(i, 'weighbridge_ticket')} font-mono`} />
+                        {err(`${i}.weighbridge_ticket`) && <div className="text-[9px] text-[var(--rd)]">{err(`${i}.weighbridge_ticket`)}</div>}
+                      </td>
+                      <td className="py-1 px-1">
+                        <button type="button" onClick={() => setRows((p) => p.filter((_, x) => x !== i))} className="p-1 mt-1 rounded border border-[var(--ln)] text-[var(--rd)] cursor-pointer" title="Remove">
+                          <X className="w-3 h-3" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  <tr className="border-t border-[var(--ln)] font-semibold">
+                    <td colSpan={9} className="py-1.5 px-1 text-[var(--mut)]">
+                      {filled.length} container number(s) entered
+                    </td>
+                    <td className="py-1.5 px-1 font-mono">{totals.cargo ? totals.cargo.toLocaleString() : ''}</td>
+                    <td className="py-1.5 px-1 font-mono">{totals.tare ? totals.tare.toLocaleString() : ''}</td>
+                    <td className="py-1.5 px-1 font-mono">{totals.vgm ? totals.vgm.toLocaleString() : ''}</td>
+                    <td colSpan={2} />
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <button type="button" onClick={() => setRows((p) => [...p, blankRow(type)])} className="flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[var(--ln)] text-xs font-semibold cursor-pointer hover:bg-[var(--ln)]/20">
+              <Plus className="w-3.5 h-3.5" /> Add container
+            </button>
+          </section>
+
+          {/* 3. VGM */}
+          <section className="space-y-3 pt-4 border-t border-[var(--ln)]">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--ac)]">3. SOLAS VGM declaration</div>
+            <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
+              <Field label="Method" className="md:col-span-2">
+                <select value={method} onChange={(e) => setMethod(e.target.value as VgmSubmission['method'])} className={`${cls} border-[var(--ln)]`}>
+                  <option value="method_1">Method 1: weigh the packed container</option>
+                  <option value="method_2">Method 2: cargo + packing + tare</option>
+                </select>
+              </Field>
+              <Field label={`Weighing party / weighbridge${method === 'method_1' ? ' *' : ''}`} error={err('weighingParty')} className="md:col-span-2">
+                <input value={weighingParty} onChange={(e) => setWeighingParty(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Declaration date *" error={err('vgmDate')}>
+                <input type="date" value={vgmDate} onChange={(e) => setVgmDate(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Status">
+                <select value={vgmStatus} onChange={(e) => setVgmStatus(e.target.value as VgmSubmission['status'])} className={`${cls} border-[var(--ln)]`}>
+                  <option value="submitted">Submitted by shipper</option>
+                  <option value="verified">Verified by line</option>
+                </select>
+              </Field>
+              <Field label="Authorised signatory *" error={err('authPerson')} className="md:col-span-2">
+                <input value={authPerson} onChange={(e) => setAuthPerson(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Title" className="md:col-span-2">
+                <input value={authTitle} onChange={(e) => setAuthTitle(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+              <Field label="Remarks" className="md:col-span-2">
+                <input value={notes} onChange={(e) => setNotes(e.target.value)} className={`${cls} border-[var(--ln)]`} />
+              </Field>
+            </div>
+          </section>
+        </div>
+
+        <div className="sticky bottom-0 bg-[var(--sf)] p-4 border-t border-[var(--ln)] flex flex-wrap items-center justify-between gap-2">
+          <div className="text-[11px] font-semibold">
+            {showErrors && errorCount > 0 ? (
+              <span className="text-[var(--rd)]">{errorCount} issue(s) to fix before saving</span>
+            ) : (
+              <span className="text-[var(--mut)]">
+                Rules: container no. once picked up · carrier seal and VGM before gate-in · ISO 6346 check digit
+              </span>
+            )}
+          </div>
+          <div className="flex gap-2">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl text-xs font-bold border border-[var(--ln)] text-[var(--mut)] cursor-pointer">
+              Cancel
+            </button>
+            <button type="submit" className="flex items-center gap-1.5 px-5 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] shadow-md cursor-pointer">
+              <CheckCircle2 className="w-4 h-4" /> Save containers &amp; VGM
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  );
+};

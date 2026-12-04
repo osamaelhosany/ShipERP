@@ -99,17 +99,39 @@ export interface Booking extends BaseEntity {
     si_id?: string;
   };
   vgm?: VgmSubmission;
+  commodity?: string;
+  est_weight_kg?: string;
+  reefer_temp?: string;
+  empty_release?: EmptyRelease;
 }
+
+export interface EmptyRelease {
+  depot: string;
+  release_no: string;
+  issued_at?: string;
+  valid_until?: string;
+  trucker?: string;
+  qty?: number;
+  notes?: string;
+}
+
+export type ContainerStage = 'released' | 'picked_up' | 'gated_in' | 'loaded';
 
 export interface VgmContainerEntry {
   id: string;
   container_no: string;
   container_type: string;
   seal_no?: string;
+  shipper_seal?: string;
+  customs_seal?: string;
   cargo_weight_kg: string;
   tare_weight_kg: string;
   vgm_weight_kg: string;
   weighbridge_ticket?: string;
+  stage?: ContainerStage;
+  picked_up_at?: string;
+  gated_in_at?: string;
+  loaded_at?: string;
 }
 
 export interface VgmSubmission {
@@ -117,6 +139,7 @@ export interface VgmSubmission {
   containers: VgmContainerEntry[];
   authorized_person: string;
   authorized_title?: string;
+  weighing_party?: string;
   declaration_date: string;
   status: 'submitted' | 'verified';
   notes?: string;
