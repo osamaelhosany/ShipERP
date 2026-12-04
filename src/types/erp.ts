@@ -836,6 +836,8 @@ export interface JournalEntry extends BaseEntity {
 }
 
 export interface VendorBillLine {
+  /** Service item (master data) the line was picked from. */
+  item?: string;
   desc: string;
   category?: string;
   qty: string | number;

@@ -20,6 +20,7 @@ import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/rec
 import { fmtMoney } from '../utils/ledger';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
+import { serviceItemsFor } from '../utils/masterData';
 import { fmtDate } from '../utils/dates';
 
 interface InvoicesViewProps {
@@ -455,6 +456,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       {...masterProps}
                       category="service_items"
                       value={line.item || ''}
+                      options={serviceItemsFor(db, 'sales', line.item)}
                       onChange={(v, created) => handlePickServiceItem(idx, v, created)}
                       emptyLabel="Predefined service..."
                       className="w-full px-2 py-1.5 rounded border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
