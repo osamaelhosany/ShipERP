@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
-import { ShipERPDatabase, User, ReferenceItem, UcrItem, ContainerMove, FeeTariff, FeeLogItem, BillOfLading } from '../types/erp';
+import { ShipERPDatabase, User, ReferenceItem, ContainerMove, FeeTariff, FeeLogItem, BillOfLading } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { calculateNetProfit, toMinor, fromMinor, convertToEgp } from '../utils/calculations';
 import { ViewKey } from '../components/Sidebar';
 import { MasterSelect } from '../components/MasterForm';
 import { masterOptions } from '../utils/masterData';
 import { 
-  FolderKanban, BarChart3, Binary, Container, Wrench, 
+  FolderKanban, BarChart3, Container, Wrench, 
   Plus, CheckCircle2, AlertTriangle, ArrowRight, ShieldCheck, Trash2, Edit3, X, Info, Search
 } from 'lucide-react';
 import {
@@ -315,120 +315,7 @@ export const RefReportView: React.FC<OperationsViewProps> = ({
   );
 };
 
-/* ----------------------------------------------------
-   3. UCR TRACKING VIEW
----------------------------------------------------- */
-export const UcrView: React.FC<OperationsViewProps> = ({
-  db,
-  user,
-  selectedBranch,
-  onSaveDb,
-  onNotify,
-}) => {
-  const [filterClosed, setFilterClosed] = useState<string>('all');
-
-  const ucrs = db.ucrs || [];
-  const filteredUcrs = ucrs.filter(u => {
-    if (filterClosed === 'open' && u.closed) return false;
-    if (filterClosed === 'closed' && !u.closed) return false;
-    if (selectedBranch !== 'all' && u.branch_id && u.branch_id !== selectedBranch) return false;
-    return true;
-  });
-
-  const toggleCloseUcr = (ucr: UcrItem) => {
-    const nextUcrs = ucrs.map(u => {
-      if (u.id === ucr.id) {
-        return { ...u, closed: !u.closed };
-      }
-      return u;
-    });
-    logAudit(db, 'ucr.status_changed', `${ucr.no} marked ${!ucr.closed ? 'CLOSED' : 'OPEN'}`, user.email);
-    onSaveDb({ ...db, ucrs: nextUcrs });
-    if (onNotify) onNotify(`UCR ${ucr.no} updated!`);
-  };
-
-  return (
-    <div className="space-y-6">
-      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
-            <Binary className="w-5 h-5 text-[var(--ac)]" /> Unique Consignment Reference (UCR) Lifecycle
-          </h3>
-          <p className="text-xs text-[var(--mut)] m-0 mt-1">
-            Global Customs Organization (WCO) identifier following shipments through port customs.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <span className="text-xs font-semibold text-[var(--mut)]">Status:</span>
-          {['all', 'open', 'closed'].map(s => (
-            <button
-              key={s}
-              onClick={() => setFilterClosed(s)}
-              className={`px-2.5 py-1 text-xs rounded-md capitalize font-semibold transition ${
-                filterClosed === s ? 'bg-[var(--ac)] text-white' : 'bg-[var(--sf)] border border-[var(--ln)] text-[var(--ink)]'
-              }`}
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
-                <th className="py-2.5 px-3 font-semibold text-left">UCR Identifier</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Reference No.</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Shipper</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Consignee</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Notes / Description</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Created Date</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Status</th>
-                <th className="py-2.5 px-3 font-semibold text-left">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ln)]">
-              {filteredUcrs.length === 0 ? (
-                <tr>
-                  <td colSpan={8} className="p-4 text-center text-[var(--mut)]">
-                    No UCR records found.
-                  </td>
-                </tr>
-              ) : (
-                filteredUcrs.map(u => (
-                  <tr key={u.id}>
-                    <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{u.no}</td>
-                    <td className="py-2.5 px-3 font-mono">{u.ref_id || '—'}</td>
-                    <td className="py-2.5 px-3 font-semibold">{u.shipper || '—'}</td>
-                    <td className="py-2.5 px-3">{u.consignee || '—'}</td>
-                    <td className="py-2.5 px-3">{u.desc || u.notes || '—'}</td>
-                    <td className="py-2.5 px-3">{u.created_at?.slice(0, 10)}</td>
-                    <td className="py-2.5 px-3">
-                      <span className={`inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold ${u.closed ? 'border-[var(--ok)] text-[var(--ok)] bg-[var(--ok)]/10' : 'border-[var(--ac2)] text-[var(--ac2)] bg-[var(--ac2)]/10'}`}>
-                        {u.closed ? 'CLOSED' : 'ACTIVE'}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <button
-                        onClick={() => toggleCloseUcr(u)}
-                        className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)]"
-                      >
-                        {u.closed ? 'Reopen' : 'Close UCR'}
-                      </button>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-};
+/* 3. UCR TRACKING VIEW lives in ./UcrView.tsx */
 
 /* ----------------------------------------------------
    4. CONTAINER STORAGE & AUDIT VIEW

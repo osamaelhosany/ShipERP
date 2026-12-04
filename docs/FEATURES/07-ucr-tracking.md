@@ -1,31 +1,29 @@
 # FEAT-07: Unique Consignment Reference (UCR) Tracking
 
 ## Feature Information
-- **Feature Name:** Unique Consignment Reference (UCR) Tracking
 - **Feature ID:** `FEAT-07`
-- **Description:** Lifecycle viewer and status controller for World Customs Organization (WCO) Unique Consignment Reference (`UCR-*`) records automatically generated per booking.
-- **Business Purpose:** Maintain a unique customs consignment identifier linking booking, B/L, and invoice across import/export clearance until shipment closure.
-- **Target User / Actor:** Operations (`ops`), System Admin (`admin`), and viewers.
-- **Implementation Status:** Implemented.
+- **Description:** Consignment register keyed by the WCO Unique Consignment Reference. Each record links booking, customs declaration, B/L, NAFEZA ACID, containers, shipping instruction and invoices, and tracks the consignment from UCR issue to delivery.
+- **Implementation Status:** Implemented (v2).
 
-## User Experience
-- **Accessibility:** Sidebar -> **Operations** -> **UCR tracking** (`currentView === 'ucr'`).
-- **Available Actions:**
-  - Filter UCR list by status: `all`, `open`, `closed`.
-  - Toggle UCR status between `ACTIVE` (`closed: false`) and `CLOSED` (`closed: true`) via **Close UCR** / **Reopen**.
-- **States:** Empty table displays `"No UCR records found."`.
+## Domain rules
+- **WCO UCR:** one reference per consignment, issued as early as possible, unique nationally and internationally, max 35 characters: year digit + ISO 3166 country + trader ID + optional trader reference (e.g. `6GB123456789000-INV7781`). A builder is provided in the tab.
+- **Egypt export (from 18 Jul 2026):** every sea export booking needs the 19-digit UCR the exporter obtains on Nafeza and the exporter's 9-digit tax ID. Carriers validate against Nafeza at booking, refuse split bookings and do not accept UCR / shipper changes after submission (cancel and rebook). The export declaration filed at customs carries the UCR.
+- **Egypt import:** the consignment key is the 19-digit ACID, held in the NAFEZA ACID tab and shown here as a link (not copied).
 
-## Technical Implementation
-- **Source Files:** `src/views/OperationsViews.tsx` (`UcrView`, lines 315–425), `src/services/db.ts` (`createNewUcr`).
-- **Key Functions:**
-  - `createNewUcr(db, booking, userEmail)` (`db.ts:175`): Automatically invoked when a booking is created (`BookingsView.tsx:312`) and during initial DB seeding (`db.ts:574`). Assigns `UCR-{BRANCH}-{YEAR}-{SEQ}`.
-  - `toggleCloseUcr(ucr)` (`OperationsViews.tsx:332`): Flips `u.closed`, logs `ucr.status_changed`, saves DB, and shows toast.
-- **Data Model:** `UcrItem` (`src/types/erp.ts:208`) — `id`, `no`, `ref_id`, `desc`, `shipper`, `consignee`, `notes`, `closed`, `branch_id`.
+## Data model (`UcrItem`)
+`no` stays the internal file number (`UCR-{BRANCH}-{YEAR}-{SEQ}`). New optional fields: `scheme` (`eg_nafeza | wco | acid | internal`), `customs_ucr`, `direction`, `booking_id`, `exporter_tax`, `importer_tax`, `origin_country`, `dest_country`, `customs_broker`, `decl_type`, `decl_no`, `decl_date`, `customs_office`, `decl_cleared_on`, `stage`, `events[]`, `docs[]`, `updated_at`. `closed` is kept in step with `stage` for older code.
 
-## Feature Dependencies
-- Auto-populated by `BookingsView` and `createInitialDatabase`.
-- Referenced by `BillOfLadingDoc` (`App.handlePrintBl` resolves `db.ucrs` by `bl.ucr_id` to print `UCR` number on B/Ls) and `InvoiceDoc`.
+Booking, B/L, ACID, invoice, SI and container data are **not** duplicated: `ucrLinks()` in `src/utils/ucr.ts` resolves them live.
 
-## Developer Notes
-- **Manual Creation:** There is no manual "Create UCR" form in `UcrView`; UCRs are exclusively generated via booking creation.
-- **Display Quirk:** `UcrView` renders `{u.ref_id || '—'}` in the `Reference No.` column (`OperationsViews.tsx:398`), which displays the UUID of the `ReferenceItem` rather than `ref.no` (`REF-ALY-...`).
+## UI (`src/views/UcrView.tsx`)
+- KPI tiles: open consignments, Nafeza export UCRs, customs UCR missing/invalid, exports without declaration, records with blocking issues.
+- Search across UCR, booking, B/L, ACID, declaration, container, invoice and party; filters by stage, direction, scheme, blocking issues; CSV register export.
+- Detail panel: customs reference with validation, parties, declaration, supporting documents (SI references shown read-only), linked records with "Set UCR on B/L" and "Link booking", lifecycle stepper with a stage suggested from linked records, event log, close / reopen / cancel.
+- Booking form captures the customs UCR and exporter tax ID (validated for Egyptian POL) and stores them on the UCR record; SI `ucr_no` / `shipper_tax_id` prefill them.
+- Printed B/L and invoice show the customs UCR when recorded, else the file number (the invoice previously printed the internal id).
+
+## Compliance checks (`ucrIssues`)
+Invalid/missing UCR for its scheme; Egyptian export without Nafeza scheme or valid exporter tax ID; split booking; cargo at port without export declaration; shipper mismatch with booking; SI carrying another UCR; Egyptian import without ACID; B/L without UCR or pointing to another UCR.
+
+## Tests
+`npx tsx --test src/utils/ucr.test.ts`

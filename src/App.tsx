@@ -42,8 +42,10 @@ import { StatementsView } from './views/StatementsView';
 import { AccountingView } from './views/AccountingView';
 import { TaxesReportView, FinancialReportsView } from './views/FinancialReportsView';
 import { 
-  ReferencesView, RefReportView, UcrView, StorageView, FeesView 
+  ReferencesView, RefReportView, StorageView, FeesView 
 } from './views/OperationsViews';
+import { UcrView } from './views/UcrView';
+import { ucrDisplay } from './utils/ucr';
 import { 
   CostsView, RatesView, InvLayoutView 
 } from './views/FinanceExtraViews';
@@ -183,7 +185,7 @@ export default function App() {
   const handlePrintBl = (bl: BillOfLading, mode?: 'copy' | 'normal', copyNo?: number) => {
     if (!db) return;
     const branch = db.branches.find((b) => b.id === bl.branch_id);
-    const ucr = db.ucrs?.find((u) => u.id === bl.ucr_id)?.no;
+    const ucr = ucrDisplay(db.ucrs?.find((u) => u.id === bl.ucr_id));
     setPrintDoc({
       title: `Bill of Lading — ${bl.no} ${mode === 'copy' ? `(Copy #${copyNo || 1})` : ''}`,
       content: (
@@ -213,6 +215,7 @@ export default function App() {
           booking={booking}
           brand={db.brand}
           tpl={db.tpl}
+          ucrNo={ucrDisplay(db.ucrs?.find((u) => u.id === (inv.ucr_id || booking?.ucr_id)))}
         />
       ),
     });
@@ -582,6 +585,7 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onNavigate={setCurrentView}
             />
           )}
 
