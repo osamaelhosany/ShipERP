@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ensureLedger, sysAccount, accountBalance, reverseEntry } from './ledger';
-import { dayBookCsv, postTreasuryRow, treasuryCurrencies, treasuryDayBook } from './treasury';
+import { dayBookCsv, deleteTreasuryRow, editTreasuryRow, postTreasuryRow, treasuryCurrencies, treasuryDayBook, treasuryRowInput } from './treasury';
 import { ShipERPDatabase } from '../types/erp';
 
 const mkDb = (): ShipERPDatabase =>
@@ -71,7 +71,51 @@ test('day book validation and reversal', () => {
   const { db: d1, entry } = postTreasuryRow(db, { date: '2026-12-01', acct: 'cash', counter: 'exp', description: 'Typo', credit: '50' }, 'u');
   assert.equal(treasuryDayBook(d1, { currency: 'EGP' }).rows[0].reversible, true);
   const d2 = reverseEntry(d1, entry.id, 'typo', 'u', '2026-12-01').db;
-  const book = treasuryDayBook(d2, { currency: 'EGP' });
+  const book = treasuryDayBook(d2, { currency: 'EGP', history: true });
   assert.equal(book.closing, book.opening);
   assert.equal(book.rows[0].reversible, false);
+});
+
+test('editing a day book row replaces it; deleting hides it; both stay in the audit trail', () => {
+  let db = mkDb();
+  const a = postTreasuryRow(db, { date: '2026-12-01', acct: 'cash', counter: 'exp', description: 'Pilotage', credit: '200', bl_id: 'bl1' }, 'u');
+  db = a.db;
+  const b = postTreasuryRow(db, { date: '2026-12-02', acct: 'cash', description: 'Fee', credit: '50', vendor: { kind: 'vendor', id: 'v1', name: 'Port agent' } }, 'u');
+  db = b.db;
+
+  const input = treasuryRowInput(db, a.entry.id);
+  assert.equal(input.credit, '200.00');
+  assert.equal(input.counter, 'exp');
+  assert.equal(input.bl_id, 'bl1');
+
+  // A bad edit leaves the row untouched.
+  assert.throws(() => editTreasuryRow(db, a.entry.id, { ...input, description: '' }, 'u'), /description/);
+  const e = editTreasuryRow(db, a.entry.id, { ...input, credit: '250', description: 'Pilotage (corrected)' }, 'u');
+  db = e.db;
+  let book = treasuryDayBook(db, { currency: 'EGP', acct: 'cash' });
+  assert.deepEqual(book.rows.map((r) => [r.description, r.credit]), [['Pilotage (corrected)', 25000], ['Fee', 5000]]);
+  assert.equal(book.closing, 100000 - 25000 - 5000);
+  assert.throws(() => editTreasuryRow(db, a.entry.id, input, 'u'), /already reversed/);
+
+  db = deleteTreasuryRow(db, b.entry.id, 'duplicate', 'u');
+  book = treasuryDayBook(db, { currency: 'EGP', acct: 'cash' });
+  assert.equal(book.rows.length, 1);
+  assert.equal(book.closing, 75000);
+  assert.equal(accountBalance(db, sysAccount(db, 'ap')!).closingBase, 0);
+
+  const all = treasuryDayBook(db, { currency: 'EGP', acct: 'cash', history: true });
+  assert.equal(all.rows.length, 5);
+  assert.equal(all.closing, 75000);
+  assert.ok(all.rows.some((r) => r.status === 'deleted'));
+  assert.ok((db.audit || []).some((x) => x.action === 'treasury.edited'));
+  assert.ok((db.audit || []).some((x) => x.action === 'treasury.deleted' && /duplicate/.test(x.detail)));
+});
+
+test('rows posted from other screens are locked in the day book', () => {
+  let db = mkDb();
+  const p = postTreasuryRow(db, { date: '2026-12-01', acct: 'cash', counter: 'exp', description: 'x', credit: '10' }, 'u');
+  db = { ...p.db, journals: p.db.journals!.map((j) => (j.id === p.entry.id ? { ...j, source: 'receipt' as const } : j)) };
+  const row = treasuryDayBook(db, { currency: 'EGP' }).rows[0];
+  assert.match(row.locked, /Receipts/);
+  assert.throws(() => deleteTreasuryRow(db, p.entry.id, '', 'u'), /Receipts/);
 });
