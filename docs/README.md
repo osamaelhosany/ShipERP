@@ -52,7 +52,7 @@ npx tsx --test src/utils/*.test.ts
 npm run build
 ```
 
-**Demo sign-ins** (seeded in `src/services/db.ts`; change or remove them before real use):
+**Sign-in.** A normal build has one user, `admin@shiperp.local` / `Admin@123`, who must set a new password at the first sign-in. A demo build (`VITE_DEMO=true npm run dev` or `VITE_DEMO=true npm run build`) also seeds one user per department and lists them on the login screen:
 
 | Department | Email | Password |
 |---|---|---|

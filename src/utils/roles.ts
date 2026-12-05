@@ -43,8 +43,10 @@ export const OPS_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manif
 export const FINANCE_VIEWS = [
   'accounting', 'clients', 'invoices', 'receipts', 'stmt', 'agstmt', 'arreports', 'vendors', 'bills', 'apreports', 'custody',
   'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout',
-  'costs', 'refreport',
+  'costs', 'refreport', 'commissions',
 ];
+/** Operations screens finance also works in: fee approval and fee invoicing. */
+export const FINANCE_SHARED_OPS_VIEWS = ['fees'];
 export const HR_VIEWS = ['hr'];
 export const ADMIN_ONLY_VIEWS = ['company', 'branches', 'users', 'audit'];
 /** Open to every signed-in user. */
@@ -61,12 +63,12 @@ export function canSeeView(role: UserRole | string, view: string): boolean {
     case 'ops':
       return OPS_VIEWS.includes(view) || SHARED_MASTER_VIEWS.includes(view);
     case 'finance':
-      return FINANCE_VIEWS.includes(view) || SHARED_MASTER_VIEWS.includes(view);
+      return FINANCE_VIEWS.includes(view) || FINANCE_SHARED_OPS_VIEWS.includes(view) || SHARED_MASTER_VIEWS.includes(view);
     case 'hr':
       return HR_VIEWS.includes(view);
     case 'viewer':
-      // Read-only staff keep the working screens (not HR files, not admin).
-      return !HR_VIEWS.includes(view);
+      // Read-only staff keep the working screens (not HR files or pay data, not admin).
+      return !HR_VIEWS.includes(view) && view !== 'commissions';
     default:
       return false;
   }

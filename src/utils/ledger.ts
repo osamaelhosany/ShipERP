@@ -261,6 +261,60 @@ export interface EntryInput {
 
 export class LedgerError extends Error {}
 
+/* ------------------------------------------------------------------ period lock */
+
+/** Last closed day (YYYY-MM-DD), or '' when no period is closed. */
+export function lockedThrough(db: Pick<ShipERPDatabase, 'period_lock'>): string {
+  return db.period_lock?.through || '';
+}
+
+/** Whether a date falls in a closed period. */
+export function isLockedDate(db: Pick<ShipERPDatabase, 'period_lock'>, date: string): boolean {
+  const t = lockedThrough(db);
+  return !!t && !!date && date.slice(0, 10) <= t;
+}
+
+/** Throws when the date is in a closed period. */
+export function assertOpenPeriod(db: Pick<ShipERPDatabase, 'period_lock'>, date: string, what = 'Posting'): void {
+  if (isLockedDate(db, date))
+    throw new LedgerError(`${what} dated ${fmtDate(date)} is in a closed period (books closed through ${fmtDate(lockedThrough(db))}). Use a date after the close, or ask an admin to reopen the period.`);
+}
+
+/**
+ * Closes (or reopens) the books through a date. Finance and admin may move the close forward;
+ * only admin may move it back (reopen). An empty date removes the lock (admin only).
+ */
+export function setPeriodLock(
+  db: ShipERPDatabase,
+  through: string,
+  user: { email: string; role: string },
+  note = '',
+  today = new Date().toISOString().slice(0, 10)
+): ShipERPDatabase {
+  if (user.role !== 'admin' && user.role !== 'finance') throw new LedgerError('Only finance or admin users can close a period.');
+  const cur = lockedThrough(db);
+  const next = (through || '').slice(0, 10);
+  if (next && !/^\d{4}-\d{2}-\d{2}$/.test(next)) throw new LedgerError('Enter a valid close date.');
+  if (next && next > today) throw new LedgerError('A period can only be closed up to today.');
+  if (next === cur) throw new LedgerError(cur ? `Books are already closed through ${fmtDate(cur)}.` : 'No period is closed.');
+  const reopening = !next || (!!cur && next < cur);
+  if (reopening && user.role !== 'admin') throw new LedgerError('Only an admin can reopen a closed period.');
+  if (reopening && !note.trim()) throw new LedgerError('Give a reason for reopening the period.');
+  const at = new Date().toISOString();
+  const history = [...(db.period_lock?.history || [])];
+  if (db.period_lock) history.unshift({ through: db.period_lock.through, by: db.period_lock.by, at: db.period_lock.at, note: db.period_lock.note });
+  const out: ShipERPDatabase = { ...db, audit: [...(db.audit || [])] };
+  if (next) out.period_lock = { through: next, by: user.email, at, note: note.trim() || undefined, history: history.slice(0, 50) };
+  else out.period_lock = undefined;
+  audit(
+    out,
+    reopening ? 'ledger.period_reopened' : 'ledger.period_closed',
+    next ? `Books closed through ${fmtDate(next)}${cur ? ` (was ${fmtDate(cur)})` : ''}${note.trim() ? `: ${note.trim()}` : ''}` : `Period lock removed (was ${fmtDate(cur)}): ${note.trim()}`,
+    user.email
+  );
+  return out;
+}
+
 /** Builds the lines of an entry in EGP and checks that debits equal credits. */
 export function buildLines(db: ShipERPDatabase, date: string, inputs: LineInput[]): JournalLine[] {
   const lines = inputs
@@ -356,6 +410,7 @@ function audit(db: ShipERPDatabase, action: string, detail: string, user: string
  * Throws LedgerError when the entry is unbalanced or uses a group / missing account.
  */
 export function postEntry(db: ShipERPDatabase, input: EntryInput, user: string): { db: ShipERPDatabase; entry: JournalEntry } {
+  assertOpenPeriod(db, input.date);
   const lines = buildLinesWithFxIfNeeded(db, input);
   const next: ShipERPDatabase = { ...db, seq: { ...(db.seq || {}) }, audit: [...(db.audit || [])] };
   const entry: JournalEntry = {
@@ -399,6 +454,7 @@ export function reverseEntry(
   if (!orig) throw new LedgerError('Journal entry not found.');
   if (orig.status === 'reversed') throw new LedgerError(`${orig.no} is already reversed.`);
   if (orig.lines.some((l) => l.rec)) throw new LedgerError(`${orig.no} has reconciled bank lines and cannot be reversed.`);
+  assertOpenPeriod(db, date, `Reversal of ${orig.no}`);
   const next: ShipERPDatabase = { ...db, seq: { ...(db.seq || {}) }, audit: [...(db.audit || [])] };
   const rev: JournalEntry = {
     id: newId(),
@@ -449,6 +505,9 @@ export interface Posting {
   date: string;
   memo: string;
   source: JournalSource | 'legacy';
+  /** Document that produced the entry (invoice, note, bill, custody...). */
+  source_id?: string;
+  source_no?: string;
   acct: string;
   /** Account-currency signed amount: + debit, - credit. */
   fc: number;
@@ -499,6 +558,8 @@ export function postings(db: ShipERPDatabase, f: PostingFilter = {}): Posting[] 
         date: j.date,
         memo: l.memo || j.memo,
         source: j.source,
+        source_id: j.source_id,
+        source_no: j.source_no,
         acct: l.acct,
         fc: isDr ? fc : -fc,
         base: toMinor(l.debit) - toMinor(l.credit),

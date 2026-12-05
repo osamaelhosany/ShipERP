@@ -56,11 +56,11 @@ flowchart TB
 - **Backend:** none. `npm run dev` serves the frontend on port 3000.
 - **Database (`src/services/db.ts`):**
   - Document store over `localStorage['shiperp.v1']` with a module-level cache and listener set (`subscribeToDb`, `notifyDbChanged`).
-  - `createInitialDatabase()` seeds two branches (`ALY` Alexandria HQ, `DAM` Damietta Terminal), the admin user, master data, rates and rate history, a chart of accounts, a sample shipment (reference, UCR, booking, invoice, B/L, container move) and a sample vendor bill, then runs `ensureLedger` and `seedDemoUsers`.
-  - `loadDatabase()` migrations on every load: backfill `bills`, `rate_history`, `shipping_instructions`; `ensureLedger` (system control accounts, split of legacy `bank_boxes` accounts, default tax rates); `migrateBlLines` (single-container B/Ls to container lines); `seedDemoUsers` (once, flag `demo_users_seeded`).
+  - `createInitialDatabase()` seeds two branches (`ALY` Alexandria HQ, `DAM` Damietta Terminal), the admin user, master data, rates and rate history, a chart of accounts, a sample shipment (reference, UCR, booking, invoice, B/L, container move) and a sample vendor bill, then runs `ensureLedger` and `seedDemoUsers` (demo build only).
+  - `loadDatabase()` migrations on every load: backfill `bills`, `rate_history`, `shipping_instructions`; `ensureLedger` (system control accounts, split of legacy `bank_boxes` accounts, default tax rates); `migrateBlLines` (single-container B/Ls to container lines); `seedDemoUsers` (demo build only, once, flag `demo_users_seeded`).
   - Numbering: operational and commercial documents use `seq(db, CODE, branchCode)` → `{CODE}-{BRANCH}-{YYYY}-{00001}` (`BKG`, `BL`, `INV`, `BILL`, `REF`, `UCR`, `EMP`, `FEE`, plus `SI` / `SD`). Journal entries use `{PREFIX}-{YYYY}-{00001}` without branch, by source: `JV` manual, `SJ` invoice, `RV` receipt, `DN` / `CN` notes, `PJ` bill, `PV` bill payment, `CU` custody, `TV` treasury, `BV` bank, `CQ` cheque, `CM` commission, `FA` asset, `DP` depreciation, `RJ` reversal. Receipts, bill payments and custodies take the number of their journal entry. Other registers: fixed assets `FA-{YYYY}-0001`, cheques `CHQR-` / `CHQI-{YYYY}`, commissions `COM-{YYYY}`.
   - `saveDatabase` writes the whole JSON on every change; a quota error is only logged to the console.
-- **Ledger (`src/utils/ledger.ts`):** balanced journal entries in EGP with per-line currency, foreign amount and rate; reversal instead of deletion; trial balance and balances computed on read from `db.journals` plus legacy `db.txns`.
+- **Ledger (`src/utils/ledger.ts`):** balanced journal entries in EGP with per-line currency, foreign amount and rate; reversal instead of deletion; trial balance and balances computed on read from `db.journals` plus legacy `db.txns`; a period lock (`db.period_lock`) refuses postings and reversals in closed months. `src/utils/statements.ts` builds the P&L, balance sheet and VAT return from the same postings.
 
 ---
 
@@ -77,7 +77,7 @@ flowchart TB
 3. Session state lives in React memory; refresh signs out.
 4. **Authorization** (`src/utils/roles.ts`):
    - `dashboardsFor(role)`: admin → Operations, Finance, HR; finance → Finance; hr → HR; ops / viewer → Operations.
-   - `canSeeView(role, view)`: admin all; ops → `OPS_VIEWS` + `masters`; finance → `FINANCE_VIEWS` + `masters`; hr → `hr`; viewer → everything except HR and `ADMIN_ONLY_VIEWS`; `dashboard` and `appearance` for all.
+   - `canSeeView(role, view)`: admin all; ops → `OPS_VIEWS` + `masters`; finance → `FINANCE_VIEWS` + `fees` + `masters`; hr → `hr`; viewer → everything except HR, `commissions` and `ADMIN_ONLY_VIEWS`; `dashboard` and `appearance` for all.
    - Applied by `Sidebar` (menus) and `App` (fallback to dashboard).
    - Write rights are checked inside views (`canWrite` per screen, `canWriteFinance`, `canEditHr`, `canPay`). Some screens have no write guard (see Project assessment).
    - Branch access: non-admin users see records of the branches in `user.branches`.

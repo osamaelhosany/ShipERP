@@ -5,7 +5,7 @@
 - **Feature ID:** `FEAT-20`
 - **Description:** Employee records with documents and expiry alerts, a shipping-line KPI library with weighted scorecards, and an employee commission register that accrues, approves and pays commissions through the ledger.
 - **Business Purpose:** Keep staff files current (port security permits, customs broker licences, contracts), measure departments and people on shipping-line KPIs (bookings, TEU, B/Ls, DSO, cut-off compliance), and pay sales / operations commissions with a proper accrual.
-- **Target User / Actor:** `hr` and `admin` edit; paying a commission needs `admin` or `finance` (see notes).
+- **Target User / Actor:** `hr` and `admin` accrue and approve; `finance` and `admin` pay from **Accounting › Employee commissions**.
 - **Implementation Status:** Implemented.
 
 ## User Experience
@@ -29,5 +29,5 @@
 
 ## Developer Notes
 - The old hard-coded KPI bonus column was removed.
-- **Access gap:** paying a commission requires `admin` or `finance`, but the HR screen is only visible to `admin` and `hr`, so in practice only an admin can pay. Either give finance a commissions list in Accounting or let `finance` open the Commissions tab.
+- **Access:** the commission register is also an Accounting screen, **Employee commissions** (`commissions` view, under Custodies in the sidebar), that renders the same `CommissionsPanel`. Finance sees every commission and the unpaid-by-employee table and can **Pay** approved commissions and **Undo payment**; it cannot add, edit, approve or delete (HR's job), which keeps accrual / approval and payment with different people. `viewer` cannot open it (pay data).
 - **Domain gaps:** no payroll run (salary, social insurance and income tax per Egyptian Law 91/2005 and the Social Insurance Law 148/2019 are not calculated or posted; the HR dashboard shows a payroll total only), no leave balances or attendance.

@@ -3,25 +3,30 @@
 ## Feature Information
 - **Feature Name:** Tax Reports & Financial Statements
 - **Feature ID:** `FEAT-28`
-- **Description:** VAT report (output VAT on invoices, input VAT on bills, net VAT payable or credit, estimated corporate income tax at the rate in force) and financial statements (income statement, balance sheet, trial balance and reference profitability) in EGP, printable.
-- **Business Purpose:** Prepare the monthly VAT return figures and management financial statements.
+- **Description:** VAT return worksheet built from the VAT accounts (output VAT `2210`, input VAT `1510`) and financial statements built from the general ledger (income statement, balance sheet, trial balance) plus reference profitability, in EGP, printable.
+- **Business Purpose:** Prepare the monthly VAT return figures for the Egyptian Tax Authority and management financial statements that tie to the ledger.
 - **Target User / Actor:** `finance`, `admin`, `viewer`.
-- **Implementation Status:** Implemented (see notes for limits of the statements).
+- **Implementation Status:** Implemented.
 
 ## User Experience
 - **Accessibility:** Sidebar → **Accounting** → *Settings & reports* → **Tax reports** (`taxreports`) and **Financial reports** (`finreports`).
-- **Tax reports (`TaxesReportView`):** date range; tiles for output VAT and taxable sales, input VAT and taxable purchases, net VAT payable / (credit), and estimated corporate income tax using the income tax rate in force on the end date (FEAT-34); output and input VAT registers; **Print**.
+- **Tax reports (`TaxesReportView`):** date range and a period status line ("Period closed through …: figures are final" or "Period open"). Tiles: output VAT with taxable sales, input VAT with taxable purchases, net VAT payable / (credit carried forward), estimated corporate income tax on ledger profit before tax at the rate in force on the end date (FEAT-34). A **VAT by document type** panel splits each side by source (sales invoices, debit notes, credit notes, vendor bills, custody expense receipts, manual journals, reversals). The **output** and **input VAT registers** list every posting to `2210` / `1510` in the period with document no., date, type, party, journal no., taxable base and VAT. Credit notes and reversals show as negative lines. **Print** gives the VAT return worksheet.
 - **Financial reports (`FinancialReportsView`):** date range and **Print**; tabs:
-  1. **Income statement:** revenue (invoice subtotals in EGP) less vendor bills and direct costs = gross profit; less expense-account postings and overhead allocation (`db.rpt.oh`); less income tax = net profit.
-  2. **Balance sheet:** banks, cash boxes and custodies; receivables (ledger control accounts plus any not-yet-posted legacy invoices); fixed assets; payables (ledger plus legacy bills); equity; current period net profit.
+  1. **Income statement:** revenue accounts, less cost of sales (COGS accounts) = gross profit; less operating expenses (expense accounts, including depreciation, bank charges, commissions and custody expenses) = operating profit; plus other income / (expense) (FX gains / losses `4900`, gain / loss on disposal `4910`) = profit before tax; less estimated corporate income tax (not posted) = profit after estimated tax. One line per account.
+  2. **Balance sheet at the end date:** assets grouped as cash and banks, receivables (incl. cheques under collection), employee custodies, other current assets (incl. VAT input) and fixed assets net of accumulated depreciation; liabilities as payables (incl. cheques payable) and other liabilities (VAT output, commissions payable); equity as capital and reserves, retained earnings before the period and profit for the period. A banner says **Balanced** or shows the difference.
   3. **Trial balance:** every account with opening, debits, credits and closing in EGP from ledger postings.
   4. **Reference profitability:** FEAT-15.
+- **Notes under the statements** list what is outside the ledger: direct costs (FEAT-13) not posted, legacy invoices and bills not yet backfilled, the income tax estimate, and whether the period is closed.
 
 ## Technical Implementation
-- **Source Files:** `src/views/FinancialReportsView.tsx`, `src/utils/ledger.ts` (`postings`, `isDebitNormal`), `src/utils/taxRates.ts` (`incomeTaxRateOn`), `src/utils/calculations.ts` (`convertToEgp`).
-- Account balances come from ledger postings in EGP at their posting rate; documents are converted at their stored rate.
+- **Source Files:** `src/views/FinancialReportsView.tsx`, `src/utils/statements.ts` (`profitAndLoss`, `balanceSheet`, `vatReturn`), `src/utils/ledger.ts` (`postings`, `lockedThrough`), `src/utils/taxRates.ts` (`incomeTaxRateOn`).
+- **P&L:** sum of postings in the period per revenue / COGS / expense account (natural sign). Revenue-class system accounts `fx` and `asset_disposal` are shown as other income.
+- **Balance sheet:** for asset, liability and equity accounts, opening balance plus all postings up to the end date. Revenue and expense accounts are closed into equity: postings before the start date and P&L openings → retained earnings; postings in the period → profit for the period. Because every journal entry balances, `difference = assets − liabilities − equity` is zero unless opening balances or legacy single-sided `txns` do not balance; the difference is shown, never hidden.
+- **VAT return:** every posting to the `vat_out` and `vat_in` system accounts in the period. Output VAT is credit-positive, input VAT debit-positive. The taxable base of each row is the revenue lines (output) or expense / COGS / fixed asset lines (input) of the same journal entry. The totals equal the movement on `2210` / `1510` for the period.
+- Branch filter: postings carry the journal's `branch_id`; postings without a branch are always included. Foreign-currency opening balances are converted at today's rate, as in the trial balance.
+- Tests: `src/utils/statements.test.ts`.
 
 ## Developer Notes
-- **Statements are not fully ledger-driven.** The income statement is computed from documents (invoices, bills, direct costs) plus an overhead percentage rather than from revenue and expense account balances, and the balance sheet only groups banks / cash / custody, receivables, fixed assets, payables and equity. VAT input and output, cheques under collection and payable, commissions payable, other current assets and other liabilities are not shown, so the balance sheet will not balance once those accounts carry balances. The trial balance in Chart of accounts (FEAT-14) is the reliable check. Moving both statements onto `trialBalance` grouped by `ACCOUNT_TYPES.cls` is recommended (see roadmap).
-- The VAT report reads invoices and vendor bills only, not the `2210` / `1510` account balances: VAT on debit and credit notes (FEAT-29) and on custody expense receipts (FEAT-30) is in the ledger but missing from the VAT report.
-- **Domain gaps:** no VAT return form layout (Egyptian Form 10), no ETA e-invoice reconciliation, no cash-flow statement.
+- Income tax is an estimate and is not posted; the balance sheet uses profit before tax. Post the provision with a manual journal at year end.
+- Direct costs (FEAT-13) do not post journals, so they are not in the statements; enter them as vendor bills (FEAT-27) to include them.
+- **Domain gaps:** no Egyptian VAT return form layout (Form 10) or ETA e-invoice reconciliation, no VAT settlement journal that clears `2210` / `1510` to VAT payable, no cash-flow statement, no comparative period columns.

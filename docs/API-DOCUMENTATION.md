@@ -31,7 +31,7 @@ Domain modules follow one convention: `fn(db, input, user) => { db: nextDb, ... 
 ### 2.2 Lifecycle & Persistence Functions
 
 #### `loadDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, runs `ensureLedger` (system accounts, tax rates, journal arrays), migrates single-container B/Ls to container lines (`migrateBlLines`), adds the demo department users once (`seedDemoUsers`), caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
+- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, runs `ensureLedger` (system accounts, tax rates, journal arrays), migrates single-container B/Ls to container lines (`migrateBlLines`), adds the demo department users once in a demo build only (`seedDemoUsers`), caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
 - **Errors:** Logs `console.warn` on `JSON.parse` failure and falls back to re-seeding.
 
 #### `saveDatabase(db: ShipERPDatabase): void`
@@ -43,7 +43,7 @@ Domain modules follow one convention: `fn(db, input, user) => { db: nextDb, ... 
 - **Behavior:** Removes `'shiperp.v1'` from `localStorage`, calls `createInitialDatabase()`, persists the fresh seed via `saveDatabase()`, and returns it.
 
 #### `createInitialDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), the admin user (`admin@shiperp.local` / `Admin@123`, SHA-256) plus the demo users `ops@`, `finance@` and `hr@shiperp.local` (`DEMO_USERS`: `Ops@123`, `Finance@123`, `Hr@123`), 5 FX rates + dated `rate_history`, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 8 Chart of Accounts entries across all 6 account types, 1 sample vendor bill (`BILL-...`), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
+- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), the admin user (`admin@shiperp.local` / `Admin@123`, SHA-256, `must_change` unless a demo build) plus, in a demo build only (`VITE_DEMO=true`), the demo users `ops@`, `finance@` and `hr@shiperp.local` (`DEMO_USERS`: `Ops@123`, `Finance@123`, `Hr@123`), 5 FX rates + dated `rate_history`, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 8 Chart of Accounts entries across all 6 account types, 1 sample vendor bill (`BILL-...`), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
 
 ---
 
@@ -65,7 +65,7 @@ Domain modules follow one convention: `fn(db, input, user) => { db: nextDb, ... 
 | `nowIso(): string` | ISO-8601 UTC timestamp | `new Date().toISOString()`. |
 | `hashPassword(p: string): Promise<string>` | Password digest | SHA-256 hex digest of `'shiperp:' + p` via `crypto.subtle.digest`. Falls back to deterministic 32-bit integer hash prefixed `'fallback_'` if Web Crypto is unavailable. |
 | `seq(db: ShipERPDatabase, code: string, branchCode: string): string` | Sequential document numbering | Mutates `db.seq[`${code}-${branchCode}`]`, increments counter, returns `${code}-${branchCode}-${YYYY}-${0000N}`. Codes: `BKG`, `BL`, `INV`, `BILL`, `FEE`, `SI`, `SD`, `REF`, `UCR`, `EMP`. Journals use their own `PREFIX-YYYY-00001` numbering inside `postEntry`. |
-| `seedDemoUsers(db): Promise<boolean>` | Demo department users | Adds `DEMO_USERS` once (`db.demo_users_seeded`), skipping emails already registered. |
+| `seedDemoUsers(db, demo = DEMO_MODE): Promise<boolean>` | Demo department users | Only when `demo` is true (`VITE_DEMO=true` build): adds `DEMO_USERS` once (`db.demo_users_seeded`), skipping emails already registered. |
 | `logAudit(db: ShipERPDatabase, action: string, detail: string, currentUserEmail = 'system'): void` | Audit trail recorder | Unshifts `AuditEntry` onto `db.audit` and caps array length at **200** entries. |
 | `getBranchCode(db: ShipERPDatabase, branchId?: string): string` | Branch code resolver | Looks up `branch.code` in `db.branches`; defaults to `'HQ'`. |
 | `createNewReference(db, name, customer, type, branchId, userEmail = 'system'): ReferenceItem` | Shipment file factory | Generates `REF-...` sequence, pushes onto `db.refs`, returns created `ReferenceItem`. |
@@ -152,7 +152,7 @@ Each module has a matching `*.test.ts` file unless noted. Only the main entry po
 
 | Module | Main exports | What it does |
 |---|---|---|
-| `ledger.ts` | `SYSTEM_ACCOUNTS`, `ACCOUNT_TYPES`, `ensureLedger`, `sysAccount`, `postEntry`, `reverseEntry`, `reverseBySource`, `accountBalance`, `accountTree`, `trialBalance`, `accountDeleteBlockers`, `createAccount`, `fxRate`, `baseMinor` | Double-entry ledger in EGP. `postEntry(db, { date, memo, source, lines, … }, user)` rejects unbalanced entries and numbers the journal `PREFIX-YYYY-00001` by source (`JV`, `SJ`, `RV`, `DN`, `CN`, `PJ`, `PV`, `CU`, `TV`, `BV`, `CQ`, `CM`, `FA`, `DP`, `RJ`). Posted journals are reversed, never edited. |
+| `ledger.ts` | `SYSTEM_ACCOUNTS`, `ACCOUNT_TYPES`, `ensureLedger`, `sysAccount`, `postEntry`, `reverseEntry`, `reverseBySource`, `accountBalance`, `accountTree`, `trialBalance`, `accountDeleteBlockers`, `createAccount`, `fxRate`, `baseMinor`, `lockedThrough`, `isLockedDate`, `assertOpenPeriod`, `setPeriodLock` | Double-entry ledger in EGP. Postings and reversals dated on or before `db.period_lock.through` throw `LedgerError`. `postEntry(db, { date, memo, source, lines, … }, user)` rejects unbalanced entries and numbers the journal `PREFIX-YYYY-00001` by source (`JV`, `SJ`, `RV`, `DN`, `CN`, `PJ`, `PV`, `CU`, `TV`, `BV`, `CQ`, `CM`, `FA`, `DP`, `RJ`). Posted journals are reversed, never edited. |
 | `receivables.ts` | `syncInvoices`, `recordReceipt`, `voidReceipt`, `issueNote`, `voidNote`, `openDocs`, `invoiceOpen`, `partyStatement`, `partyBalances`, `AGING_BUCKETS`, `agingBucket` | Posts invoices to 1310 or 1320 (agents), revenue 4110 and output VAT 2210, records receipts allocated to invoices and debit notes, issues debit/credit notes, and builds statements and aging. |
 | `payables.ts` | `syncBills`, `recordBillPayment`, `voidBillPayment`, `openBills`, `vendorBalances`, `vendorStatement`, `backfillBills` | Posts vendor bills to the AP account and pays them from cash or bank. |
 | `banking.ts` | `postBankTx`, `addChequeBook`, `receiveCheque`, `issueCheque`, `depositCheque`, `clearCheque`, `bounceCheque`, `cancelCheque`, `spoilChequeLeaf`, `toggleCleared`, `clearedBalance`, `lockReconciliation`, `undoReconciliation` | Bank charges, interest and transfers; cheque books and the cheque life cycle (cheques under collection 1330, cheques payable 2120); bank reconciliation. |
@@ -161,7 +161,11 @@ Each module has a matching `*.test.ts` file unless noted. Only the main entry po
 | `assets.ts` | `registerAsset`, `runDepreciation`, `disposeAsset`, `schedule`, `netBookValue`, `depreciationDue` | Fixed-asset register, straight-line monthly depreciation (`DP`) and disposal with gain/loss. |
 | `taxRates.ts` | `TAX_KINDS`, `ensureTaxRates`, `vatRateOn`, `incomeTaxRateOn`, `taxRateOn`, `checkTaxRate` | Dated VAT, income-tax and WHT rates; documents use the rate in force on their date. |
 | `hr.ts` | `validateEmployee`, `parseEgyptianNationalId`, `employeeDeleteBlockers`, `kpiScore`, `scorecards`, `suggestKpiActual`, `calcCommission`, `saveCommission`, `approveCommission`, `payCommission`, `unpayCommission` | Employees, KPI scorecards and sales commissions (accrued and paid through the ledger). |
-| `roles.ts` | `canSeeView`, `dashboardsFor`, `OPS_VIEWS`, `FINANCE_VIEWS`, `HR_VIEWS`, `ADMIN_ONLY_VIEWS`, `SHARED_MASTER_VIEWS` | Department access for the sidebar and router. |
+| `roles.ts` | `canSeeView`, `dashboardsFor`, `OPS_VIEWS`, `FINANCE_VIEWS`, `FINANCE_SHARED_OPS_VIEWS`, `HR_VIEWS`, `ADMIN_ONLY_VIEWS`, `SHARED_MASTER_VIEWS` | Department access for the sidebar and router. Finance also opens `fees`; `commissions` is a finance screen hidden from `viewer`. |
+| `statements.ts` | `profitAndLoss`, `balanceSheet`, `vatReturn` | Financial statements and the VAT return from ledger postings (FEAT-28). Options `{ from, to, branchOk, today }`; amounts in EGP minor units. |
+| `release.ts` | `blInvoices`, `releaseCheck`, `canOverrideRelease` | B/L cargo release check over every invoice and debit note of the shipment (FEAT-04). |
+| `periodLock.ts` | `lockedDocumentChanges`, `lockedMessage` | Refuses saving invoice / bill changes dated in a closed period (used by `App.handleSaveDb`). |
+| `demo.ts` | `DEMO_MODE`, `tempPassword` | Demo-build switch (`VITE_DEMO`) and random one-time passwords. |
 | `masterData.ts` | `MASTER_CATEGORIES`, `MASTER_GROUPS`, `getCategory`, `saveDraft`, `validateDraft`, `upsertItem`, `removeItem`, `masterOptions`, `checkImoNumber`, `isUnLocode`, `isUnNumber` | Catalogue of lookup lists behind the All categories screen and `QuickSelect` "+ Add new". |
 | `dashboard.ts` | `opsDashboard`, `financeDashboard`, `hrDashboard`, `dueLevel`, `lastMonths` | Figures and series for the three department dashboards (no test for chart rendering). |
 | `blLines.ts` | `blLinesOf`, `blTotals`, `linesFromBooking`, `validateBlLines`, `migrateBlLines`, `partyBlock` | Container lines on a B/L (ISO 6346 numbers, seals, packages, weights, VGM). |
@@ -187,5 +191,5 @@ To transition ShipERP from a single-browser prototype to a multi-user production
 - `GET/POST /api/references`, `GET/POST /api/ucrs`, `GET/POST /api/container-moves`, `GET/POST /api/fees`, `GET/POST /api/costs`
 - `GET/POST /api/receipts`, `/api/notes`, `/api/cheques`, `/api/bank-tx`, `/api/treasury`, `/api/custodies`, `/api/assets`, `/api/tax-rates`, `/api/journals` (post / reverse only), `/api/employees`, `/api/kpis`, `/api/commissions`
 - `GET/POST/PATCH /api/admin/{company,branches,users,templates}`, `GET /api/audit`
-- Server-side period lock, journal numbering and audit are needed before more than one browser can write.
+- The period lock lives in the browser database; a server-side lock, journal numbering and audit are needed before more than one browser can write.
 

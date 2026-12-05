@@ -33,7 +33,7 @@ sequenceDiagram
     end
 
     Fin->>AP: Balances, aging by due date, vendor statement
-    Fin->>TAX: Period: output VAT - input VAT = net VAT payable
+    Fin->>TAX: Period: postings to 2210 - postings to 1510 = net VAT payable
     Fin->>FS: Income statement, balance sheet, trial balance, reference profitability
 ```
 
@@ -41,10 +41,11 @@ sequenceDiagram
 1. **Bill:** each line posts to its service item's cost account; without one, to the bill account, `5110 Direct voyage costs` when the bill has a reference, else `6110 G&A`. Edits re-post, deletes reverse.
 2. **Payment:** `recordBillPayment` with allocation; unallocated amounts are vendor advances. **Void** reverses with a reason.
 3. **Cheques issued:** `issueCheque` takes the next serial from the bank account's active cheque book; spoiled leaves are recorded with `spoilChequeLeaf`.
-4. **Tax report:** VAT rate per document comes from Tax rates (FEAT-34); the income tax estimate uses the income tax rate in force on the period end.
-5. **Statements:** see the limits in FEAT-28; use the trial balance as the control.
+4. **Tax report:** built from the VAT accounts, so invoices, debit and credit notes, bills and custody expense receipts are all included, split by document type, with output and input registers. VAT rate per document comes from Tax rates (FEAT-34); the income tax estimate uses the income tax rate in force on the period end and ledger profit before tax.
+5. **Statements:** income statement and balance sheet come from the ledger and must show *Balanced*. Close the period once the VAT return is filed (WF-11).
 
 ## 5. Error & Recovery Scenarios
 - **Bill with payments:** reduce it with care; payments stay allocated. Void the payment first if the bill is wrong.
 - **Legacy bills:** post them from the banner on Bills & payments › Payments; their old single-sided bank movement is replaced by the payment.
-- **VAT on notes and custody receipts** is not in the tax report yet (FEAT-28); check `1510` and `2210` balances in the trial balance before filing.
+- **Bill in a closed month:** saving is refused; enter it in the open period or ask an admin to reopen the month.
+- **Direct costs** (FEAT-13) are not in the ledger; enter vendor invoices as bills so they reach the statements and the VAT return.

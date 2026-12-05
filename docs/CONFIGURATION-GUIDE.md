@@ -35,6 +35,7 @@ There is no `test` script. Run the 25 unit-test files with `npx tsx --test src/u
 | `GEMINI_API_KEY` | Gemini AI SDK credential (for server-side usage) | **No** — `@google/genai` is not imported in `src/` |
 | `APP_URL` | Hosted Cloud Run / deployment base URL | **No** — no backend/OAuth callbacks exist |
 | `DISABLE_HMR` | Read by `vite.config.ts` (`'true'` disables HMR and watcher) | **Yes** (build/dev tooling only) |
+| `VITE_DEMO` | `'true'` makes a **demo build**: seeds the demo department users (`ops@`, `finance@`, `hr@shiperp.local`), lists the demo sign-ins on the login screen and lets the first admin skip the forced password change. Read at build time by `src/utils/demo.ts` (`DEMO_MODE`). Leave unset for any real install. | **Yes** (not in `.env.example`; set it on the command line: `VITE_DEMO=true npm run build`) |
 
 > **Security Note:** Never expose secrets via `VITE_*` client environment variables. When backend routes or Gemini API calls are added in future work, read `GEMINI_API_KEY` exclusively on the server side (`server.ts`).
 

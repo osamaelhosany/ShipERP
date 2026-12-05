@@ -12,7 +12,7 @@
 
 ### Business Objectives
 1. **Unify Shipment Lifecycle:** Connect Booking -> Operational Reference -> UCR -> Bill of Lading -> Customs Manifest -> Freight Invoice -> Cargo Release in a single data graph.
-2. **Enforce Operational & Financial Controls:** Block cargo release (`BlsView`) if the linked freight invoice remains unpaid; alert operators when clients exceed credit limits (`BookingsView`, `DashboardView`).
+2. **Enforce Operational & Financial Controls:** Block cargo release (`BlsView`, `utils/release.ts`) until every invoice and debit note on the shipment is paid and at least one invoice is raised; alert operators when clients exceed credit limits (`BookingsView`, `DashboardView`).
 3. **Ensure Egyptian Customs (Nafeza) Compliance:** Track 19-digit ACID numbers, flag Egyptian-bound shipments missing ACID filings, and compute 48-hour (short-sea) or 72-hour (deep-sea) manifest submission deadlines.
 4. **Produce Print-Ready Maritime Documents:** Render standardized, print-ready Booking Confirmations, Bills of Lading / Sea Waybills (Draft, Proforma, Original, Telex Release, Non-Negotiable Copy), Commercial Tax Invoices, Sea/DG Manifests, and Statements of Account.
 5. **Track Shipment-Level Profitability:** Consolidate multi-currency revenue and vendor costs into base Egyptian Pounds (EGP) per Operational Reference file (`RefReportView`).
@@ -22,19 +22,19 @@
 ## 3. Target Users (Departments & Roles)
 Roles are defined in `src/types/erp.ts` (`UserRole`). Which screens each role can open is decided in one place, `src/utils/roles.ts` (`canSeeView`, `dashboardsFor`); the sidebar hides the rest and `App.tsx` sends a user back to the dashboard if they open a screen outside their department. Write buttons are further guarded inside each view.
 
-| Role | Label in UI | Dashboard | Screens & responsibilities | Demo sign-in |
+| Role | Label in UI | Dashboard | Screens & responsibilities | Demo sign-in (demo build only) |
 |---|---|---|---|---|
-| `admin` | System Admin | Operations, Finance and HR tabs | Everything, including Company, Branches, Users and Audit log. Only admin can approve fees and pay HR commissions today. | `admin@shiperp.local` / `Admin@123` |
+| `admin` | System Admin | Operations, Finance and HR tabs | Everything, including Company, Branches, Users and Audit log; can override a release hold with a reason and reopen a closed period. | `admin@shiperp.local` / `Admin@123` |
 | `ops` | Operations | Operations | Shipping instructions, bookings, B/Ls, manifest, ACID, UCR, references, container storage, fees, All categories. | `ops@shiperp.local` / `Ops@123` |
-| `finance` | Finance & Accounts | Finance | Chart of accounts and journals, clients and agents, invoices, receipts and notes, statements, vendors and bills, custodies, treasury, banks and cheques, FX and tax rates, tax and financial reports, invoice layout, direct costs, reference profit, All categories. | `finance@shiperp.local` / `Finance@123` |
+| `finance` | Finance & Accounts | Finance | Chart of accounts and journals, clients and agents, invoices, receipts and notes, statements, vendors and bills, custodies, treasury, banks and cheques, FX and tax rates, tax and financial reports, invoice layout, direct costs, reference profit, period close, fee approval (Amend & cancel fees), paying employee commissions, All categories. | `finance@shiperp.local` / `Finance@123` |
 | `hr` | HR & Personnel | HR | Employees and documents, KPI scorecards, commissions. | `hr@shiperp.local` / `Hr@123` |
-| `viewer` | Viewer (Read-Only) | Operations | Every screen except HR and admin screens, without write controls. | — |
+| `viewer` | Viewer (Read-Only) | Operations | Every screen except HR, employee commissions and admin screens, without write controls. | — |
 
 ---
 
 ## 4. Main Problems Solved
 1. **Fragmented Maritime Documentation:** One shipment record flows from shipping instruction to booking, B/L (with per-container lines), manifest and invoice without re-keying (`BookingsView.tsx`, `blLines.ts`).
-2. **Premature Cargo Release Risk:** B/L release is blocked while the booking's freight invoice is unpaid (`BlsView.tsx`). See the assessment for the remaining gap in this check.
+2. **Premature Cargo Release Risk:** B/L release is held while any invoice or debit note on the booking or B/L is open, or nothing has been invoiced; an admin override needs a reason and is audited.
 3. **Nafeza ACI Penalties:** Surfaces missing 19-digit ACIDs on `EG*` discharge ports, tracks CargoX documents and counts down to the 48h / 72h manifest deadline (`AcidView.tsx`, `nafeza.ts`).
 4. **Unreliable finance figures:** Invoices, receipts, notes, bills, payments, cheques, bank movements, treasury rows, custodies, commissions and depreciation all post balanced journals to one EGP ledger (`ledger.ts`), so statements, aging and the trial balance come from the same data.
 5. **Multi-Currency Margin Blindness:** Converts USD/EUR/SAR/GBP revenue and costs into EGP at dated rates to show profit per shipment reference (`refProfit.ts`).

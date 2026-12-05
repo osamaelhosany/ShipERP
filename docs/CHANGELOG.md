@@ -1,5 +1,17 @@
 # Documentation Changelog
 
+## 2026-12-05 — Accounting and release fixes from the docs review
+
+Code and docs changed together. Resolves CRIT-03, CRIT-04, HIGH-08, HIGH-09, HIGH-10 and HIGH-11 in [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md).
+
+- **Financial statements from the ledger (FEAT-28):** new `utils/statements.ts`. The income statement lists revenue, cost of sales, operating expenses and other income per account from postings; the balance sheet groups every asset, liability and equity account and closes earnings into equity, with a *Balanced* / difference banner. The overhead % is no longer deducted in the statements. Notes show what is outside the ledger (direct costs, legacy documents).
+- **VAT return from the VAT accounts (FEAT-28):** output and input VAT come from postings to 2210 and 1510, so debit and credit notes, custody expense receipts, manual journals and reversals are included; split by document type, with registers that show the taxable base and journal.
+- **B/L release check (FEAT-04, WF-02):** new `utils/release.ts`. Release is held until every invoice on the booking, every fee invoice on the B/L and every debit note on those invoices is paid, and is held when nothing is invoiced. Admin can override with a reason (stored on the B/L, audited). The hold reasons show in the row instead of an alert.
+- **Finance access (FEAT-10, FEAT-20, FEAT-23, WF-05, WF-10):** finance opens Amend & cancel fees to approve and invoice fees, and has Accounting › **Employee commissions** to pay and undo payments. HR still accrues and approves. Viewers cannot see commissions.
+- **Period lock (FEAT-14, WF-11):** Accounting › Chart of accounts › **Period close**. Postings, reversals and invoice / bill changes dated in a closed period are refused. Finance or admin closes; only admin reopens, with a reason.
+- **Demo users (FEAT-01, FEAT-23, WF-01, configuration and deployment guides):** demo department users and sign-in hints only in a demo build (`VITE_DEMO=true`); the first admin must change the password in a normal build; password reset and new users get a random one-time password.
+- **Tests:** 147 tests in 29 files (new: `statements`, `release`, `periodLock`, `demo`).
+
 ## 2026-12-05 — Docs brought up to date with the current code
 
 **New feature docs:** FEAT-29 Receipts, debit & credit notes · FEAT-30 Employee custodies · FEAT-31 Treasury general ledger & day book · FEAT-32 Banks, cheques & reconciliation · FEAT-33 Fixed assets & depreciation · FEAT-34 Tax rates.

@@ -8,7 +8,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Access:** Sidebar -> Operations -> **Amend & cancel fees**, or the `Amend fee` / `Cancel + fee` buttons on Bookings, B/Ls and Manifest. The buttons open a new fee prefilled with the booking, B/L or voyage that was clicked.
+- **Access:** Sidebar -> Operations -> **Amend & cancel fees** (open to `ops`, `finance` and `admin`), or the `Amend fee` / `Cancel + fee` buttons on Bookings, B/Ls and Manifest. The buttons open a new fee prefilled with the booking, B/L or voyage that was clicked.
 - **Sections:**
   - **Overview:** KPIs (all, pending approval, to invoice, invoiced unpaid, paid, waived; totals per currency), totals by fee type and a "needs attention" list.
   - **Fee register:** add / edit / delete form and a filterable table (search, type, status, timing) with expandable details and per-fee history.
@@ -41,5 +41,5 @@ Legacy rows (`type` = booking / bl / manifest / cancel) are read through `normal
 - `src/App.tsx`: `handleNavigateToFee` stores the clicked document as `feePrefill`.
 
 ## Access note (December 2026)
-- Since department access was introduced (FEAT-23), Amend & cancel fees is an **Operations** screen: `finance` users can no longer open it, although the code still lets `finance` record and approve fees (`canApprove = admin || finance`). Today only an admin can approve discounted, waived or above-limit fees. Add `fees` to `FINANCE_VIEWS` in `src/utils/roles.ts`, or give finance an approvals list, to restore the intended four-eyes control.
+- Amend & cancel fees is an Operations screen that finance can also open (`FINANCE_SHARED_OPS_VIEWS` in `src/utils/roles.ts`), so finance can approve or reject discounted, waived or above-limit fees and raise the fee invoice. Operations records; finance approves (not its own fee unless admin): a four-eyes control on fee revenue. For finance users the screen appears under the Operations heading in the sidebar.
 - The Finance dashboard shows *Unbilled amend fees* and links to this screen only for roles that can open it.

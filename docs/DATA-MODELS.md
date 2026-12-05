@@ -147,14 +147,15 @@ Common metadata inherited by most operational, financial, and admin models:
 | `rate_history` | `ExchangeRateHistoryEntry[]` | No | Date-by-date historical exchange rate log. |
 | `brand` | `Partial<CompanyBrand>` | No | Carrier legal branding used in UI and printed documents. |
 | `tpl` | `Partial<InvoiceLayoutTpl>` | No | Printable invoice layout and label dictionary (`L`). |
-| `rpt` | `{ oh?: string \| number; tax?: string \| number }` | No | Reference profitability & financial report overhead % and corporate tax % defaults. |
+| `rpt` | `{ oh?: string \| number; tax?: string \| number }` | No | Reference profitability overhead % and corporate tax % defaults (the financial statements no longer apply an overhead %). |
 | `voy` | `Record<string, any>` | No | Per-voyage manifest metadata keyed by `"${vessel} / ${voyage_no}"` (particulars, `bl_ids` selection, `status: 'final'`, Nafeza e-manifest filing `nafeza`). |
 | `nafeza` | `{ setup?: Record<string, boolean> }` | No | Agency Nafeza onboarding checklist. |
 | `print_layouts` | `{ booking?, bl?, manifest?: 'A' \| 'B' \| 'C' }` | No | Chosen print layout per document (Admin › Appearance). |
 | `m` | `Record<string, MasterGenericItem[]>` | Yes | Master directories: `containers`, `container_types`, `storage_locations`, `dg_goods`, `ports`, `vessels`, `tariffs`, `charters`, `service_items`, `customers`, `agents`, `vendors`, `departments` (see FEAT-21; references, accounts, currencies, tax rates and employees live in their own collections). |
 | `audit` | `AuditEntry[]` | Yes | Reverse-chronological audit log (capped at 200 entries). |
 | `seeded_items` | `number` | No | Seed flag (`1`). |
-| `demo_users_seeded` | `boolean` | No | Demo department users were added once. |
+| `demo_users_seeded` | `boolean` | No | Demo department users were added once (demo build only). |
+| `period_lock` | `PeriodLock` (`through`, `by`, `at`, `note?`, `history?[]`) | No | Books closed through `through` (YYYY-MM-DD): postings, reversals and invoice / bill changes dated on or before it are refused. `history` keeps earlier close dates, newest first. |
 
 ---
 
@@ -176,7 +177,7 @@ Common metadata inherited by most operational, financial, and admin models:
 - **`VgmContainerEntry`:** `id`, `container_no`, `container_type`, `seal_no?`, `cargo_weight_kg`, `tare_weight_kg`, `vgm_weight_kg`, `weighbridge_ticket?` (legacy), `shipper_seal?` / `customs_seal?` (legacy), `stage?`, `picked_up_at?` / `gated_in_at?` / `loaded_at?` (auto-stamped from `stage`). This is the single source of VGM; the SI, B/L and VGM certificate read from it.
 
 ### 4.3 `BillOfLading` (extends `BaseEntity`)
-- **Identity & Lifecycle:** `no` (`BL-...`), `booking_id` (`string | null`), `booking_no?`, `status` (`'draft' | 'approved' | 'issued' | 'released'`), `bl_type` (`'original' | 'telex_release' | 'seaway_bill' | null`), `doc_kind?` (`'draft' | 'proforma'`), `confirmed_by?`, `confirmed_on?`, `copies?: Array<{ no: number; at: string; by: string }>`.
+- **Identity & Lifecycle:** `no` (`BL-...`), `booking_id` (`string | null`), `booking_no?`, `status` (`'draft' | 'approved' | 'issued' | 'released'`), `bl_type` (`'original' | 'telex_release' | 'seaway_bill' | null`), `doc_kind?` (`'draft' | 'proforma'`), `confirmed_by?`, `confirmed_on?`, `release_override?` (`{ by, at, reason, blockers[] }`, set when an admin releases against open items), `copies?: Array<{ no: number; at: string; by: string }>`.
 - **Parties & References:** `shipper`, `consignee`, `notify?`, `also_notify?`, `carrier_name?`, `export_refs?`, `fwd_refs?`, `ref_id?`, `ucr_id?`.
 - **Customs & Nafeza:** `hs_code?`, `importer_tax?`, `exporter_vat?`, `exporter_cc?`, `acid_no?`, `mbl_no?`, `movement?` (`'import' | 'transit' | 'transhipment'`).
 - **Voyage & Equipment:** `pol`, `pod`, `vessel`, `voyage_no`, `place_receipt?`, `place_delivery?`, `delivery_status?`, `precarried?`, `onward?`, `origin?`, `on_board_date?`, `container_no?`, `container_type?`, `seal_no?`, `tare_weight?`, `packages?`, `cargo`, `marks?`, `gross_weight?`, `net_weight?`, `cbm?`.
@@ -264,8 +265,8 @@ Common metadata inherited by most operational, financial, and admin models:
 
 On first boot (`createInitialDatabase()`), ShipERP populates:
 - **Branches:** `ALY` (Alexandria HQ), `DAM` (Damietta Terminal).
-- **Admin User:** `admin@shiperp.local` / `Admin@123` (`role: 'admin'`).
-- **Demo department users** (added once, also to existing databases): `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123`.
+- **Admin User:** `admin@shiperp.local` / `Admin@123` (`role: 'admin'`, must change the password at first sign-in unless a demo build).
+- **Demo department users** (demo build only, `VITE_DEMO=true`; added once): `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123`.
 - **System control accounts** (`ensureLedger`): 19 accounts from `1310` receivables to `6200` depreciation (FEAT-14).
 - **Tax rates** (`ensureTaxRates`): VAT 14%, corporate income tax 22.5%, WHT 1%, 3%, 5%.
 - **FX Rates & History:** `EGP=1`, `USD=48.50`, `EUR=52.20`, `SAR=12.92`, `GBP=61.80`, plus historical dated entries in `rate_history`.

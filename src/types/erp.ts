@@ -336,6 +336,8 @@ export interface BillOfLading extends BaseEntity {
   cbm?: string | number;
   confirmed_by?: string;
   confirmed_on?: string;
+  /** Released although the release check found open items (finance / admin override). */
+  release_override?: { by: string; at: string; reason: string; blockers: string[] };
   /** Container lines; the legacy container_no / seal_no / weights are kept in sync as totals. */
   containers?: BlContainerLine[];
   /** Master (carrier) or house (NVOCC / forwarder) B/L. */
@@ -1312,4 +1314,17 @@ export interface ShipERPDatabase {
   seeded_items?: number;
   /** Demo department users (ops / finance / hr) were added once. */
   demo_users_seeded?: boolean;
+  /** Accounting period lock: no posting, reversal or document change dated on or before `through`. */
+  period_lock?: PeriodLock;
+}
+
+/** Books closed through a date (month-end / year-end close). */
+export interface PeriodLock {
+  /** Last closed day (YYYY-MM-DD). Entries dated on or before it are refused. */
+  through: string;
+  by: string;
+  at: string;
+  note?: string;
+  /** Earlier lock dates, newest first (audit of closes and reopens). */
+  history?: Array<{ through: string; by: string; at: string; note?: string }>;
 }
