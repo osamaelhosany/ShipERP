@@ -3,7 +3,7 @@
 ## Feature Information
 - **Feature Name:** Authentication, First-Login Password Reset & Session Management
 - **Feature ID:** `FEAT-01`
-- **Description:** Client-side credential verification against `db.users`, forced password rotation on flagged accounts (`must_change`), demo sign-ins per department, and in-memory session lifecycle (`currentUser` + Sign Out).
+- **Description:** Client-side credential verification against `db.users`, forced password rotation on flagged accounts (`must_change`), demo sign-ins per department (demo build only), and in-memory session lifecycle (`currentUser` + Sign Out).
 - **Business Purpose:** Restrict workstation access to active staff accounts and enforce password updates after admin provisioning or password resets.
 - **Target User / Actor:** All ShipERP users (`admin`, `ops`, `finance`, `hr`, `viewer`).
 - **Implementation Status:** Implemented (client-side only; no server token or persistent session across page reloads).
@@ -11,7 +11,7 @@
 ## User Experience
 - **Accessibility:** Rendered automatically by `src/App.tsx` whenever `currentUser === null`. Sign out is accessible from `Header.tsx` (`Sign out` button).
 - **Step-by-Step User Journey:**
-  1. Unauthenticated user sees the branded `LoginScreen` card (pre-filled with demo admin credentials `admin@shiperp.local` / `Admin@123`).
+  1. Unauthenticated user sees the branded `LoginScreen` card. In a demo build (`VITE_DEMO=true`) it is pre-filled with `admin@shiperp.local` / `Admin@123` and lists the demo sign-ins; in a normal build the form is empty.
   3. User clicks **Sign In to Workstation**.
   4. If `user.must_change` is `true`, the form transitions to a password-reset screen requiring a new password (`>= 8` characters).
   5. On success, `App` sets `currentUser`, displays the main workspace, and shows toast `"Welcome back, {user.name}!"`.
@@ -44,7 +44,8 @@
 - **Modifying:** To add real auth, replace `LoginScreen` verification with a `POST /api/auth/login` call and store an `HttpOnly` session cookie or bearer token.
 
 ## Updates (December 2026)
-- The login screen lists demo sign-ins per department (click to fill): Admin `admin@shiperp.local` / `Admin@123`, Operations `ops@shiperp.local` / `Ops@123`, Accounting & finance `finance@shiperp.local` / `Finance@123`, HR `hr@shiperp.local` / `Hr@123`. The department users are added once to new and existing databases (`seedDemoUsers`, flag `db.demo_users_seeded`).
+- **Demo build only** (`VITE_DEMO=true`, `src/utils/demo.ts` `DEMO_MODE`): the login screen lists demo sign-ins per department (click to fill): Admin `admin@shiperp.local` / `Admin@123`, Operations `ops@shiperp.local` / `Ops@123`, Accounting & finance `finance@shiperp.local` / `Finance@123`, HR `hr@shiperp.local` / `Hr@123`, and the department users are added once (`seedDemoUsers`, flag `db.demo_users_seeded`).
+- **Normal build:** no demo users are added to new or existing databases, the login form is empty, and the first admin `admin@shiperp.local` / `Admin@123` is created with `must_change: true`, so the password must be changed at the first sign-in.
 - After sign-in each role lands on its own department dashboard (FEAT-02) and sees only its department's menus (FEAT-23).
 - Sign out no longer shows a toast and returns to the dashboard view for the next user.
 - The theme selectors were removed from the header and the login card; the theme is chosen in Admin › Appearance and remembered in `localStorage['shiperp.theme']`.

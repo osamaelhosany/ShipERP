@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { ShipERPDatabase, User } from '../types/erp';
 import { normalizeAccountType, accountTypeMeta, ACCOUNT_TYPES } from '../utils/ledger';
+import { fmtDate } from '../utils/dates';
 import { ChartOfAccountsPanel, JournalPanel, TrialBalancePanel } from './LedgerPanels';
 import { FixedAssetsPanel } from './FixedAssetsPanel';
-import { BookOpen, Layers, Scale, Truck } from 'lucide-react';
+import { PeriodClosePanel } from './PeriodClosePanel';
+import { lockedThrough } from '../utils/ledger';
+import { BookOpen, Layers, Scale, Truck, Lock } from 'lucide-react';
 
 interface AccountingViewProps {
   db: ShipERPDatabase;
@@ -18,7 +21,7 @@ export const ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPES;
 export { normalizeAccountType };
 export const getAccountTypeMeta = accountTypeMeta;
 
-type Tab = 'coa' | 'assets' | 'journal' | 'trial';
+type Tab = 'coa' | 'assets' | 'journal' | 'trial' | 'close';
 
 export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
   const [activeTab, setActiveTab] = useState<Tab>('coa');
@@ -30,6 +33,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
     { key: 'assets', label: `Fixed assets & depreciation (${(db.assets || []).filter((a) => a.status === 'active').length})`, icon: <Truck className="w-4 h-4" /> },
     { key: 'journal', label: `Journal entries (${(db.journals || []).length})`, icon: <BookOpen className="w-4 h-4" /> },
     { key: 'trial', label: 'Trial balance', icon: <Scale className="w-4 h-4" /> },
+    { key: 'close', label: lockedThrough(db) ? `Period close (closed to ${fmtDate(lockedThrough(db))})` : 'Period close', icon: <Lock className="w-4 h-4" /> },
   ];
   const panelProps = { db, user, selectedBranch, onSaveDb, onNotify };
 
@@ -55,6 +59,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
       {activeTab === 'assets' && <FixedAssetsPanel {...panelProps} />}
       {activeTab === 'journal' && <JournalPanel {...panelProps} />}
       {activeTab === 'trial' && <TrialBalancePanel {...panelProps} />}
+      {activeTab === 'close' && <PeriodClosePanel {...panelProps} />}
 
     </div>
   );

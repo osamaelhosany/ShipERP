@@ -3,6 +3,7 @@ import { ShipERPDatabase, User, BillOfLading } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { BlForm } from '../components/BlForm';
 import { blLinesOf } from '../utils/blLines';
+import { releaseCheck, canOverrideRelease } from '../utils/release';
 import { Printer, Edit3, Trash2, Check, ArrowRight, Copy, AlertTriangle } from 'lucide-react';
 
 interface BlsViewProps {
@@ -34,6 +35,8 @@ export const BlsView: React.FC<BlsViewProps> = ({
 
   // Quick inputs per BL row
   const [docKindSelect, setDocKindSelect] = useState<Record<string, 'draft' | 'proforma'>>({});
+  const [overrideFor, setOverrideFor] = useState<string | null>(null);
+  const [overrideReason, setOverrideReason] = useState('');
   const [issueTypeSelect, setIssueTypeSelect] = useState<Record<string, 'original' | 'telex_release' | 'seaway_bill'>>({});
 
   const editingBl = editingId ? db.bls.find((b) => b.id === editingId) || null : null;
@@ -118,20 +121,24 @@ export const BlsView: React.FC<BlsViewProps> = ({
     onSaveDb(newDb);
   };
 
-  const handleReleaseCargo = (bl: BillOfLading) => {
-    // Check if freight invoice is paid
-    const inv = db.invoices.find((i) => i.booking_id === bl.booking_id);
-    if (inv && inv.status !== 'paid') {
-      alert(`Cargo release is blocked: Freight Invoice ${inv.no} is UNPAID ($${inv.amount}).\nPlease settle payment in Invoices first.`);
-      return;
-    }
+  const handleReleaseCargo = (bl: BillOfLading, override?: string) => {
+    // Every invoice and debit note on the booking / B/L must be settled, and at least one invoice raised.
+    const check = releaseCheck(db, bl);
+    if (!check.ok && !(override && override.trim() && canOverrideRelease(user.role))) return;
 
-    const newDb = { ...db };
+    const newDb = { ...db, bls: db.bls.map((b) => (b.id === bl.id ? { ...b } : b)) };
     const target = newDb.bls.find((b) => b.id === bl.id);
     if (!target) return;
 
     target.status = 'released';
-    logAudit(newDb, 'bl.released', target.no, user.email);
+    if (!check.ok && override) {
+      target.release_override = { by: user.email, at: nowIso(), reason: override.trim(), blockers: check.blockers };
+      logAudit(newDb, 'bl.released_override', `${target.no}: ${override.trim()} [${check.blockers.join(' ')}]`, user.email);
+    } else {
+      logAudit(newDb, 'bl.released', target.no, user.email);
+    }
+    setOverrideFor(null);
+    setOverrideReason('');
     onSaveDb(newDb);
   };
 
@@ -199,7 +206,7 @@ export const BlsView: React.FC<BlsViewProps> = ({
             </h3>
             <p className="text-xs text-[var(--mut)] mt-0.5">
               Strict 3-step maritime chain of custody: <strong>Draft / Proforma &rarr; Approved &rarr; Issued &rarr; Released</strong>.
-              Release is blocked until freight invoice is paid.
+              Release is held until every invoice and debit note on the booking or B/L is paid (and at least one invoice is raised).
             </p>
           </div>
         </div>
@@ -219,8 +226,8 @@ export const BlsView: React.FC<BlsViewProps> = ({
             </thead>
             <tbody className="divide-y divide-[var(--ln)]">
               {filteredBls.map((bl) => {
-                const linkedInv = db.invoices.find((i) => i.booking_id === bl.booking_id);
-                const isPaid = !linkedInv || linkedInv.status === 'paid';
+                const release = releaseCheck(db, bl);
+                const isPaid = release.ok;
 
                 return (
                   <tr key={bl.id} className="hover:bg-[var(--ln)]/15 transition-colors">
@@ -312,18 +319,27 @@ export const BlsView: React.FC<BlsViewProps> = ({
                     </td>
 
                     <td className="py-3 px-3 align-top text-center">
-                      {linkedInv ? (
+                      {release.invoices.length ? (
                         <span
+                          title={release.invoices.map((i) => i.no).join(', ')}
                           className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
                             isPaid
                               ? 'bg-emerald-500/15 text-emerald-500 border border-emerald-500/30'
                               : 'bg-amber-500/15 text-amber-500 border border-amber-500/30'
                           }`}
                         >
-                          {linkedInv.status}
+                          {isPaid ? 'paid' : `${release.open.length} open`}
                         </span>
                       ) : (
-                        <span className="text-[10px] text-[var(--mut)]">No Invoice</span>
+                        <span className="text-[10px] text-amber-500 font-semibold">No invoice</span>
+                      )}
+                      {release.invoices.length > 1 && (
+                        <div className="text-[10px] text-[var(--mut)] mt-0.5">{release.invoices.length} invoices</div>
+                      )}
+                      {bl.release_override && (
+                        <div className="text-[10px] text-red-400 mt-0.5" title={`${bl.release_override.reason} (${bl.release_override.by})`}>
+                          Released by override
+                        </div>
                       )}
                     </td>
 
@@ -393,10 +409,44 @@ export const BlsView: React.FC<BlsViewProps> = ({
                                   : 'Release Cargo'}
                               </button>
                             ) : (
-                              <span className="flex items-center gap-1 px-2 py-1 rounded bg-amber-500/20 text-amber-500 border border-amber-500/40 text-[10px] font-bold">
-                                <AlertTriangle className="w-3 h-3" />
-                                <span>Hold: Freight Unpaid</span>
-                              </span>
+                              <div className="space-y-1 max-w-[260px]">
+                                <span className="inline-flex items-center gap-1 px-2 py-1 rounded bg-amber-500/20 text-amber-500 border border-amber-500/40 text-[10px] font-bold">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  <span>Hold: {release.invoices.length ? 'charges unpaid' : 'not invoiced'}</span>
+                                </span>
+                                <ul className="m-0 pl-4 list-disc text-[10px] text-amber-500">
+                                  {release.blockers.map((b) => <li key={b}>{b}</li>)}
+                                </ul>
+                                {canOverrideRelease(user.role) && (
+                                  overrideFor === bl.id ? (
+                                    <div className="flex items-center gap-1">
+                                      <input
+                                        value={overrideReason}
+                                        onChange={(e) => setOverrideReason(e.target.value)}
+                                        placeholder="Reason (credit terms, bank guarantee, LOI)"
+                                        className="flex-1 min-w-0 px-2 py-0.5 rounded border border-[var(--ln)] bg-[var(--bg)] text-[10px] text-[var(--ink)]"
+                                      />
+                                      <button
+                                        disabled={!overrideReason.trim()}
+                                        onClick={() => handleReleaseCargo(bl, overrideReason)}
+                                        className="px-2 py-0.5 rounded bg-red-600 text-white font-bold text-[10px] disabled:opacity-50"
+                                      >
+                                        Release
+                                      </button>
+                                      <button onClick={() => { setOverrideFor(null); setOverrideReason(''); }} className="px-1.5 py-0.5 rounded border border-[var(--ln)] text-[10px] text-[var(--mut)]">
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  ) : (
+                                    <button
+                                      onClick={() => { setOverrideFor(bl.id); setOverrideReason(''); }}
+                                      className="px-2 py-0.5 rounded border border-red-500/40 text-red-400 text-[10px] font-semibold hover:bg-red-500/10"
+                                    >
+                                      Override and release…
+                                    </button>
+                                  )
+                                )}
+                              </div>
                             )}
                           </div>
                         )}

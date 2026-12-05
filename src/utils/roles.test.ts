@@ -18,6 +18,12 @@ test('menus follow the department', () => {
   assert.equal(canSeeView('ops', 'hr'), false);
   assert.equal(canSeeView('finance', 'treasury'), true);
   assert.equal(canSeeView('finance', 'bls'), false);
+  // Finance approves and invoices fees, and pays employee commissions.
+  assert.equal(canSeeView('finance', 'fees'), true);
+  assert.equal(canSeeView('finance', 'commissions'), true);
+  assert.equal(canSeeView('ops', 'commissions'), false);
+  assert.equal(canSeeView('hr', 'commissions'), false);
+  assert.equal(canSeeView('viewer', 'commissions'), false);
   assert.equal(canSeeView('hr', 'hr'), true);
   assert.equal(canSeeView('hr', 'invoices'), false);
   assert.equal(canSeeView('hr', 'users'), false);

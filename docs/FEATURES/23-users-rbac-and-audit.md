@@ -13,15 +13,15 @@
   - Sidebar -> **Admin** -> **Users** (`currentView === 'users'`).
   - Sidebar -> **Admin** -> **Audit log** (`currentView === 'audit'`).
 - **Users Actions:**
-  - Create User (`Full Name *`, `Email Address *`, `Security Role`, `Initial Password *` defaulting to `'User@123'`). New users are granted access to all `db.branches` and flagged `must_change: true`.
-  - **Reset Pass** -> resets password hash to `'Admin@123'` (`must_change: true`) and logs `users.pass_reset`.
+  - Create User (`Full Name *`, `Email Address *`, `Security Role`, `Initial Password *` pre-filled with a random one-time password from `tempPassword()`, refreshed after each new user). New users are granted access to all `db.branches` and flagged `must_change: true`.
+  - **Reset Pass** -> generates a random 12-character one-time password (`tempPassword()` in `utils/demo.ts`: upper, lower, digit and symbol, from `crypto.getRandomValues`), sets `must_change: true`, logs `users.pass_reset`, and shows the password once in a banner on the Users screen for the admin to pass on privately.
 - **Audit Trail:** Displays timestamp, operator email, action tag, and detail string for up to 200 most recent events (read-only).
 
 ## Technical Implementation
 - **Source Files:** `src/views/AdminViews.tsx` (`UsersView` lines 273–426, `AuditView` lines 431–475), `src/services/db.ts` (`hashPassword`, `logAudit`).
 - **Key Functions:**
   - `handleAddUser` (`AdminViews.tsx:286`): Async SHA-256 hashes initial password, appends `User`, logs `users.created`.
-  - `handleResetPass` (`AdminViews.tsx:310`): Async SHA-256 hashes `'Admin@123'`, sets `must_change: true`, logs `users.pass_reset`.
+  - `handleResetPass`: hashes a new `tempPassword()`, sets `must_change: true`, logs `users.pass_reset`, shows the password once.
   - `logAudit(db, action, detail, email)` (`db.ts:127`): Prepends `{ at, user, action, detail }` to `db.audit` and caps array length at `200` (`slice(0, 200)`).
 
 ## Feature Dependencies
@@ -36,7 +36,7 @@
 - **Role editing:** the role can be changed inline in the users table. The last active system admin cannot be demoted or disabled; you cannot disable your own account. Audit action `users.updated`.
 - **Enable / disable:** a disabled user cannot sign in.
 - **Role labels** (`ROLE_OPTIONS` in `src/utils/roles.ts`): System admin (all departments), Operations, Accounting & finance, HR & personnel, Viewer (read-only).
-- **Screen access** (`canSeeView`): `admin` sees everything; `ops` sees Operations screens plus All categories; `finance` sees Accounting screens plus All categories; `hr` sees HR only; `viewer` sees every working screen except HR and the admin screens. Dashboard and Appearance are open to all. Company profile, Branches, Users and Audit log are admin only.
+- **Screen access** (`canSeeView`): `admin` sees everything; `ops` sees Operations screens plus All categories; `finance` sees Accounting screens (including **Employee commissions**) plus All categories and **Amend & cancel fees** (to approve and invoice fees); `hr` sees HR only; `viewer` sees every working screen except HR, Employee commissions and the admin screens. Dashboard and Appearance are open to all. Company profile, Branches, Users and Audit log are admin only.
 - `App.tsx` sends a user who lands on a screen outside their department back to the dashboard, so access is enforced on routing as well as in the sidebar (the earlier “direct URL access” gap is closed).
-- **Demo sign-ins:** `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123` are seeded once (`DEMO_USERS`, `seedDemoUsers`) and listed on the login screen. Disable or delete them before real use.
-- **Reset password** still sets the password to `Admin@123` for any user (with `must_change`). A random one-time password would be safer.
+- **Demo sign-ins exist only in a demo build** (`VITE_DEMO=true`, see the configuration guide): `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123` are then seeded once (`DEMO_USERS`, `seedDemoUsers`) and listed on the login screen. A normal build never adds them, to new or existing databases, and the login form is empty.
+- In a normal build the first admin (`admin@shiperp.local` / `Admin@123`) must change the password at the first sign-in.

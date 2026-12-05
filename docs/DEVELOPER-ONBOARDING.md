@@ -19,16 +19,16 @@
    ```
 2. **Start the local development server (port 3000):**
    ```bash
-   npm run dev
+   VITE_DEMO=true npm run dev
    ```
-   Opens Vite dev server on `http://localhost:3000` (`--port=3000 --host=0.0.0.0`).
-3. **Sign in to the workstation.** The seed creates one user per department:
+   Opens Vite dev server on `http://localhost:3000` (`--port=3000 --host=0.0.0.0`). `VITE_DEMO=true` makes a demo build; without it only the admin exists and must change the password at the first sign-in.
+3. **Sign in to the workstation.** A demo build creates one user per department:
 
    | Email | Password | Department | Sees |
    |---|---|---|---|
    | `admin@shiperp.local` | `Admin@123` | Admin | Everything |
    | `ops@shiperp.local` | `Ops@123` | Operations | Bookings, B/Ls, SI/VGM, ACID, manifest, references, storage, fees, master data |
-   | `finance@shiperp.local` | `Finance@123` | Finance | Invoices, receipts, notes, bills, treasury, banks, cheques, custodies, assets, ledger, taxes, reports, master data |
+   | `finance@shiperp.local` | `Finance@123` | Finance | Invoices, receipts, notes, bills, treasury, banks, cheques, custodies, employee commissions, assets, ledger, period close, taxes, reports, fee approvals, master data |
    | `hr@shiperp.local` | `Hr@123` | HR | Employees, KPIs and commissions (not master data) |
 
    Department access is defined in `src/utils/roles.ts` (`canSeeView`, `dashboardsFor`).

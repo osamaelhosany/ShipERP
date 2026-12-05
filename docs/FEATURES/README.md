@@ -22,19 +22,19 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 |---|---|---|---|---|---|
 | FEAT-26 | Shipping instructions / declarations (PDF, .docx) & SOLAS VGM | `ShippingInstructionView.tsx`, `BookingContainersModal.tsx` | admin, ops | Implemented | [26](./26-shipping-instructions-and-vgm.md) |
 | FEAT-03 | Liner & charter bookings, Containers & VGM | `BookingsView.tsx` | admin, ops | Implemented | [03](./03-bookings-management.md) |
-| FEAT-04 | Bills of lading: sectioned form, lifecycle, release gate | `BlForm.tsx`, `BlsView.tsx` | admin, ops | Implemented | [04](./04-bills-of-lading-lifecycle.md) |
+| FEAT-04 | Bills of lading: sectioned form, lifecycle, release gate | `BlForm.tsx`, `BlsView.tsx`, `utils/release.ts` | admin, ops | Implemented | [04](./04-bills-of-lading-lifecycle.md) |
 | FEAT-05 | Cargo & DG manifest, manifest reports | `ManifestView.tsx`, `ManifestReportsView.tsx` | admin, ops (finalise); admin (reopen) | Implemented | [05](./05-customs-sea-manifest.md) |
 | FEAT-06 | NAFEZA ACID (ACID register, loading gate, e-manifest, D/O) | `AcidView.tsx`, `utils/nafeza.ts` | admin, ops | Implemented (tracked workflow, no Nafeza API) | [06](./06-egyptian-nafeza-acid-tracking.md) |
 | FEAT-07 | UCR tracking (Nafeza / WCO) | `UcrView.tsx`, `utils/ucr.ts` | not guarded (viewer can edit) | Implemented | [07](./07-ucr-tracking.md) |
 | FEAT-08 | Operational references (job files) | `ReferenceViews.tsx` | not guarded (viewer can edit) | Implemented | [08](./08-operational-references.md) |
 | FEAT-09 | Container storage & depot movements | `OperationsViews.tsx` (`StorageView`) | admin, ops | Implemented | [09](./09-container-storage-and-yard.md) |
-| FEAT-10 | Amendment & cancellation fees | `FeesView.tsx`, `utils/fees.ts` | admin, ops (finance cannot open the screen) | Implemented | [10](./10-amendment-and-cancellation-fees.md) |
+| FEAT-10 | Amendment & cancellation fees | `FeesView.tsx`, `utils/fees.ts` | admin, ops, finance (finance approves) | Implemented | [10](./10-amendment-and-cancellation-fees.md) |
 | FEAT-15 | Reference profitability report | `ReferenceViews.tsx`, `utils/refProfit.ts` | n/a | Implemented | [15](./15-reference-profitability-report.md) |
 
 ### Accounting
 | ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
-| FEAT-14 | Chart of accounts, journal entries, trial balance | `AccountingView.tsx`, `LedgerPanels.tsx`, `utils/ledger.ts` | admin, finance | Implemented | [14](./14-accounting-and-reconciliation.md) |
+| FEAT-14 | Chart of accounts, journal entries, trial balance, period close | `AccountingView.tsx`, `LedgerPanels.tsx`, `PeriodClosePanel.tsx`, `utils/ledger.ts`, `utils/periodLock.ts` | admin, finance | Implemented | [14](./14-accounting-and-reconciliation.md) |
 | FEAT-33 | Fixed assets & depreciation | `FixedAssetsPanel.tsx`, `utils/assets.ts` | admin, finance | Implemented | [33](./33-fixed-assets-and-depreciation.md) |
 | FEAT-18 | Clients & agents directory | `EntityViews.tsx` (`ClientsView`) | admin, finance, ops | Implemented | [18](./18-clients-directory.md) |
 | FEAT-11 | Customer & agent invoices | `InvoicesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [11](./11-invoicing-and-receivables.md) |
@@ -48,13 +48,13 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | FEAT-32 | Banks, cheques, deposits / withdrawals, reconciliation, statements | `BankingView.tsx`, `utils/banking.ts` | admin, finance | Implemented | [32](./32-banks-cheques-and-reconciliation.md) |
 | FEAT-16 | Currencies & dated FX rates | `FinanceExtraViews.tsx` (`RatesView`) | admin, finance | Implemented | [16](./16-exchange-rates-and-fx-calculator.md) |
 | FEAT-34 | Tax rates with effective dates | `TaxRatesView.tsx`, `utils/taxRates.ts` | admin, finance | Implemented | [34](./34-tax-rates.md) |
-| FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx` | n/a | Implemented (statements partly document-based, see doc) | [28](./28-taxes-and-financial-reports.md) |
+| FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx`, `utils/statements.ts` | n/a | Implemented (ledger-driven) | [28](./28-taxes-and-financial-reports.md) |
 | FEAT-17 | Invoice layout customizer | `FinanceExtraViews.tsx` (`InvLayoutView`) | not guarded | Implemented | [17](./17-invoice-layout-customizer.md) |
 
 ### Admin & HR
 | ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
-| FEAT-20 | HR: employees, KPIs & commissions | `HrView.tsx`, `utils/hr.ts` | admin, hr (pay: admin, finance) | Implemented | [20](./20-hr-and-kpi-bonuses.md) |
+| FEAT-20 | HR: employees, KPIs & commissions | `HrView.tsx`, `utils/hr.ts` | admin, hr (pay: admin, finance in Accounting › Employee commissions) | Implemented | [20](./20-hr-and-kpi-bonuses.md) |
 | FEAT-21 | All categories (master data) & “+ Add new” | `MastersView.tsx`, `MasterForm.tsx`, `utils/masterData.ts` | all but viewer | Implemented | [21](./21-master-data-catalogs.md) |
 | FEAT-22 | Company profile & branches | `AdminViews.tsx` | admin | Implemented | [22](./22-company-and-branches.md) |
 | FEAT-23 | Users, roles, department access & audit log | `AdminViews.tsx`, `utils/roles.ts` | admin | Implemented | [23](./23-users-rbac-and-audit.md) |
@@ -71,7 +71,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | Accounting | General ledger | Chart of accounts (`accounting`) |
 | Accounting | Clients & agents | Clients & agents (`clients`), Invoices (`invoices`), Receipts, debit & credit notes (`receipts`), Client statements (`stmt`), Agent statements (`agstmt`), Client & agent reports (`arreports`) |
 | Accounting | Vendors | Vendors (`vendors`), Bills & payments (`bills`), Vendor reports (`apreports`) |
-| Accounting | Custodies | Employee custodies (`custody`) |
+| Accounting | Custodies | Employee custodies (`custody`), Employee commissions (`commissions`) |
 | Accounting | Treasury | Treasury general ledger (`treasury`) |
 | Accounting | Banks | Banks (`banks`), Bank reconciliation (`bankrec`), Cheques (`cheques`), Deposits & withdrawals (`banktx`), Bank statements (`bankstmt`) |
 | Accounting | Settings & reports | Currencies & FX rates (`rates`), Tax rates (`taxrates`), Tax reports (`taxreports`), Financial reports (`finreports`), Invoice layout (`invlayout`) |

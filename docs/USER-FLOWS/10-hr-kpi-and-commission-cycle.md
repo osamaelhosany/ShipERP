@@ -4,14 +4,14 @@
 Set monthly or quarterly KPIs for staff and departments, score them against targets (with *lower is better* for measures such as DSO), and run sales / operations commissions through accrual, approval and payment so the cost is in the books when earned and deducted once in the reference profit report.
 
 ## 2. Starting Point
-An `hr` or `admin` user opens **Admin → HR, KPIs & commissions**. Paying a commission needs `admin` (or `finance`, who cannot open the HR screen today, see FEAT-20).
+An `hr` or `admin` user opens **Admin → HR, KPIs & commissions**. A `finance` or `admin` user pays approved commissions from **Accounting → Employee commissions**.
 
 ## 3. Sequence Diagram
 
 ```mermaid
 sequenceDiagram
     actor HR as HR (hr/admin)
-    actor Pay as Payer (admin)
+    actor Pay as Payer (finance/admin)
     participant KPI as KPIs tab
     participant COM as Commissions tab
     participant REF as Reference profit

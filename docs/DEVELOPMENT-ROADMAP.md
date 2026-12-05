@@ -8,21 +8,17 @@ Priorities follow [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md): make the boo
 
 **Goal:** every report ties to the ledger, and closed periods stay closed.
 
-1. **Ledger-driven statements (`HIGH-08`):** Build P&L and balance sheet from `trialBalance()` grouped by `ACCOUNT_TYPES`, with a check that assets = liabilities + equity. Keep the invoice/bill views as drill-downs only.
-2. **VAT report from the ledger (`HIGH-09`):** Report output VAT from postings to 2210 and input VAT from 1510 for the period, with document-level drill-down (invoices, notes, bills, custody receipts). Add a "VAT settlement" journal that clears both accounts to VAT payable.
-3. **Period lock (`CRIT-04`):** Add `db.locked_until` (and per-module locks if needed). `postEntry` and `reverseEntry` refuse dates on or before it; only admin can move it, with an audit entry. Reversals of locked entries post in the open period.
-4. **Direct costs (`HIGH-12`):** Either post direct costs as accruals (Dr 5110 / Cr cost accrual) that bills later clear, or retire the screen and take reference costs from bills.
-5. **Interest income account (`MED-14`):** Add a system account (e.g. 4920 Interest income) and use it in `postBankTx`.
-6. **Statements date range (`HIGH-05`):** Use `partyStatement` with from/to dates and an opening balance line.
+1. **VAT settlement journal:** a button on the VAT return that clears 2210 and 1510 to VAT payable for the period once filed.
+2. **Year-end close:** closing entry from revenue and expense accounts to retained earnings, and the income tax provision journal.
+3. **Direct costs (`HIGH-12`):** Either post direct costs as accruals (Dr 5110 / Cr cost accrual) that bills later clear, or retire the screen and take reference costs from bills.
+4. **Interest income account (`MED-14`):** Add a system account (e.g. 4920 Interest income) and use it in `postBankTx`.
+5. **Statements date range (`HIGH-05`):** Use `partyStatement` with from/to dates and an opening balance line.
 
 ## Phase 2: Controls and access (1 week)
 
-1. **Release gate (`HIGH-10`):** Block release while any open document on the booking or B/L has a balance; require a freight invoice for prepaid B/Ls; allow a finance override with reason and audit.
-2. **Approvals queue (`HIGH-11`):** A finance screen listing pending fee approvals and approved commissions to pay, so finance can act without opening Operations or HR screens.
-3. **Write guards (`MED-13`):** Add `canWrite` to UCR, References, Direct costs and Invoice layout.
-4. **Replace 31 `alert`/`confirm` calls (`MED-07`):** Inline error messages and a shared confirmation modal.
-5. **Demo users (`CRIT-03`):** Seed them only when a demo flag is set; one-time reset passwords with forced change.
-6. **Quota warning (`MED-15`):** Show a blocking message when a save fails; move employee documents out of the main database (IndexedDB) until a server exists.
+1. **Write guards (`MED-13`):** Add `canWrite` to UCR, References, Direct costs and Invoice layout.
+2. **Replace 30 `alert`/`confirm` calls (`MED-07`):** Inline error messages and a shared confirmation modal.
+3. **Quota warning (`MED-15`):** Show a blocking message when a save fails; move employee documents out of the main database (IndexedDB) until a server exists.
 
 ## Phase 3: Egyptian compliance and shipping operations (3–6 weeks)
 
@@ -56,6 +52,9 @@ Priorities follow [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md): make the boo
 
 ## Done since the previous roadmap
 
+- Ledger-driven P&L and balance sheet (`HIGH-08`), VAT return from the VAT accounts (`HIGH-09`), accounting period lock with a Period close screen (`CRIT-04`).
+- B/L release check on every invoice and debit note of the shipment, with an audited admin override (`HIGH-10`); finance approves fees and pays commissions (`HIGH-11`).
+- Demo users only in a demo build; random one-time passwords on reset (`CRIT-03`).
 - Legacy CSS migrated to Tailwind (`CRIT-01`).
 - ACID details sheet prints (`HIGH-01`); KPI scorecards use real settings (`HIGH-03`); fees use tariffs and raise invoices (`HIGH-04`).
 - Double-entry ledger with 19 system accounts; invoices, receipts, debit/credit notes, bills, payments, cheques, bank and treasury movements, custodies, commissions and depreciation post journals (`HIGH-06`).

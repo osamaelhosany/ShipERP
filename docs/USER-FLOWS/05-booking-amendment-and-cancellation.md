@@ -38,5 +38,5 @@ flowchart TD
 
 ## 5. Error & Recovery Scenarios
 - **Cancelling with an issued B/L:** refused until the B/L is collected and voided.
-- **Finance approval:** finance cannot open the fees screen since department access was introduced; only admin can approve today (see FEAT-10).
+- **Finance approval:** finance opens Amend & cancel fees and approves or rejects pending fees (not its own unless admin), then raises the fee invoice (FEAT-10).
 - **Switch B/L:** warned when the first original set is not issued and surrendered.

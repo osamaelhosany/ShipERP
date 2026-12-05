@@ -29,11 +29,11 @@ flowchart TD
     P --> J
 ```
 
-1. **User Provisioning (Admin):** In `UsersView`, Admin creates a user (`must_change: true`, default password `User@123`), changes a role inline, enables / disables a user, or resets an existing user's password to `Admin@123` (`must_change: true`). The last active admin cannot be demoted or disabled.
+1. **User Provisioning (Admin):** In `UsersView`, Admin creates a user (`must_change: true`, initial password pre-filled with a random one-time password), changes a role inline, enables / disables a user, or resets an existing user's password to a new random one-time password shown once on the Users screen (`must_change: true`). The last active admin cannot be demoted or disabled.
 2. **Sign In:** User enters email & password in `LoginScreen`. `handleLogin` trims/lowercases email, verifies `user.active`, hashes password via `hashPassword()`, and compares against `user.pass`.
 3. **Forced Rotation (Alternative Path):** If `user.must_change` is `true`, `LoginScreen` switches to the **Save New Password & Enter** form (`minLength={8}`).
 4. **Workspace Entry:** `App` sets `currentUser`, displays toast `"Welcome back, {user.name}!"`, and renders `Sidebar`, `Header`, and `DashboardView`. The dashboard shows the department tabs the role may open (`dashboardsFor`): admin gets Operations, Finance and HR; `ops` / `viewer` Operations; `finance` Finance; `hr` HR. The sidebar shows only the role's department screens (`canSeeView`).
-   - **Demo sign-ins** (listed on the login card, click to fill): `admin@shiperp.local` / `Admin@123`, `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123`.
+   - **Demo sign-ins** (demo build only, `VITE_DEMO=true`; listed on the login card, click to fill): `admin@shiperp.local` / `Admin@123`, `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123`.
 5. **Sign Out:** Clicking **Sign out** in `Header` resets `currentUser` to `null` and the view to the dashboard (page refresh also returns to `LoginScreen`).
 6. **Out-of-department screen:** if the current view is not allowed for the role, `App` switches to the dashboard.
 
@@ -42,5 +42,5 @@ flowchart TD
 
 ## 5. Error & Recovery Scenarios
 - **Inactive or Non-existent User:** Displays `"Invalid email or inactive user account."`. Admin must provision the account in `UsersView`.
-- **Incorrect Password:** Displays `"Email or password is incorrect."`. Admin can click **Reset Pass** in `UsersView` to reset to `Admin@123`.
+- **Incorrect Password:** Displays `"Email or password is incorrect."`. Admin can click **Reset Pass** in `UsersView` to issue a one-time password.
 - **Browser `crypto.subtle` Unavailable (Non-HTTPS Context):** `hashPassword` transparently falls back to deterministic integer hashing (`fallback_*`). Note: hashes generated under `fallback_*` will not match SHA-256 hashes seeded under HTTPS.

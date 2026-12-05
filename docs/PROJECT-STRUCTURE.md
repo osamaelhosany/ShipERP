@@ -42,6 +42,10 @@
     │   ├── hr.ts                # employees, KPI library and scoring, commissions
     │   ├── dashboard.ts         # Operations / Finance / HR dashboard figures
     │   ├── roles.ts             # department access (canSeeView, dashboardsFor)
+    │   ├── statements.ts        # ledger-driven P&L, balance sheet and VAT return
+    │   ├── release.ts           # B/L cargo release check (all invoices and debit notes)
+    │   ├── periodLock.ts        # blocks invoice / bill changes in a closed period
+    │   ├── demo.ts              # demo build switch (VITE_DEMO), one-time passwords
     │   ├── masterData.ts        # All categories catalogue
     │   ├── refProfit.ts         # reference links and profitability
     │   ├── fees.ts              # amendment / cancellation fee rules
@@ -86,7 +90,7 @@
 ### Application core
 | File | Responsibility |
 |---|---|
-| `src/App.tsx` | Owns `db`, `currentUser`, `currentView`, `selectedBranch` (`'all'`), `prefillSi`, `feePrefill`, `toastMessage`, `printDoc`. Routes `ViewKey` to views only when `canSeeView` allows it. `handleSaveDb` runs `syncInvoices` and `syncBills` before saving. Print handlers for booking, VGM, B/L, invoice, bill, manifest and statements. |
+| `src/App.tsx` | Owns `db`, `currentUser`, `currentView`, `selectedBranch` (`'all'`), `prefillSi`, `feePrefill`, `toastMessage`, `printDoc`. Routes `ViewKey` to views only when `canSeeView` allows it. `handleSaveDb` refuses invoice / bill changes in a closed period (`lockedDocumentChanges`), then runs `syncInvoices` and `syncBills` before saving. Print handlers for booking, VGM, B/L, invoice, bill, manifest and statements. |
 | `src/types/erp.ts` | All domain types (operations, ledger, receivables, payables, banking, custody, tax, assets, HR, master data) and `ShipERPDatabase`. |
 | `src/services/db.ts` | `loadDatabase` (migrations), `saveDatabase`, `resetDatabase`, `createInitialDatabase`, `subscribeToDb`, `seq`, `logAudit` (200 entries), `hashPassword`, `createNewReference`, `createNewUcr`, `DEMO_USERS`, `seedDemoUsers`, seed lists. |
 | `src/index.css` | Theme tokens, chart colour slots (`--viz-*`), `.bl` document styles, print isolation. |
@@ -124,7 +128,8 @@
 | `TreasuryViews.tsx`, `TreasuryDayBook.tsx` | Employee custodies; treasury day book, summary, ledger, vouchers. |
 | `BankingView.tsx` | Banks, reconciliation, cheques, deposits & withdrawals, statements. |
 | `FinanceExtraViews.tsx` | Direct costs (standalone), currencies & FX rates, invoice layout. |
-| `TaxRatesView.tsx`, `FinancialReportsView.tsx` | Tax rates; tax reports and financial statements. |
+| `TaxRatesView.tsx`, `FinancialReportsView.tsx` | Tax rates; VAT return and ledger-driven financial statements. |
+| `PeriodClosePanel.tsx` | Accounting › Period close tab: close / reopen the books, pre-close checks, history. |
 | `EntityViews.tsx`, `HrView.tsx` | Clients & agents, vendors; HR (employees, KPIs, commissions). |
 | `MastersView.tsx` | All categories. |
 | `AdminViews.tsx` | Company profile, branches, users, audit log, appearance (themes, fonts, print layouts). |

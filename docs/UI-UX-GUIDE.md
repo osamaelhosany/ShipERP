@@ -96,7 +96,7 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | — | Dashboard | `dashboard` | All | Department tabs (Operations, Finance, HR) with KPIs, deadline lists and charts; last tab kept in `shiperp.dashtab` |
 | Operations | Shipping instructions | `shipping_inst` | Ops | SI / shipping declaration form, `.docx` and fillable PDF export/import, Containers & VGM window, transfer to booking |
 | Operations | Bookings | `bookings` | Ops | Liner and charter bookings, approval, credit check, VGM |
-| Operations | Bills of lading | `bls` | Ops | 7-section B/L form with container lines, draft → approved → issued → released, release gate on paid invoice |
+| Operations | Bills of lading | `bls` | Ops | 7-section B/L form with container lines, draft → approved → issued → released, release check on every invoice and debit note of the shipment, admin override with reason |
 | Operations | Manifest | `manifest` | Ops | Voyage grouping, cargo and DG manifest, Nafeza filing status |
 | Operations | Manifest reports | `manifestreports` | Ops | Manifest summaries by voyage, port and status |
 | Operations | NAFEZA ACID | `acid` | Ops | 19-digit ACID, CargoX documents, deadline alerts, delivery-order steps |
@@ -104,7 +104,7 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | Operations | References | `refs` | Ops | Shipment files linking bookings, B/Ls, invoices and costs (no write guard) |
 | Operations | Container storage | `storage` | Ops | Gate-in/out, vessel and repair moves per container (ISO 6346) |
 | Operations | Amend & cancel fees | `fees` | Ops (approve: admin) | Amendment and cancellation fees by manifest timing |
-| Accounting › GL | Chart of accounts | `accounting` | Fin | Account tree, journals, manual JV, reversals, trial balance |
+| Accounting › GL | Chart of accounts | `accounting` | Fin | Account tree, journals, manual JV, reversals, trial balance, period close |
 | Accounting › Clients | Clients & agents | `clients` | Fin | Client and agent directory, credit terms |
 | Accounting › Clients | Invoices | `invoices` | Fin | VAT invoices with dated FX, posted to the ledger |
 | Accounting › Clients | Receipts, debit & credit notes | `receipts` | Fin | Receipts allocated to invoices, debit and credit notes |
@@ -112,9 +112,10 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | Accounting › Clients | Client & agent reports | `arreports` | Fin | Balances and aging buckets |
 | Accounting › Vendors | Vendors / Bills & payments / Vendor reports | `vendors` / `bills` / `apreports` | Fin | Vendor directory, bills, payments, AP balances |
 | Accounting › Custodies | Employee custodies | `custody` | Fin | Cash advances, expense settlement, returns |
+| Accounting › Custodies | Employee commissions | `commissions` | Fin | Pay and undo payment of commissions HR has approved |
 | Accounting › Treasury | Treasury general ledger | `treasury` | Fin | Cash-box day book per currency |
 | Accounting › Banks | Banks / Bank reconciliation / Cheques / Deposits & withdrawals / Bank statements | `banks` / `bankrec` / `cheques` / `banktx` / `bankstmt` | Fin | Bank accounts, reconciliation lock, cheque books and life cycle, charges and transfers, statements |
-| Accounting › Settings & reports | Currencies & FX rates / Tax rates / Tax reports / Financial reports / Invoice layout | `rates` / `taxrates` / `taxreports` / `finreports` / `invlayout` | Fin | Dated FX, dated tax rates, VAT report, P&L / balance sheet / trial balance, invoice design |
+| Accounting › Settings & reports | Currencies & FX rates / Tax rates / Tax reports / Financial reports / Invoice layout | `rates` / `taxrates` / `taxreports` / `finreports` / `invlayout` | Fin | Dated FX, dated tax rates, VAT return from the VAT accounts, ledger P&L / balance sheet / trial balance, invoice design |
 | (route only) | Direct costs / Reference profitability | `costs` / `refreport` | Fin | Cost entry per reference (no write guard) and profit per reference |
 | Admin | HR, KPIs & commissions | `hr` | HR (pay commission: admin) | Employees, documents, KPI scorecards, commissions |
 | Admin | All categories | `masters` | Ops, Fin | Every master-data list (ports, vessels, container types, IMDG, departments, …) |

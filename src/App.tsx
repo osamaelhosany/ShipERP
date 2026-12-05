@@ -42,6 +42,7 @@ import { BillsView } from './views/BillsView';
 import { StatementsView } from './views/StatementsView';
 import { ReceivablesView, ArReportsView } from './views/ReceivablesView';
 import { syncInvoices } from './utils/receivables';
+import { lockedDocumentChanges, lockedMessage } from './utils/periodLock';
 import { syncBills } from './utils/payables';
 import { ApReportsView } from './views/PayablesView';
 import { CustodyView, TreasuryView } from './views/TreasuryViews';
@@ -61,6 +62,7 @@ import {
   ClientsView, VendorsView, HrView 
 } from './views/EntityViews';
 import { MastersView } from './views/MastersView';
+import { CommissionsPanel } from './views/HrView';
 import { 
   CompanyView, BranchesView, UsersView, AuditView, AppearanceView 
 } from './views/AdminViews';
@@ -103,6 +105,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   costs: 'DIRECT COSTS',
   refreport: 'REFERENCE PROFITABILITY REPORT',
   hr: 'HUMAN RESOURCES, KPI & COMMISSIONS',
+  commissions: 'ACCOUNTING — EMPLOYEE COMMISSIONS',
   masters: 'MASTER DATA CATALOGS',
   company: 'COMPANY PROFILE',
   branches: 'BRANCHES',
@@ -165,6 +168,14 @@ export default function App() {
   const handleSaveDb = (newDb: ShipERPDatabase) => {
     // Keep the general ledger in step with invoices (post / re-post / reverse, paid status).
     const who = currentUser?.email || 'system';
+    // Period lock: invoices and bills dated in a closed period cannot be added, edited or deleted.
+    if (db) {
+      const locked = lockedDocumentChanges(db, newDb);
+      if (locked.length) {
+        notify(lockedMessage(newDb, locked));
+        return;
+      }
+    }
     const inv = syncInvoices(newDb, who);
     const bills = syncBills(inv.db, who);
     const errors = [...inv.errors, ...bills.errors];
@@ -735,6 +746,16 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
               onPrintStatement={handlePrintStatement}
+            />
+          )}
+
+          {currentView === 'commissions' && (
+            <CommissionsPanel
+              db={db}
+              user={currentUser}
+              selectedBranch={selectedBranch}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
             />
           )}
 

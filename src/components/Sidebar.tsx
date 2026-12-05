@@ -69,6 +69,7 @@ export type ViewKey =
   | 'clients'
   | 'vendors'
   | 'hr'
+  | 'commissions'
   | 'masters'
   | 'company'
   | 'branches'
@@ -132,7 +133,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Keep active department open automatically
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport'];
+    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport', 'commissions'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'audit', 'appearance'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
@@ -180,6 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
         { key: 'apreports', label: 'Vendor reports', icon: <BarChart3 className="w-4 h-4" /> },
         { key: 'custody', label: 'Employee custodies', icon: <Briefcase className="w-4 h-4" />, section: 'Custodies' },
+        { key: 'commissions', label: 'Employee commissions', icon: <Percent className="w-4 h-4" /> },
         { key: 'treasury', label: 'Treasury general ledger', icon: <Scale className="w-4 h-4" />, section: 'Treasury' },
         { key: 'banks', label: 'Banks', icon: <Building className="w-4 h-4" />, section: 'Banks' },
         { key: 'bankrec', label: 'Bank reconciliation', icon: <ShieldCheck className="w-4 h-4" /> },

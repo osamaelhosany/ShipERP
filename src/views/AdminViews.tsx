@@ -10,6 +10,7 @@ import {
   Plus, KeyRound, Check, RefreshCw, Printer
 } from 'lucide-react';
 import { fmtDate } from '../utils/dates';
+import { tempPassword } from '../utils/demo';
 import { ROLE_OPTIONS, roleLabel, dashboardsFor, DEPARTMENT_LABELS } from '../utils/roles';
 
 interface AdminViewProps {
@@ -285,7 +286,8 @@ export const UsersView: React.FC<AdminViewProps> = ({
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<User['role']>('ops');
-  const [password, setPassword] = useState('User@123');
+  const [password, setPassword] = useState(() => tempPassword());
+  const [resetShown, setResetShown] = useState<{ email: string; temp: string } | null>(null);
 
   const users = db.users;
 
@@ -311,10 +313,13 @@ export const UsersView: React.FC<AdminViewProps> = ({
     if (onNotify) onNotify(`User ${newUser.name} registered!`);
     setName('');
     setEmail('');
+    setPassword(tempPassword());
   };
 
   const handleResetPass = async (targetUser: User) => {
-    const defaultHash = await hashPassword('Admin@123');
+    // One-time password, shown once to the admin; the user must change it at the next sign-in.
+    const temp = tempPassword();
+    const defaultHash = await hashPassword(temp);
     const nextUsers = users.map(u => {
       if (u.id === targetUser.id) {
         return { ...u, pass: defaultHash, must_change: true };
@@ -324,7 +329,8 @@ export const UsersView: React.FC<AdminViewProps> = ({
 
     logAudit(db, 'users.pass_reset', `Reset password for ${targetUser.email}`, currentUser.email);
     onSaveDb({ ...db, users: nextUsers });
-    if (onNotify) onNotify(`Password for ${targetUser.email} reset to "Admin@123"`);
+    setResetShown({ email: targetUser.email, temp });
+    if (onNotify) onNotify(`One-time password for ${targetUser.email} is shown on the Users screen.`);
   };
 
   const activeAdmins = users.filter((u) => u.role === 'admin' && u.active).length;
@@ -359,6 +365,15 @@ export const UsersView: React.FC<AdminViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {resetShown && (
+        <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 text-xs text-[var(--ink)] flex flex-wrap items-center justify-between gap-3">
+          <span>
+            One-time password for <strong>{resetShown.email}</strong>:{' '}
+            <code className="px-1.5 py-0.5 rounded bg-black/10 font-mono font-bold select-all">{resetShown.temp}</code>. Give it to the user privately; they must change it at the next sign-in. It is not shown again.
+          </span>
+          <button type="button" onClick={() => setResetShown(null)} className="px-3 py-1 rounded-lg border border-[var(--ln)] font-semibold cursor-pointer">Done</button>
+        </div>
+      )}
       <form onSubmit={handleAddUser} className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3 items-end">
         <label className="text-xs font-semibold text-[var(--mut)]">
           Full Name

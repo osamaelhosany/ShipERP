@@ -1,7 +1,7 @@
 # WF-02: Liner Booking to Payment-Gated Cargo Release
 
 ## 1. Business Purpose
-Run the core liner cycle: take the booking, release empties and collect container numbers, seals and SOLAS VGM, receive the shipper's SI, approve and issue the B/L, put it on the voyage manifest, invoice and collect freight, and release cargo only when freight is paid.
+Run the core liner cycle: take the booking, release empties and collect container numbers, seals and SOLAS VGM, receive the shipper's SI, approve and issue the B/L, put it on the voyage manifest, invoice and collect freight, and release cargo only when every charge on the shipment is paid.
 
 ## 2. Starting Point
 An `ops` or `admin` user opens **Operations → Bookings**. Finance steps happen in **Accounting**.
@@ -43,11 +43,13 @@ sequenceDiagram
     Ops->>MAN: Tick B/Ls for the voyage, print, Mark as done
 
     Ops->>BL: Release cargo
-    alt Freight invoice unpaid
-        BL-->>Ops: Hold: Freight unpaid
-        Fin->>AR: Receive payment (receipt allocated to the invoice)
+    alt No invoice, or any invoice / debit note on the booking or B/L open
+        BL-->>Ops: Hold: not invoiced / charges unpaid (list of open items)
+        Fin->>AR: Receive payment (receipt allocated to each open item)
         AR->>GL: Dr bank / Cr 1310 at invoice rate, FX diff to 4900
         AR->>AR: Invoice status -> paid
+    else Admin override (credit terms, bank guarantee, LOI)
+        Ops->>BL: Override and release with a reason (audited)
     end
     Ops->>BL: Release cargo -> released
 ```
@@ -60,10 +62,10 @@ sequenceDiagram
 5. **B/L** (`BlForm`, `BlsView`): container lines with totals; Egyptian POD needs ACID and importer tax number (warnings) before the manifest gate in NAFEZA ACID (WF-03).
 6. **Manifest** (`ManifestView`): choose the B/Ls on the voyage, print the cargo / DG manifest, **Mark as done**.
 7. **Invoice & collection**: the freight invoice is already in the ledger; local charges are invoiced by hand (FEAT-11). Collection is a receipt (FEAT-29) or a received cheque (FEAT-32).
-8. **Release** (`handleReleaseCargo`): allowed when the booking's invoice is paid.
+8. **Release** (`handleReleaseCargo`, `utils/release.ts` `releaseCheck`): allowed when at least one invoice exists and every invoice on the booking (freight, local charges, fees), every fee invoice linked to the B/L and every debit note on those invoices has no open balance. Otherwise the row lists what is open. An admin can override with a reason, kept on the B/L and in the audit log.
 
 ## 5. Alternative Paths & Error Recovery
 - **Charter bookings:** the invoice is created but no B/L.
-- **Manual B/L:** `booking_id` empty, so the payment hold does not apply.
+- **Manual B/L:** with no booking, only fee invoices linked to the B/L count; with none the release is held as *not invoiced* until an invoice is raised or an admin overrides.
 - **Cheque collection:** a received cheque settles the invoice into *Cheques under collection*; if it bounces, the receipt is voided and the invoice is open again (but a B/L already released stays released).
 - **Amendments after issue / cancellation:** WF-05.

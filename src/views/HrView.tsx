@@ -700,7 +700,7 @@ const blankCom = (): ComForm => ({ emp_id: '', period: currentPeriod('month'), d
 
 const comTone = (s: EmpCommission['status']): 'warn' | 'info' | 'ok' => (s === 'paid' ? 'ok' : s === 'approved' ? 'info' : 'warn');
 
-const CommissionsPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
+export const CommissionsPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
   const canEdit = canEditHr(user);
   const payer = canPay(user);
   const coms = db.commissions || [];

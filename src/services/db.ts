@@ -23,6 +23,7 @@ import { migrateBlLines } from '../utils/blLines';
 import { calculateLinerFreight, calculateCharterFreight } from '../utils/calculations';
 import { defaultsForBooking } from '../utils/ucr';
 import { ensureLedger } from '../utils/ledger';
+import { DEMO_MODE } from '../utils/demo';
 
 export const KEY = 'shiperp.v1';
 
@@ -215,9 +216,12 @@ export const DEMO_USERS: Array<{ name: string; email: string; password: string; 
   { name: 'Hana HR', email: 'hr@shiperp.local', password: 'Hr@123', role: 'hr' },
 ];
 
-/** Adds the demo department users once (skips any email already registered). */
-export async function seedDemoUsers(db: ShipERPDatabase): Promise<boolean> {
-  if (db.demo_users_seeded) return false;
+/**
+ * Adds the demo department users once (skips any email already registered).
+ * Only in a demo build (`VITE_DEMO=true`): a normal install never gets these published passwords.
+ */
+export async function seedDemoUsers(db: ShipERPDatabase, demo = DEMO_MODE): Promise<boolean> {
+  if (!demo || db.demo_users_seeded) return false;
   const branches = db.branches.map((b) => b.id);
   for (const d of DEMO_USERS) {
     if (db.users.some((u) => u.email.toLowerCase() === d.email)) continue;
@@ -259,7 +263,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     role: 'admin',
     branches: [b1.id, b2.id],
     active: true,
-    must_change: false,
+    must_change: !DEMO_MODE,
     created_at: nowIso(),
     prefs: {
       theme: 'ocean',

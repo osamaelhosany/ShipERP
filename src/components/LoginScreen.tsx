@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { User, CompanyBrand } from '../types/erp';
 import { hashPassword } from '../services/db';
 import { Ship, Lock, Mail } from 'lucide-react';
+import { DEMO_MODE } from '../utils/demo';
 
 interface LoginScreenProps {
   users: User[];
@@ -16,8 +17,8 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
   onLoginSuccess,
   onUpdateUserPassword,
 }) => {
-  const [email, setEmail] = useState('admin@shiperp.local');
-  const [password, setPassword] = useState('Admin@123');
+  const [email, setEmail] = useState(DEMO_MODE ? 'admin@shiperp.local' : '');
+  const [password, setPassword] = useState(DEMO_MODE ? 'Admin@123' : '');
   const [error, setError] = useState('');
   const [mustChangePassword, setMustChangePassword] = useState<User | null>(null);
   const [newPassword, setNewPassword] = useState('');
@@ -174,6 +175,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               Sign In to Workstation
             </button>
 
+            {DEMO_MODE && (
             <div className="mt-4 p-3 rounded-xl border border-[var(--ln)] bg-[var(--ln)]/20 text-xs text-[var(--mut)] space-y-1">
               <p className="font-semibold text-[var(--ink)]">Demo sign-ins (click to fill):</p>
               {[
@@ -200,6 +202,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
               ))}
               <p className="text-[10px] text-[var(--mut)] pt-1">All data persists in local browser storage.</p>
             </div>
+            )}
           </form>
         )}
       </div>
