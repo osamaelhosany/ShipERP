@@ -80,5 +80,5 @@ Roles are defined in `src/types/erp.ts` (`UserRole`). Which screens each role ca
 | Word (.docx) Engine | `jszip` | `^3.10.2` | Active in `src/utils/docxHelper.ts` |
 | PDF forms | `pdf-lib` | `^1.17.1` | Active in `src/utils/siPdf.ts` (fillable SI PDF) |
 | Persistence | Browser `localStorage` | Web Storage API | Active (`KEY = 'shiperp.v1'` in `src/services/db.ts`) |
-| Unit Testing | Node.js Test Runner (`node:test`) + `tsx` | Node 22 + `tsx ^4.21.0` | 25 test files in `src/utils/*.test.ts` |
+| Unit Testing | Node.js Test Runner (`node:test`) + `tsx` | Node 22 + `tsx ^4.21.0` | 29 test files in `src/utils/*.test.ts` (147 tests) |
 | Installed but Unused | `@google/genai`, `express`, `dotenv`, `motion` | `^2.4.0`, `^4.21.2`, `^17.2.3`, `^12.23.24` | Present in `package.json`; **no imports in `src/`** |

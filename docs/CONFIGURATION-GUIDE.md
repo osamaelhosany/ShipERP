@@ -11,7 +11,7 @@
 | `clean` | `rm -rf dist server.js` | Removes build output directories/files. |
 | `lint` | `tsc --noEmit` | Runs TypeScript type-checking across the workspace (no ESLint). |
 
-There is no `test` script. Run the 25 unit-test files with `npx tsx --test src/utils/*.test.ts`. Install dependencies with `bun install` (or `npm install --legacy-peer-deps`): a plain `npm install` fails on the Vite 8 / `esbuild ^0.25` peer conflict.
+There is no `test` script. Run the 29 unit-test files with `npx tsx --test src/utils/*.test.ts`. Install dependencies with `bun install` (or `npm install --legacy-peer-deps`): a plain `npm install` fails on the Vite 8 / `esbuild ^0.25` peer conflict.
 
 ### `vite.config.ts`
 - **Plugins:** `@vitejs/plugin-react`, `@tailwindcss/vite`, plus custom `copy-unbundled-src-assets` build hook that copies `src/assets/` into `dist/src/assets/` during `vite build` if `src/assets` exists.

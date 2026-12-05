@@ -53,7 +53,7 @@ The department dashboards (`DashCharts` in `src/components/`) draw only with the
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Main Viewport (flex-1 min-w-0 p-4 md:p-6 overflow-y-auto max-h-screen)  │
 │  ├── Header (rounded-2xl card: View title, User, Role pill, Sign out)    │
-│  └── Active View (1 of 41 ViewKey screens; App falls back to the        │
+│  └── Active View (1 of 42 ViewKey screens; App falls back to the        │
 │      dashboard if the user's department can't open the key)            │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
@@ -86,9 +86,9 @@ The interface is **English only**. Arabic text typed by users (names, addresses)
 
 ---
 
-## 6. Screen Inventory (41 screens plus modals)
+## 6. Screen Inventory (42 screens plus modals)
 
-Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fin** = finance users, **HR** = HR users; admin sees everything, and a `viewer` sees every screen except HR and admin screens, read-only. "Write" lists who can change data on screens that have a write guard.
+Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fin** = finance users, **HR** = HR users; admin sees everything, and a `viewer` sees every screen except HR, employee commissions and admin screens, read-only. "Write" lists who can change data on screens that have a write guard.
 
 | Group | Sidebar label | ViewKey | Who can open | Purpose |
 |---|---|---|---|---|
@@ -103,7 +103,7 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | Operations | UCR tracking | `ucr` | Ops | WCO UCR records (no write guard) |
 | Operations | References | `refs` | Ops | Shipment files linking bookings, B/Ls, invoices and costs (no write guard) |
 | Operations | Container storage | `storage` | Ops | Gate-in/out, vessel and repair moves per container (ISO 6346) |
-| Operations | Amend & cancel fees | `fees` | Ops (approve: admin) | Amendment and cancellation fees by manifest timing |
+| Operations | Amend & cancel fees | `fees` | Ops, Fin (approve and invoice: finance, admin) | Amendment and cancellation fees by manifest timing |
 | Accounting › GL | Chart of accounts | `accounting` | Fin | Account tree, journals, manual JV, reversals, trial balance, period close |
 | Accounting › Clients | Clients & agents | `clients` | Fin | Client and agent directory, credit terms |
 | Accounting › Clients | Invoices | `invoices` | Fin | VAT invoices with dated FX, posted to the ledger |
@@ -117,7 +117,7 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | Accounting › Banks | Banks / Bank reconciliation / Cheques / Deposits & withdrawals / Bank statements | `banks` / `bankrec` / `cheques` / `banktx` / `bankstmt` | Fin | Bank accounts, reconciliation lock, cheque books and life cycle, charges and transfers, statements |
 | Accounting › Settings & reports | Currencies & FX rates / Tax rates / Tax reports / Financial reports / Invoice layout | `rates` / `taxrates` / `taxreports` / `finreports` / `invlayout` | Fin | Dated FX, dated tax rates, VAT return from the VAT accounts, ledger P&L / balance sheet / trial balance, invoice design |
 | (route only) | Direct costs / Reference profitability | `costs` / `refreport` | Fin | Cost entry per reference (no write guard) and profit per reference |
-| Admin | HR, KPIs & commissions | `hr` | HR (pay commission: admin) | Employees, documents, KPI scorecards, commissions |
+| Admin | HR, KPIs & commissions | `hr` | HR (accrue and approve commissions; payment is in Accounting › Employee commissions) | Employees, documents, KPI scorecards, commissions |
 | Admin | All categories | `masters` | Ops, Fin | Every master-data list (ports, vessels, container types, IMDG, departments, …) |
 | Admin | Appearance | `appearance` | All | Theme and font |
 | Admin | Company profile / Branches / Users / Audit log | `company` / `branches` / `users` / `audit` | Admin only | Company data, branches, users and roles, last 200 audit events |
@@ -129,7 +129,7 @@ Modals: print preview (`PrintModal.tsx`), Containers & VGM window, B/L form, rec
 ## 7. Responsive & Accessibility Notes
 
 - **Responsive Breakpoints:** Desktop uses side-by-side layout (`md:flex-row`, sticky `w-64` sidebar); narrow screens (`<md`) stack the sidebar vertically above `main` (`flex-col`). Forms rely on `grid-cols-1 sm:grid-cols-*` or `md:grid-cols-*`.
-- **Accessibility Gaps:** Several icon-only action buttons (e.g., modal close `<button>` in `PrintModal.tsx:37`, reconciliation checkbox buttons in `AccountingView.tsx`) lack `aria-label` attributes, and 31 native `window.alert`/`window.confirm` calls remain in seven views (finance extras, invoices, B/Ls, bills, bookings, ACID, fees) instead of accessible inline messages.
+- **Accessibility Gaps:** Several icon-only action buttons (e.g., modal close `<button>` in `PrintModal.tsx:37`, reconciliation checkbox buttons in `AccountingView.tsx`) lack `aria-label` attributes, and 30 native `window.alert`/`window.confirm` calls remain in seven views (finance extras, invoices, B/Ls, bills, bookings, ACID, fees) instead of accessible inline messages.
 
 ## 8. Dates
 

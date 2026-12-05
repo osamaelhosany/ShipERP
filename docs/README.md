@@ -26,7 +26,7 @@ Welcome to the developer handover package for **ShipERP** (`Remix ShipERP - Ship
 ### 4. Engineering Guides & Assessment
 - [Developer Onboarding Guide](./DEVELOPER-ONBOARDING.md) — Prerequisites, local setup, debugging tips, coding conventions, and step-by-step guide to adding new features.
 - [Configuration Guide](./CONFIGURATION-GUIDE.md) — `vite.config.ts`, `tsconfig.json`, `metadata.json`, `.env.example`, `localStorage` keys, and runtime settings.
-- [Testing Guide](./TESTING-GUIDE.md) — The 25 unit-test files in `src/utils/`, how to run them, a manual smoke checklist, and coverage gaps.
+- [Testing Guide](./TESTING-GUIDE.md) — The 29 unit-test files (147 tests) in `src/utils/`, how to run them, a manual smoke checklist, and coverage gaps.
 - [Deployment Guide](./DEPLOYMENT-GUIDE.md) — Static production build (`vite build`), asset copying plugin, preview server, and environment constraints.
 - [Project Assessment & Findings](./PROJECT-ASSESSMENT.md) — Prioritized audit (Critical, High, Medium, Low) of remaining technical debt, security limitations, and incomplete UI behaviors.
 - [Development Roadmap](./DEVELOPMENT-ROADMAP.md) — Recommended next engineering tasks ordered by priority and risk, including shipping-industry gaps (e-invoicing, D&D, EDI, Nafeza files).

@@ -141,7 +141,7 @@ All monetary calculations use integer **minor units** (cents / piastres = `Math.
 | `crypto.subtle.digest` & `crypto.randomUUID` | `src/services/db.ts` | SHA-256 password hashing and RFC-4122 UUID generation. |
 | `DOMParser`, `File.arrayBuffer`, `Blob`, `URL.createObjectURL` | `src/utils/docxHelper.ts` | Client-side `.docx` Word document generation and parsing without a backend. |
 | `window.print` | `src/components/PrintModal.tsx` | Triggers browser print / Save-as-PDF dialog for maritime & accounting documents. |
-| `window.alert` / `window.confirm` | 31 calls in `FinanceExtraViews.tsx`, `InvoicesView.tsx`, `BlsView.tsx`, `BillsView.tsx`, `BookingsView.tsx`, `AcidView.tsx`, `FeesView.tsx` | Credit risk confirmation, validation and destructive-action prompts. They block the page and do not work in some sandboxed viewers; replacing them with inline messages is on the roadmap. |
+| `window.alert` / `window.confirm` | 30 calls in `FinanceExtraViews.tsx`, `InvoicesView.tsx`, `BlsView.tsx`, `BillsView.tsx`, `BookingsView.tsx`, `AcidView.tsx`, `FeesView.tsx` | Credit risk confirmation, validation and destructive-action prompts. They block the page and do not work in some sandboxed viewers; replacing them with inline messages is on the roadmap. |
 | Host `downloads` capability | `src/utils/saveFile.ts` | Saves exports when the app runs inside a sandboxed viewer that blocks `<a download>`. |
 
 ---

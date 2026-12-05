@@ -1,5 +1,12 @@
 # Documentation Changelog
 
+## 2026-12-05 — Docs review after PRs 33 and 34
+
+- Test counts brought to 29 files / 147 tests in the overview, README, onboarding, configuration, structure and assessment.
+- UI guide: 42 screens with Accounting › Employee commissions; finance approves and invoices fees; viewers can't see commissions; HR row no longer says only admin pays.
+- `window.alert`/`confirm` count corrected to 30 in onboarding, API reference and UI guide.
+- The container condition rename (Sound → Normal) is documented in its own open PR.
+
 ## 2026-12-05 — Accounting and release fixes from the docs review
 
 Code and docs changed together. Resolves CRIT-03, CRIT-04, HIGH-08, HIGH-09, HIGH-10 and HIGH-11 in [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md).
