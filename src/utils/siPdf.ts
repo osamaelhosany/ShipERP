@@ -22,6 +22,7 @@ import {
 } from './siFields';
 import { IMDG_CLASSES } from '../services/db';
 import { fmtDate } from './dates';
+import { saveFile, SaveOutcome } from './saveFile';
 
 export const SI_PDF_FORM_VERSION = 'ShipERP-SI-Form-v1';
 
@@ -409,17 +410,9 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
   return pdf.save();
 }
 
-export async function downloadSiPdf(opts: GenerateSiPdfOptions, filename: string): Promise<void> {
+export async function downloadSiPdf(opts: GenerateSiPdfOptions, filename: string): Promise<SaveOutcome> {
   const bytes = await generateSiPdf(opts);
-  const blob = new Blob([bytes as BlobPart], { type: 'application/pdf' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return saveFile(new Blob([bytes as BlobPart], { type: 'application/pdf' }), filename);
 }
 
 export interface ParsedSiPdf {

@@ -480,19 +480,35 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   // ------------------------------------------------------------------ export
   const brandName = db.brand?.name || 'ShipERP Lines Ltd.';
 
-  const handleBlankPdf = async (t: SiDocType) => {
-    await downloadSiPdf(
-      { docType: t, companyName: brandName },
-      t === 'shipping_declaration' ? 'Shipping_Declaration_Form.pdf' : 'Shipping_Instruction_Form.pdf'
-    );
-    onNotify?.('Blank PDF form downloaded. Send it to the customer to fill in.');
+  const runPdf = async (work: () => Promise<'saved' | 'declined'>, okMsg: string) => {
+    try {
+      const res = await work();
+      onNotify?.(res === 'saved' ? okMsg : 'Download cancelled.');
+    } catch (err) {
+      console.error(err);
+      setImportError(`Could not create the PDF: ${err instanceof Error ? err.message : String(err)}`);
+    }
   };
 
-  const handleFilledPdf = async (item?: ShippingInstructionDoc) => {
+  const handleBlankPdf = (t: SiDocType) =>
+    runPdf(
+      () =>
+        downloadSiPdf(
+          { docType: t, companyName: brandName },
+          t === 'shipping_declaration' ? 'Shipping_Declaration_Form.pdf' : 'Shipping_Instruction_Form.pdf'
+        ),
+      'Blank PDF form downloaded. Send it to the customer to fill in.'
+    );
+
+  const handleFilledPdf = (item?: ShippingInstructionDoc) => {
     const data = item || buildPayload(String(form.no || 'DRAFT'), 'draft');
-    await downloadSiPdf(
-      { docType: data.doc_type, companyName: brandName, data, bookingSummary: bookingSummaryRows(data) },
-      `${data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_${data.no || 'DRAFT'}.pdf`
+    return runPdf(
+      () =>
+        downloadSiPdf(
+          { docType: data.doc_type, companyName: brandName, data, bookingSummary: bookingSummaryRows(data) },
+          `${data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_${data.no || 'DRAFT'}.pdf`
+        ),
+      'PDF downloaded.'
     );
   };
 

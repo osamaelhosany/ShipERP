@@ -39,6 +39,7 @@ import {
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { saveCsv } from '../utils/saveFile';
 
 interface UcrViewProps {
   db: ShipERPDatabase;
@@ -160,12 +161,7 @@ export const UcrView: React.FC<UcrViewProps> = ({ db, user, selectedBranch, onSa
 
   const exportCsv = () => {
     const csv = ucrCsv(filtered);
-    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `ucr-register-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveCsv(csv, `ucr-register-${new Date().toISOString().slice(0, 10)}.csv`);
   };
 
   const selected = rows.find((r) => r.u.id === selId);

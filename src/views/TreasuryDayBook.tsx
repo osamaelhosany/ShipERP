@@ -10,6 +10,7 @@ import { DateInput } from '../components/DateInput';
 import { LedgerPanelProps, SOURCE_LABELS, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls } from './LedgerPanels';
 import { TabBar } from './ReceivablesView';
 import { AccountOptions } from './TreasuryViews';
+import { saveFile } from '../utils/saveFile';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const cell = 'border border-[var(--ln)] px-2 py-1.5 align-top';
@@ -143,13 +144,10 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
   };
 
   const exportCsv = () => {
-    const blob = new Blob([dayBookCsv(book, fmtDate)], { type: 'text/csv;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `treasury-daybook-${currency}-${from || 'start'}-${to || 'end'}.csv`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    void saveFile(
+      new Blob([dayBookCsv(book, fmtDate)], { type: 'text/csv;charset=utf-8' }),
+      `treasury-daybook-${currency}-${from || 'start'}-${to || 'end'}.csv`
+    );
   };
 
   /** The input cells of an editable grid line (the new row at the bottom, or a row being edited). */
