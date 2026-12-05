@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
+import { legacyFromLines, linesFromBooking } from '../utils/blLines';
 import { MasterSelect } from '../components/MasterForm';
 import { seq, getBranchCode, logAudit, uid, nowIso, PORTS_LIST, VESSELS_LIST, IMDG_CLASSES } from '../services/db';
 import { downloadShippingDocx, parseShippingDocx } from '../utils/docxHelper';
@@ -369,6 +370,8 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
           net_weight: payload.net_weight || l.net_weight,
           container_no: lines.map((c) => c.container_no).filter(Boolean).join(', ') || l.container_no,
           seal_no: lines.map((c) => c.seal_no).filter(Boolean).join(', ') || l.seal_no,
+          // Container lines on the draft B/L follow the SI (merged with the booking's VGM list).
+          ...(lines.length ? legacyFromLines(linesFromBooking(bkg, payload)) : {}),
           bl_type: blType,
         };
       });

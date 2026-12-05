@@ -9,6 +9,7 @@ import {
   VgmContainerEntry,
   VgmSubmission,
 } from '../types/erp';
+import { legacyFromLines, linesFromBooking } from '../utils/blLines';
 import {
   seq,
   getBranchCode,
@@ -470,6 +471,9 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
         created_at: nowIso(),
         created_by: user.email,
       };
+      // Container lines from the booking's SI / Containers & VGM list, when already known.
+      const bkgLines = linesFromBooking(bkg, (targetDb.shipping_instructions || []).find((x) => x.booking_id === bkg.id));
+      if (bkgLines.length) Object.assign(bl, legacyFromLines(bkgLines));
       targetDb.bls.push(bl);
     }
 
