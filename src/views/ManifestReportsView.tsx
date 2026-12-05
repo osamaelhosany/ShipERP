@@ -12,6 +12,7 @@ import {
 } from '../utils/manifest';
 import { DateInput } from '../components/DateInput';
 import { fmtDate, fmtDateOr } from '../utils/dates';
+import { saveCsv } from '../utils/saveFile';
 
 interface ManifestReportsViewProps {
   db: ShipERPDatabase;
@@ -98,12 +99,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
     const csv = [head, ...lines]
       .map((l) => l.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
       .join('\r\n');
-    const url = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `manifest-report-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveCsv(csv, `manifest-report-${new Date().toISOString().slice(0, 10)}.csv`);
   };
 
   const breakdownTable = (title: string, keyLabel: string, list: ManifestBreakdownRow[], limit = 10, printable = false) => {

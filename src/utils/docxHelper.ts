@@ -2,6 +2,7 @@ import JSZip from 'jszip';
 import { ShippingInstructionDoc } from '../types/erp';
 import { SI_FIELDS } from './siFields';
 import { fmtDate, parseDmy } from './dates';
+import { saveFile } from './saveFile';
 
 const DOCX_DATE_KEYS = new Set(['first_receiving', 'cutoff_dry', 'si_cutoff', 'vgm_cutoff']);
 
@@ -204,16 +205,9 @@ export async function downloadShippingDocx(
   filename?: string
 ): Promise<void> {
   const blob = await generateShippingDocxBlob(data, companyName);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const prefix =
     data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction';
-  a.href = url;
-  a.download = filename || `${prefix}_${data.no || new Date().toISOString().slice(0, 10)}.docx`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  await saveFile(blob, filename || `${prefix}_${data.no || new Date().toISOString().slice(0, 10)}.docx`);
 }
 
 const FIELD_ALIASES: Array<{ key: keyof ShippingInstructionDoc; aliases: string[] }> = [
