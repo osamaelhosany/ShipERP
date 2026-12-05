@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ShipERPDatabase } from '../types/erp';
+import { QuickSelect } from '../components/MasterForm';
+import { ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { BASE_CCY, LedgerError, fmtMoney, fxRate, isMoneyAccount } from '../utils/ledger';
 import { backfillBills, billVendor, openBills, recordBillPayment, vendorBalances, vendorList, vendorStatement, voidBillPayment } from '../utils/payables';
@@ -12,12 +13,22 @@ import { fmtDate } from '../utils/dates';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
-export const VendorSelect: React.FC<{ db: ShipERPDatabase; value: string; onChange: (id: string) => void }> = ({ db, value, onChange }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
-    <option value="">Select vendor…</option>
-    {vendorList(db).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
-  </select>
-);
+/** Vendor picker. With user + onSaveDb it also offers "+ Add new vendor…" (saved to All categories › Vendors). */
+export const VendorSelect: React.FC<{ db: ShipERPDatabase; value: string; onChange: (id: string) => void; user?: User; onSaveDb?: (db: ShipERPDatabase) => void; onNotify?: (msg: string) => void }> = ({ db, value, onChange, user, onSaveDb, onNotify }) => {
+  const options = (
+    <>
+      <option value="">Select vendor…</option>
+      {vendorList(db).map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+    </>
+  );
+  if (!user || !onSaveDb)
+    return <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>{options}</select>;
+  return (
+    <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'vendors' }} value={value} onChange={(v) => onChange(v)} className={inputCls}>
+      {options}
+    </QuickSelect>
+  );
+};
 
 /* ===================================================================== Pay bills */
 
@@ -79,13 +90,13 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
         {onDone && <button type="button" onClick={onDone} className={btnGhost}><X className="w-3.5 h-3.5 inline" /> Close</button>}
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-        <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} value={vendorId} onChange={(v) => { setVendorId(v); setAlloc({}); }} /></label>
+        <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} value={vendorId} onChange={(v) => { setVendorId(v); setAlloc({}); }} /></label>
         <label className={labelCls}>Date<DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
         <label className={labelCls}>
           Paid from *
-          <select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>
+          <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'bank' } }, { category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }]} value={acct} onChange={(qv) => setAcct(qv)} className={inputCls}>
             {money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-          </select>
+          </QuickSelect>
         </label>
         <label className={labelCls}>
           Method
@@ -189,7 +200,7 @@ const LegacyBillsBanner: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onN
     <div className="p-4 rounded-2xl border border-amber-500/40 bg-amber-500/10 flex flex-wrap items-center gap-3 text-xs">
       <AlertTriangle className="w-4 h-4 text-amber-500" />
       <span className="flex-1 min-w-[260px] text-[var(--ink)]"><b>{legacy.length} vendor bills</b> were created before the general ledger. Paid ones get a payment from the account they were paid from (or the one you choose).</span>
-      <select value={acct} onChange={(e) => setAcct(e.target.value)} className="px-2 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)]">{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select>
+      <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={acct} onChange={(qv) => setAcct(qv)} className="px-2 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)]">{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect>
       <button onClick={run} className={btnPrimary}>Post them to the ledger</button>
     </div>
   );

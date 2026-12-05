@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { AccountItem, Cheque } from '../types/erp';
 import { ChequeVoucherDoc } from '../components/documents/FinanceDocs';
 import { amountInWords } from '../utils/words';
@@ -112,7 +113,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
             <label className={labelCls}>Branch<input value={f.branch} onChange={(e) => setF({ ...f, branch: e.target.value })} className={inputCls} /></label>
             <label className={`${labelCls} sm:col-span-2`}>IBAN / account no.<input value={f.iban} onChange={(e) => setF({ ...f, iban: e.target.value })} className={`${inputCls} font-mono uppercase`} placeholder="EG.. (29 characters)" /></label>
             <label className={labelCls}>SWIFT / BIC<input value={f.swift} onChange={(e) => setF({ ...f, swift: e.target.value })} className={`${inputCls} font-mono uppercase`} /></label>
-            <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} className={inputCls}>{currencies.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={f.currency} onChange={(qv) => setF({ ...f, currency: qv })} className={inputCls}>{currencies.map((c) => <option key={c}>{c}</option>)}</QuickSelect></label>
             <label className={labelCls}>GL code<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder={`Auto: ${nextAccountCode(db, 'bank')}`} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Opening balance<input type="number" step="0.01" value={f.opening} onChange={(e) => setF({ ...f, opening: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <div className="sm:col-span-2 flex items-end justify-end"><button type="submit" className={btnPrimary}>{f.id ? 'Save' : 'Add bank account'}</button></div>
@@ -170,7 +171,7 @@ const ReconciliationPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBra
     <div className="space-y-5">
       <div className={`${cardCls} space-y-4`}>
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <label className={`${labelCls} sm:col-span-2`}>Bank / cash account<select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+          <label className={`${labelCls} sm:col-span-2`}>Bank / cash account<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={acct} onChange={(qv) => setAcct(qv)} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
           <label className={labelCls}>Statement date<DateInput value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} /></label>
           <label className={labelCls}>Statement ending balance<input type="number" step="0.01" value={bal} onChange={(e) => setBal(e.target.value)} className={`${inputCls} font-mono`} placeholder="From the bank statement" /></label>
         </div>
@@ -370,21 +371,21 @@ const ChequesPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNo
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 {form === 'received' ? (
                   <>
-                    <label className={`${labelCls} sm:col-span-2`}>From client / agent *<PartySelect db={db} value={f.party} onChange={(k) => setF({ ...f, party: k })} /></label>
+                    <label className={`${labelCls} sm:col-span-2`}>From client / agent *<PartySelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} value={f.party} onChange={(k) => setF({ ...f, party: k })} /></label>
                     <label className={labelCls}>Cheque no. *<input value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} className={`${inputCls} font-mono`} /></label>
                     <label className={labelCls}>Drawee bank *<input value={f.bank_name} onChange={(e) => setF({ ...f, bank_name: e.target.value })} className={inputCls} placeholder="Bank printed on the cheque" /></label>
-                    <label className={labelCls}>Currency<select value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</select></label>
+                    <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={f.currency} onChange={(qv) => setF({ ...f, currency: qv })} className={inputCls}>{(db.rates || []).map((r) => <option key={r.code}>{r.code}</option>)}</QuickSelect></label>
                   </>
                 ) : (
                   <>
-                    <label className={`${labelCls} sm:col-span-2`}>Drawn on (our bank) *<select value={f.bank_acct} onChange={(e) => setF({ ...f, bank_acct: e.target.value })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+                    <label className={`${labelCls} sm:col-span-2`}>Drawn on (our bank) *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={f.bank_acct} onChange={(qv) => setF({ ...f, bank_acct: qv })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</QuickSelect></label>
                     <label className={labelCls}>Cheque no.<input value={f.cheque_no} onChange={(e) => setF({ ...f, cheque_no: e.target.value })} className={`${inputCls} font-mono`} placeholder={serial ? `${serial.serial} (next)` : 'No cheque book'} /></label>
                     <div className="text-[11px] text-[var(--mut)] self-end pb-2">
                       {serial ? <>Book {String(serial.book.first).padStart(serial.book.width, '0')}–{String(serial.book.last).padStart(serial.book.width, '0')}, {leavesLeft(serial.book)} leaves left</> : <span className="text-amber-500">Add a cheque book to number cheques automatically.</span>}
                     </div>
-                    {f.purpose === 'vendor' && <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} value={f.vendor} onChange={(v) => setF({ ...f, vendor: v, payee: vendorList(db).find((x) => x.id === v)?.name || '' })} /></label>}
-                    {f.purpose === 'withdrawal' && <label className={`${labelCls} sm:col-span-2`}>Cash received into (cash box) *<select value={f.counter_acct} onChange={(e) => setF({ ...f, counter_acct: e.target.value })} className={inputCls}>{cashBoxes.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>}
-                    {f.purpose === 'other' && <label className={`${labelCls} sm:col-span-2`}>Account charged *<select value={f.counter_acct} onChange={(e) => setF({ ...f, counter_acct: e.target.value })} className={inputCls}><option value="">Choose…</option><AccountOptions accounts={postable.filter((a) => a.id !== f.bank_acct)} /></select></label>}
+                    {f.purpose === 'vendor' && <label className={`${labelCls} sm:col-span-2`}>Vendor *<VendorSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} value={f.vendor} onChange={(v) => setF({ ...f, vendor: v, payee: vendorList(db).find((x) => x.id === v)?.name || '' })} /></label>}
+                    {f.purpose === 'withdrawal' && <label className={`${labelCls} sm:col-span-2`}>Cash received into (cash box) *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }} value={f.counter_acct} onChange={(qv) => setF({ ...f, counter_acct: qv })} className={inputCls}>{cashBoxes.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>}
+                    {f.purpose === 'other' && <label className={`${labelCls} sm:col-span-2`}>Account charged *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts' }} value={f.counter_acct} onChange={(qv) => setF({ ...f, counter_acct: qv })} className={inputCls}><option value="">Choose…</option><AccountOptions accounts={postable.filter((a) => a.id !== f.bank_acct)} /></QuickSelect></label>}
                     <label className={`${labelCls} sm:col-span-2`}>Pay to the order of *<input value={f.payee} onChange={(e) => setF({ ...f, payee: e.target.value })} className={inputCls} placeholder="Name written on the cheque" /></label>
                   </>
                 )}
@@ -459,7 +460,7 @@ const ChequesPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNo
                         {canWrite && isOpen && (
                           <span className="inline-flex gap-1 items-center mr-1">
                             {c.kind === 'received' && c.status !== 'deposited' && (
-                              <select value={a.bank || c.bank_acct || banks[0]?.id || ''} onChange={(e) => setAct({ ...act, [c.id]: { ...a, bank: e.target.value } })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] max-w-[120px]" title="Bank to collect into">{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+                              <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={a.bank || c.bank_acct || banks[0]?.id || ''} onChange={(qv) => setAct({ ...act, [c.id]: { ...a, bank: qv } })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] max-w-[120px]" title="Bank to collect into">{banks.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</QuickSelect>
                             )}
                             <DateInput value={date} onChange={(e) => setAct({ ...act, [c.id]: { ...a, date: e.target.value } })} className="px-1 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[10px] w-[108px]" title="Date" />
                             <button onClick={() => run(() => { onSaveDb(clearCheque(db, c.id, date, user.email, c.kind === 'received' ? a.bank || c.bank_acct || banks[0]?.id : undefined)); onNotify?.(`Cheque ${c.cheque_no} ${c.kind === 'received' ? 'collected' : 'paid by bank'}.`); })} className={btnGhost}>{c.kind === 'received' ? 'Collected' : 'Paid'}</button>
@@ -508,7 +509,7 @@ const ChequeBooksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNo
         <form onSubmit={(e) => { e.preventDefault(); run(() => { onSaveDb(addChequeBook(db, f, user.email)); onNotify?.('Cheque book added.'); setF({ ...f, first: '', last: '', notes: '' }); }); }} className={`${cardCls} space-y-3`}>
           <h3 className="text-base font-bold text-[var(--ink)] m-0">Add a cheque book</h3>
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-            <label className={`${labelCls} sm:col-span-2`}>Bank account *<select value={f.bank_acct} onChange={(e) => setF({ ...f, bank_acct: e.target.value })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+            <label className={`${labelCls} sm:col-span-2`}>Bank account *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={f.bank_acct} onChange={(qv) => setF({ ...f, bank_acct: qv })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</QuickSelect></label>
             <label className={labelCls}>First serial *<input value={f.first} onChange={(e) => setF({ ...f, first: e.target.value.replace(/\D/g, '') })} className={`${inputCls} font-mono`} placeholder="e.g. 000101" /></label>
             <label className={labelCls}>Last serial *<input value={f.last} onChange={(e) => setF({ ...f, last: e.target.value.replace(/\D/g, '') })} className={`${inputCls} font-mono`} placeholder="e.g. 000150" /></label>
             <label className={labelCls}>Received from bank<DateInput value={f.received_on} onChange={(e) => setF({ ...f, received_on: e.target.value })} className={inputCls} /></label>
@@ -583,7 +584,7 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
           <h3 className="text-base font-bold text-[var(--ink)] m-0">New bank transaction</h3>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <label className={labelCls}>Type<select value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as BankTxKind, counter: '' })} className={inputCls}>{(Object.keys(BANK_TX_LABELS) as BankTxKind[]).map((k) => <option key={k} value={k}>{BANK_TX_LABELS[k]}</option>)}</select></label>
-            <label className={labelCls}>{f.kind === 'transfer' ? 'From bank' : 'Bank'}<select value={f.acct} onChange={(e) => setF({ ...f, acct: e.target.value })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+            <label className={labelCls}>{f.kind === 'transfer' ? 'From bank' : 'Bank'}<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={f.acct} onChange={(qv) => setF({ ...f, acct: qv })} className={inputCls}>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</QuickSelect></label>
             <label className={labelCls}>
               {f.kind === 'deposit' ? 'Deposited from' : f.kind === 'withdrawal' ? 'Withdrawn to' : f.kind === 'transfer' ? 'To account' : f.kind === 'charges' ? 'Expense account (default bank charges)' : 'Income account (default FX / other income)'}
               <select value={f.counter} onChange={(e) => setF({ ...f, counter: e.target.value })} className={inputCls}><option value="">{f.kind === 'charges' || f.kind === 'interest' ? 'Default' : 'Select…'}</option><AccountOptions accounts={counterChoices} /></select>
@@ -624,7 +625,7 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
 
 /* ------------------------------------------------------------------ statements */
 
-const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, selectedBranch, onPrint }) => {
+const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
   const banks = (db.acct || []).filter((a) => isMoneyAccount(a) && !a.is_group);
   const [acct, setAcct] = useState(banks.find((a) => normalizeAccountType(a.type, a) === 'bank')?.id || banks[0]?.id || '');
   const [from, setFrom] = useState(`${today().slice(0, 8)}01`);
@@ -660,7 +661,7 @@ const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.React
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end gap-3">
-        <label className={`${labelCls} min-w-[280px]`}>Account<select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>{banks.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</select></label>
+        <label className={`${labelCls} min-w-[280px]`}>Account<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={acct} onChange={(qv) => setAcct(qv)} className={inputCls}>{banks.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
         <label className={labelCls}>From<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
         <label className={labelCls}>To<DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} /></label>
         {onPrint && <button onClick={() => onPrint(node)} className={`${btnPrimary} mb-0.5`}><Printer className="w-3.5 h-3.5 inline" /> Print</button>}

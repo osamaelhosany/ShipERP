@@ -10,7 +10,7 @@ import {
   MasterGenericItem,
 } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
-import { MasterSelect } from '../components/MasterForm';
+import { MasterSelect, QuickSelect } from '../components/MasterForm';
 import {
   toMinor,
   fromMinor,
@@ -542,9 +542,9 @@ export const BillsView: React.FC<BillsViewProps> = ({
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
                     Expense / AP Account
                   </label>
-                  <select
+                  <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'gl_accounts', initial: { type: 'expenses' } }}
                     value={accountId}
-                    onChange={(e) => setAccountId(e.target.value)}
+                    onChange={(qv) => setAccountId(qv)}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
                   >
                     {accounts.map((a) => (
@@ -552,16 +552,16 @@ export const BillsView: React.FC<BillsViewProps> = ({
                         {a.code ? `[${a.code}] ` : ''}{a.name}
                       </option>
                     ))}
-                  </select>
+                  </QuickSelect>
                 </div>
 
                 <div>
                   <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
                     Operational Reference
                   </label>
-                  <select
+                  <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }}
                     value={refId}
-                    onChange={(e) => setRefId(e.target.value)}
+                    onChange={(qv) => setRefId(qv)}
                     className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
                   >
                     <option value="">None</option>
@@ -570,7 +570,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
                         {r.no} ({r.name})
                       </option>
                     ))}
-                  </select>
+                  </QuickSelect>
                 </div>
 
                 <div>

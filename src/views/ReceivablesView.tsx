@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { QuickAddSpec, QuickSelect } from '../components/MasterForm';
 import { vatRateOn } from '../utils/taxRates';
-import { InvoiceLine, ShipERPDatabase, User } from '../types/erp';
+import { InvoiceLine, MasterGenericItem, ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { BASE_CCY, LedgerError, fmtMoney, fxRate, isMoneyAccount } from '../utils/ledger';
 import { ArNoteDoc, ReceiptVoucherDoc } from '../components/documents/FinanceDocs';
@@ -42,10 +43,15 @@ export const TabBar: React.FC<{ tabs: Array<{ key: string; label: string; icon?:
   </div>
 );
 
-export const PartySelect: React.FC<{ db: ShipERPDatabase; value: string; onChange: (key: string) => void; kinds?: Array<'client' | 'agent'> }> = ({ db, value, onChange, kinds }) => {
+/** Client / agent picker. With user + onSaveDb it also offers "+ Add new client…" and "+ Add new agent…". */
+export const PartySelect: React.FC<{ db: ShipERPDatabase; value: string; onChange: (key: string) => void; kinds?: Array<'client' | 'agent'>; user?: User; onSaveDb?: (db: ShipERPDatabase) => void; onNotify?: (msg: string) => void }> = ({ db, value, onChange, kinds, user, onSaveDb, onNotify }) => {
   const parties = arParties(db).filter((p) => !kinds || kinds.includes(p.kind));
-  return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>
+  const add: QuickAddSpec[] = [
+    ...(!kinds || kinds.includes('client') ? [{ category: 'customers', label: '+ Add new client…', value: (c: MasterGenericItem) => `client|${String(c.name)}` }] : []),
+    ...(!kinds || kinds.includes('agent') ? [{ category: 'agents', value: (a: MasterGenericItem) => `agent|${a.id}` }] : []),
+  ];
+  const children = (
+    <>
       <option value="">Select client or agent…</option>
       {(['client', 'agent'] as const).map((k) => {
         const list = parties.filter((p) => p.kind === k);
@@ -57,7 +63,12 @@ export const PartySelect: React.FC<{ db: ShipERPDatabase; value: string; onChang
           </optgroup>
         ) : null;
       })}
-    </select>
+    </>
+  );
+  return user && onSaveDb ? (
+    <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={add} value={value} onChange={(v) => onChange(v)} className={inputCls}>{children}</QuickSelect>
+  ) : (
+    <select value={value} onChange={(e) => onChange(e.target.value)} className={inputCls}>{children}</select>
   );
 };
 
@@ -144,7 +155,7 @@ export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; i
       <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
         <label className={`${labelCls} sm:col-span-2`}>
           Client / agent *
-          <PartySelect db={db} value={partyK} onChange={(k) => { setPartyK(k); setAlloc({}); }} />
+          <PartySelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} value={partyK} onChange={(k) => { setPartyK(k); setAlloc({}); }} />
         </label>
         <label className={labelCls}>
           Date
@@ -152,9 +163,9 @@ export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; i
         </label>
         <label className={labelCls}>
           Received into *
-          <select value={acct} onChange={(e) => setAcct(e.target.value)} className={inputCls}>
+          <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'bank' } }, { category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }]} value={acct} onChange={(qv) => setAcct(qv)} className={inputCls}>
             {money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-          </select>
+          </QuickSelect>
         </label>
         <label className={labelCls}>
           Method
@@ -289,7 +300,7 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone?:
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
         <label className={`${labelCls} sm:col-span-2`}>
           Client / agent *
-          <PartySelect db={db} value={partyK} onChange={(k) => { setPartyK(k); setInvoiceId(''); }} />
+          <PartySelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} value={partyK} onChange={(k) => { setPartyK(k); setInvoiceId(''); }} />
         </label>
         <label className={labelCls}>
           Date
@@ -304,9 +315,9 @@ const NoteForm: React.FC<LedgerPanelProps & { kind: 'debit' | 'credit'; onDone?:
         </label>
         <label className={labelCls}>
           Currency
-          <select value={currency} onChange={(e) => setCurrency(e.target.value)} className={inputCls} disabled={!!inv && kind === 'credit'}>
+          <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={currency} onChange={(qv) => setCurrency(qv)} className={inputCls} disabled={!!inv && kind === 'credit'}>
             {currencies.map((c) => <option key={c}>{c}</option>)}
-          </select>
+          </QuickSelect>
         </label>
         <label className={labelCls}>
           Rate to EGP
@@ -534,9 +545,9 @@ export const LegacyBackfillBanner: React.FC<LedgerPanelProps> = ({ db, user, onS
         {paid ? ` (${paid} are marked paid and will get a receipt into the account you choose)` : ''}.
       </span>
       {paid > 0 && (
-        <select value={acct} onChange={(e) => setAcct(e.target.value)} className="px-2 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)]">
+        <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'bank_accounts', initial: { type: 'bank' } }} value={acct} onChange={(qv) => setAcct(qv)} className="px-2 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)]">
           {money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
-        </select>
+        </QuickSelect>
       )}
       <button onClick={run} className={btnPrimary}>Post them to the ledger</button>
     </div>

@@ -3,7 +3,7 @@ import { ShipERPDatabase, User, ReferenceItem, ContainerMove, FeeTariff, FeeLogI
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
 import { calculateNetProfit, toMinor, fromMinor, convertToEgp } from '../utils/calculations';
 import { ViewKey } from '../components/Sidebar';
-import { MasterSelect } from '../components/MasterForm';
+import { MasterSelect, QuickSelect } from '../components/MasterForm';
 import { masterOptions } from '../utils/masterData';
 import { 
   FolderKanban, BarChart3, Container, Wrench, 
@@ -234,12 +234,12 @@ export const StorageView: React.FC<OperationsViewProps> = ({
 
           <label className="block text-xs font-semibold text-[var(--mut)]">
             Yard Location / Terminal
-            <select value={draft.loc} onChange={(e) => set('loc', e.target.value)} className={inputCls(err.loc)}>
+            <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'storage_locations', value: (l) => String(l.name) }} value={draft.loc} onChange={(qv) => set('loc', qv)} className={inputCls(err.loc)}>
               <option value="">Select a storage location</option>
               {locOptions.map((o) => (
                 <option key={o.value} value={o.value}>{o.label}</option>
               ))}
-            </select>
+            </QuickSelect>
             <FieldErr k="loc" />
           </label>
 

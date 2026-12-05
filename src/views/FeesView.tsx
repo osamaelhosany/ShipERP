@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { QuickSelect } from '../components/MasterForm';
 import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, FeeLogItem, FeeKind, FeeTiming, FeeTariff, Invoice, Booking, BillOfLading } from '../types/erp';
 import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
@@ -998,11 +999,11 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                   </div>
                   <div>
                     <label className={labelCls}>Currency</label>
-                    <select value={form.currency} disabled={locked} onChange={(e) => set({ currency: e.target.value })} className={inputCls}>
+                    <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={form.currency} disabled={locked} onChange={(qv) => set({ currency: qv })} className={inputCls}>
                       {[...curOpts.map((o) => o.value), ...(curOpts.some((o) => o.value === form.currency) ? [] : [form.currency])].map((c) => (
                         <option key={c}>{c}</option>
                       ))}
-                    </select>
+                    </QuickSelect>
                   </div>
                   <div>
                     <label className={labelCls}>VAT</label>
@@ -1347,11 +1348,11 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
               <div>
                 <label className={labelCls}>Default currency</label>
-                <select value={td2.cur || 'USD'} disabled={user.role !== 'admin'} onChange={(e) => setTDraft({ ...td2, cur: e.target.value })} className={inputCls}>
+                <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={td2.cur || 'USD'} disabled={user.role !== 'admin'} onChange={(qv) => setTDraft({ ...td2, cur: qv })} className={inputCls}>
                   {curOpts.map((o) => (
                     <option key={o.value}>{o.value}</option>
                   ))}
-                </select>
+                </QuickSelect>
               </div>
               <div>
                 <label className={labelCls}>VAT on fees</label>
