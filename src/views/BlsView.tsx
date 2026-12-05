@@ -1,16 +1,8 @@
 import React, { useState } from 'react';
 import { ShipERPDatabase, User, BillOfLading } from '../types/erp';
-import {
-  seq,
-  getBranchCode,
-  logAudit,
-  uid,
-  nowIso,
-  PORTS_LIST,
-  VESSELS_LIST,
-  IMDG_CLASSES,
-} from '../services/db';
-import { MasterSelect } from '../components/MasterForm';
+import { seq, getBranchCode, logAudit, uid, nowIso } from '../services/db';
+import { BlForm } from '../components/BlForm';
+import { blLinesOf } from '../utils/blLines';
 import { Printer, Edit3, Trash2, Check, ArrowRight, Copy, AlertTriangle } from 'lucide-react';
 
 interface BlsViewProps {
@@ -44,194 +36,43 @@ export const BlsView: React.FC<BlsViewProps> = ({
   const [docKindSelect, setDocKindSelect] = useState<Record<string, 'draft' | 'proforma'>>({});
   const [issueTypeSelect, setIssueTypeSelect] = useState<Record<string, 'original' | 'telex_release' | 'seaway_bill'>>({});
 
-  // Manual Draft BL form state
-  const [shipper, setShipper] = useState('');
-  const [consignee, setConsignee] = useState('');
-  const [notify, setNotify] = useState('');
-  const [pol, setPol] = useState(PORTS_LIST[0]);
-  const [pod, setPod] = useState(PORTS_LIST[3]);
-  const [vessel, setVessel] = useState(VESSELS_LIST[0]);
-  const [voyageNo, setVoyageNo] = useState('001E');
-  const [cargo, setCargo] = useState('');
-  const [bookingNo, setBookingNo] = useState('');
-  const [containerNo, setContainerNo] = useState('');
-  const [containerType, setContainerType] = useState('40HC');
-  const [sealNo, setSealNo] = useState('');
-  const [tareWeight, setTareWeight] = useState('');
-  const [packages, setPackages] = useState('1 CTNR');
-  const [hsCode, setHsCode] = useState('');
-  const [acidNo, setAcidNo] = useState('');
-  const [importerTax, setImporterTax] = useState('');
-  const [exporterVat, setExporterVat] = useState('');
-  const [exporterCc, setExporterCc] = useState('');
-  const [freightTerms, setFreightTerms] = useState<'prepaid' | 'collect'>('prepaid');
-  const [grossWeight, setGrossWeight] = useState('');
-  const [netWeight, setNetWeight] = useState('');
-  const [cbm, setCbm] = useState('');
-  const [refId, setRefId] = useState('');
-  const [ucrId, setUcrId] = useState('');
-  const [isDg, setIsDg] = useState<'no' | 'yes'>('no');
-  const [psn, setPsn] = useState('');
-  const [imoClass, setImoClass] = useState('');
-  const [unNo, setUnNo] = useState('');
-  const [packingGroup, setPackingGroup] = useState('');
-  const [branchId, setBranchId] = useState(allowedBranches[0]?.id || '');
-
-  const resetForm = () => {
-    setEditingId(null);
-    setShipper('');
-    setConsignee('');
-    setNotify('');
-    setCargo('');
-    setBookingNo('');
-    setContainerNo('');
-    setSealNo('');
-    setTareWeight('');
-    setPackages('1 CTNR');
-    setHsCode('');
-    setAcidNo('');
-    setImporterTax('');
-    setExporterVat('');
-    setExporterCc('');
-    setGrossWeight('');
-    setNetWeight('');
-    setCbm('');
-    setIsDg('no');
-    setPsn('');
-    setImoClass('');
-    setUnNo('');
-    setPackingGroup('');
-  };
-
+  const editingBl = editingId ? db.bls.find((b) => b.id === editingId) || null : null;
+  const resetForm = () => setEditingId(null);
   const handleEditClick = (b: BillOfLading) => {
     setEditingId(b.id);
-    setShipper(b.shipper);
-    setConsignee(b.consignee);
-    setNotify(b.notify || '');
-    setPol(b.pol);
-    setPod(b.pod);
-    setVessel(b.vessel);
-    setVoyageNo(b.voyage_no);
-    setCargo(b.cargo);
-    setBookingNo(b.booking_no || '');
-    setContainerNo(b.container_no || '');
-    setContainerType(b.container_type || '40HC');
-    setSealNo(b.seal_no || '');
-    setTareWeight(String(b.tare_weight || ''));
-    setPackages(String(b.packages || ''));
-    setHsCode(b.hs_code || '');
-    setAcidNo(b.acid_no || '');
-    setImporterTax(b.importer_tax || '');
-    setExporterVat(b.exporter_vat || '');
-    setExporterCc(b.exporter_cc || '');
-    setFreightTerms(b.freight_terms);
-    setGrossWeight(String(b.gross_weight || ''));
-    setNetWeight(String(b.net_weight || ''));
-    setCbm(String(b.cbm || ''));
-    setRefId(b.ref_id || '');
-    setUcrId(b.ucr_id || '');
-    setIsDg(b.dg || 'no');
-    setPsn(b.psn || '');
-    setImoClass(b.imo_class || '');
-    setUnNo(b.un_no || '');
-    setPackingGroup(b.packing_group || '');
-    setBranchId(b.branch_id || allowedBranches[0]?.id || '');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!shipper.trim() || !consignee.trim() || !cargo.trim()) {
-      alert('Please fill in Shipper, Consignee, and Cargo description.');
-      return;
-    }
-
-    if (parseFloat(netWeight) > parseFloat(grossWeight)) {
-      alert('Net weight cannot exceed gross weight.');
-      return;
-    }
-
-    const newDb = { ...db };
+  const handleFormSubmit = (values: Partial<BillOfLading>) => {
+    const newDb = { ...db, bls: [...db.bls] };
+    const branchId = values.branch_id || allowedBranches[0]?.id || '';
     const bCode = getBranchCode(newDb, branchId);
 
     if (editingId) {
       const idx = newDb.bls.findIndex((b) => b.id === editingId);
       if (idx !== -1) {
-        newDb.bls[idx] = {
-          ...newDb.bls[idx],
-          shipper,
-          consignee,
-          notify,
-          pol,
-          pod,
-          vessel,
-          voyage_no: voyageNo,
-          cargo,
-          booking_no: bookingNo,
-          container_no: containerNo,
-          container_type: containerType,
-          seal_no: sealNo,
-          tare_weight: tareWeight,
-          packages,
-          hs_code: hsCode,
-          acid_no: acidNo,
-          importer_tax: importerTax,
-          exporter_vat: exporterVat,
-          exporter_cc: exporterCc,
-          freight_terms: freightTerms,
-          gross_weight: grossWeight,
-          net_weight: netWeight,
-          cbm,
-          ref_id: refId,
-          ucr_id: ucrId,
-          dg: isDg,
-          psn,
-          imo_class: imoClass,
-          un_no: unNo,
-          packing_group: packingGroup,
-          branch_id: branchId,
-        };
+        newDb.bls[idx] = { ...newDb.bls[idx], ...values, id: newDb.bls[idx].id, no: newDb.bls[idx].no, status: newDb.bls[idx].status };
         logAudit(newDb, 'bl.edited', newDb.bls[idx].no, user.email);
       }
     } else {
       const newNo = seq(newDb, 'BL', bCode);
       const newBl: BillOfLading = {
+        shipper: '',
+        consignee: '',
+        pol: '',
+        pod: '',
+        vessel: '',
+        voyage_no: '',
+        cargo: '',
+        freight_terms: 'prepaid',
+        ...values,
         id: uid(),
         no: newNo,
-        booking_id: null,
+        booking_id: values.booking_id || null,
         status: 'draft',
         bl_type: null,
         doc_kind: 'draft',
-        shipper,
-        consignee,
-        notify,
-        pol,
-        pod,
-        vessel,
-        voyage_no: voyageNo,
-        cargo,
-        booking_no: bookingNo,
-        container_no: containerNo,
-        container_type: containerType,
-        seal_no: sealNo,
-        tare_weight: tareWeight,
-        packages,
-        hs_code: hsCode,
-        acid_no: acidNo,
-        importer_tax: importerTax,
-        exporter_vat: exporterVat,
-        exporter_cc: exporterCc,
-        freight_terms: freightTerms,
-        gross_weight: grossWeight,
-        net_weight: netWeight,
-        cbm,
-        ref_id: refId,
-        ucr_id: ucrId,
-        dg: isDg,
-        psn,
-        imo_class: imoClass,
-        un_no: unNo,
-        packing_group: packingGroup,
-        carrier_name: 'ShipERP Lines Ltd.',
+        carrier_name: db.brand?.name || 'ShipERP Lines Ltd.',
         branch_id: branchId,
         created_at: nowIso(),
         created_by: user.email,
@@ -262,13 +103,17 @@ export const BlsView: React.FC<BlsViewProps> = ({
   };
 
   const handleIssueBl = (bl: BillOfLading) => {
-    const issueType = issueTypeSelect[bl.id] || 'original';
+    const issueType = issueTypeSelect[bl.id] || bl.release_type || 'original';
     const newDb = { ...db };
     const target = newDb.bls.find((b) => b.id === bl.id);
     if (!target) return;
 
     target.status = 'issued';
     target.bl_type = issueType;
+    target.release_type = issueType;
+    if (issueType === 'original') target.originals = target.originals && target.originals !== '0' ? target.originals : '3';
+    else target.originals = '0';
+    if (!target.issue_date) target.issue_date = nowIso().slice(0, 10);
     logAudit(newDb, 'bl.issued', `${target.no} (${issueType})`, user.email);
     onSaveDb(newDb);
   };
@@ -334,191 +179,15 @@ export const BlsView: React.FC<BlsViewProps> = ({
     <div className="space-y-6">
       {/* Creation / Edit Form */}
       {canWrite && (
-        <form
+        <BlForm
+          db={db}
+          user={user}
+          onSaveDb={onSaveDb}
+          allowedBranches={allowedBranches}
+          editing={editingBl}
+          onCancel={resetForm}
           onSubmit={handleFormSubmit}
-          className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4"
-        >
-          <div className="flex items-center justify-between border-b border-[var(--ln)] pb-3">
-            <h3 className="text-base font-bold text-[var(--ink)] m-0">
-              {editingId ? 'Edit Bill of Lading' : 'Create Draft Bill of Lading (Manual)'}
-            </h3>
-            {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="text-xs px-2.5 py-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] hover:text-[var(--ink)]"
-              >
-                Cancel Edit
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Branch</label>
-              <select
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              >
-                {allowedBranches.map((b) => (
-                  <option key={b.id} value={b.id}>{b.code} - {b.name}</option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Shipper *</label>
-              <input
-                type="text"
-                value={shipper}
-                onChange={(e) => setShipper(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Consignee *</label>
-              <input
-                type="text"
-                value={consignee}
-                onChange={(e) => setConsignee(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Notify Party</label>
-              <input
-                type="text"
-                value={notify}
-                onChange={(e) => setNotify(e.target.value)}
-                placeholder="Same as consignee if blank"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">POL</label>
-              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="ports" value={pol} onChange={setPol} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">POD</label>
-              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="ports" value={pod} onChange={setPod} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Vessel</label>
-              <MasterSelect db={db} user={user} onSaveDb={onSaveDb} category="vessels" value={vessel} onChange={setVessel} className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)]" />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Voyage No.</label>
-              <input
-                type="text"
-                value={voyageNo}
-                onChange={(e) => setVoyageNo(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div className="md:col-span-2">
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Cargo Description *</label>
-              <input
-                type="text"
-                value={cargo}
-                onChange={(e) => setCargo(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-semibold"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Container No.</label>
-              <input
-                type="text"
-                value={containerNo}
-                onChange={(e) => setContainerNo(e.target.value.toUpperCase())}
-                placeholder="e.g. MEDU7829104"
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Seal No.</label>
-              <input
-                type="text"
-                value={sealNo}
-                onChange={(e) => setSealNo(e.target.value)}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Gross Weight (KG) *</label>
-              <input
-                type="number"
-                step="0.001"
-                min={0}
-                value={grossWeight}
-                onChange={(e) => setGrossWeight(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Net Weight (KG) *</label>
-              <input
-                type="number"
-                step="0.001"
-                min={0}
-                value={netWeight}
-                onChange={(e) => setNetWeight(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Volume (CBM) *</label>
-              <input
-                type="number"
-                step="0.001"
-                min={0}
-                value={cbm}
-                onChange={(e) => setCbm(e.target.value)}
-                required
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-semibold text-[var(--mut)] mb-1">Egyptian ACID No.</label>
-              <input
-                type="text"
-                value={acidNo}
-                onChange={(e) => setAcidNo(e.target.value)}
-                placeholder="19-digit Nafeza ACID"
-                maxLength={19}
-                className="w-full px-2.5 py-1.5 rounded-lg border border-[var(--ln)] bg-[var(--sf)] text-[var(--ink)] font-mono"
-              />
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2 border-t border-[var(--ln)]">
-            <button
-              type="submit"
-              className="px-5 py-2 rounded-xl text-xs font-bold bg-[var(--ac)] text-[var(--onac)] hover:brightness-105 active:scale-95 transition-all shadow-md cursor-pointer"
-            >
-              {editingId ? 'Save Changes' : 'Create Draft B/L'}
-            </button>
-          </div>
-        </form>
+        />
       )}
 
       {/* BL Table */}
@@ -572,21 +241,26 @@ export const BlsView: React.FC<BlsViewProps> = ({
                       </div>
                     </td>
 
-                    <td className="py-3 px-3 align-top">
-                      <div className="font-semibold text-[var(--ink)]">{bl.cargo}</div>
+                    <td className="py-3 px-3 align-top max-w-[320px]">
+                      <div className="font-semibold text-[var(--ink)] line-clamp-2 whitespace-pre-line" title={bl.cargo}>{bl.cargo}</div>
                       <div className="text-[10px] text-[var(--mut)]">
-                        GW: {bl.gross_weight || '-'} kg &bull; NW: {bl.net_weight || '-'} kg &bull; {bl.cbm || '-'} CBM
+                        {bl.packages ? `${bl.packages} • ` : ''}GW: {bl.gross_weight || '-'} kg &bull; NW: {bl.net_weight || '-'} kg &bull; {bl.cbm || '-'} CBM
                       </div>
-                      {bl.container_no && (
-                        <div className="text-[10px] font-mono text-[var(--mut)]">
-                          {bl.container_no} {bl.seal_no ? `(Seal: ${bl.seal_no})` : ''}
-                        </div>
-                      )}
+                      {(() => {
+                        const ls = blLinesOf(bl).filter((c) => c.container_no);
+                        if (!ls.length) return null;
+                        return (
+                          <div className="text-[10px] font-mono text-[var(--mut)]">
+                            {ls.length} ctr: {ls.slice(0, 3).map((c) => `${c.container_no}${c.seal_no ? ` (${c.seal_no})` : ''}`).join(', ')}
+                            {ls.length > 3 ? ` +${ls.length - 3} more` : ''}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="py-3 px-3 align-top">
                       <span className="font-semibold uppercase text-[11px] text-[var(--ink)]">
-                        {bl.bl_type ? bl.bl_type.replace('_', ' ') : 'Not yet issued'}
+                        {bl.bl_type ? bl.bl_type.replace('_', ' ') : `Not yet issued${bl.release_type ? ` (${bl.release_type.replace('_', ' ')} requested)` : ''}`}
                       </span>
                       {bl.copies && bl.copies.length > 0 && (
                         <div className="text-[10px] text-[var(--mut)]">
@@ -683,7 +357,7 @@ export const BlsView: React.FC<BlsViewProps> = ({
                         {canWrite && bl.status === 'approved' && (
                           <div className="flex items-center gap-1 flex-wrap justify-end">
                             <select
-                              value={issueTypeSelect[bl.id] || 'original'}
+                              value={issueTypeSelect[bl.id] || bl.release_type || 'original'}
                               onChange={(e) =>
                                 setIssueTypeSelect({ ...issueTypeSelect, [bl.id]: e.target.value as any })
                               }

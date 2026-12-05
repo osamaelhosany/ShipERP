@@ -27,6 +27,7 @@ import {
   type LayoutKey,
   type PrintContainer,
 } from '../../utils/printData.ts';
+import { originalsText } from '../../utils/blLines.ts';
 
 type Brand = Partial<CompanyBrand> | undefined;
 
@@ -268,8 +269,8 @@ const blVm = ({ bl, booking, brand, branch, ucrNo, mode, copyNumber, acids = [] 
   const nw = num(bl.net_weight);
   const totalVgm = cts.reduce((s, c) => s + num(c.vgmKg), 0);
   const totalTare = cts.reduce((s, c) => s + num(c.tareKg), 0);
-  const originals = isWaybill ? 'ZERO (0)' : bl.originals || (bl.bl_type === 'original' ? 'THREE (3)' : 'ZERO (0)');
-  const issueCity = branch?.city || splitPort(bl.pol).name || 'Alexandria';
+  const originals = isWaybill ? 'ZERO (0)' : originalsText(bl.originals) || (bl.bl_type === 'original' ? 'THREE (3)' : 'ZERO (0)');
+  const issueCity = bl.place_issue || branch?.city || splitPort(bl.pol).name || 'Alexandria';
   return {
     bl,
     brand,
@@ -291,11 +292,13 @@ const blVm = ({ bl, booking, brand, branch, ucrNo, mode, copyNumber, acids = [] 
     pol: splitPort(bl.pol).name,
     pod: splitPort(bl.pod).name,
     del: bl.place_delivery || booking?.final_dest || splitPort(bl.pod).name,
+    finalDest: bl.final_dest || '',
+    alsoNotify: [bl.also_notify, bl.delivery_agent ? `DELIVERY AGENT:\n${bl.delivery_agent}` : ''].filter(Boolean).join('\n'),
     movement: bl.delivery_status || 'FCL/FCL CY/CY',
     terms: bl.freight_terms === 'collect' ? 'COLLECT' : 'PREPAID',
     payable: bl.payable_at || booking?.payable_at || (bl.freight_terms === 'collect' ? splitPort(bl.pod).name : splitPort(bl.pol).name),
     originals,
-    issue: `${issueCity}, ${fmtDate(bl.created_at)}`,
+    issue: `${issueCity}, ${fmtDate(bl.issue_date || bl.created_at)}`,
     onboard: fmtDate(bl.on_board_date),
     issuer: branch?.name || brandName(brand),
     cts,
@@ -327,8 +330,9 @@ const blDescription = (v: LVm) => {
     bl.hs_code ? `HS CODE ${bl.hs_code}` : '',
     v.nw ? `NET WEIGHT ${v.nw} KGS` : '',
     `FREIGHT ${v.terms}`,
+    bl.clauses || '',
   ].filter(Boolean);
-  let html = lines.map(esc).join('<br>');
+  let html = lines.map(escBr).join('<br>');
   if (v.dgLine) html += `<br><b class="dgl">${esc(v.dgLine)}</b>`;
   if (v.acid) {
     html += `<div class="acid">ACID NO. <b>${esc(v.acid)}</b>${v.importerTax ? `<br>IMPORTER TAX NO. ${esc(v.importerTax)}` : ''}${v.exporterVat ? `<br>EXPORTER ID ${esc(v.exporterVat)}` : ''}${v.exporterCc ? `<br>EXPORTER COUNTRY ${esc(v.exporterCc)}` : ''}</div>`;
@@ -358,7 +362,7 @@ const blA = (v: LVm) => {
   const { bl } = v;
   const FACE_MAX = 4;
   const onFace = v.cts.slice(0, FACE_MAX);
-  const ctText = onFace.map((c) => `${esc(fmtContainer(c.no))}${c.type ? ' / ' + esc(c.type) : ''}<br>SEAL ${dash(c.seal)}`).join('<br><br>');
+  const ctText = onFace.map((c) => `${esc(fmtContainer(c.no))}${c.type ? ' / ' + esc(c.type) : ''}<br>SEAL ${dash(c.seal)}${c.pkgs ? '<br>' + esc(c.pkgs) : ''}`).join('<br><br>');
   const more = v.nCt > FACE_MAX ? `<br><br>+ ${v.nCt - FACE_MAX} MORE, SEE ATTACHED LIST` : '';
   const face = page('la', `<div class="wm">${esc(v.watermark)}</div>
 <div class="f">
@@ -374,7 +378,7 @@ const blA = (v: LVm) => {
  </div>
  <div class="row" style="grid-template-columns:1fr 1fr">
   <div class="b" style="min-height:64px"><span class="n"><i>3</i>Notify party (no responsibility for failure to notify)</span><div class="data">${escBr(bl.notify || 'SAME AS CONSIGNEE')}</div></div>
-  <div class="b"><span class="n"><i>10</i>Also notify / delivery agent</span><div class="data">${escBr(bl.also_notify || '')}</div></div>
+  <div class="b"><span class="n"><i>10</i>Also notify / delivery agent</span><div class="data">${escBr(v.alsoNotify)}</div></div>
  </div>
  <div class="row" style="grid-template-columns:1fr 1fr 1fr 1fr">
   <div class="b"><span class="n"><i>4</i>Pre-carriage by</span><div class="data">${dash(bl.precarried)}</div></div>
@@ -384,7 +388,7 @@ const blA = (v: LVm) => {
  </div>
  <div class="row" style="grid-template-columns:1fr 1fr 1fr 1fr">
   <div class="b"><span class="n"><i>14</i>Port of discharge</span><div class="data">${esc(v.pod)}</div></div>
-  <div class="b"><span class="n"><i>15</i>Place of delivery</span><div class="data">${esc(v.del)}</div></div>
+  <div class="b"><span class="n"><i>15</i>Place of delivery</span><div class="data">${esc(v.del)}${v.finalDest ? `<br><small>FINAL DEST. ${esc(v.finalDest)}</small>` : ''}</div></div>
   <div class="b"><span class="n"><i>16</i>Type of movement</span><div class="data">${esc(v.movement)}</div></div>
   <div class="b"><span class="n"><i>17</i>Freight payable at</span><div class="data">${esc(v.payable)}</div></div>
  </div>
@@ -419,7 +423,7 @@ const blB = (v: LVm) => {
  <div><small>Shipper</small><div class="v">${escBr(bl.shipper)}</div></div>
  <div><small>Consignee</small><div class="v">${escBr(bl.consignee)}</div></div>
  <div><small>Notify party</small><div class="v">${escBr(bl.notify || 'SAME AS CONSIGNEE')}</div></div>
- <div><small>Also notify / references</small><div class="v">${escBr(bl.also_notify || '')}${[bl.export_refs ? 'Export ref ' + bl.export_refs : '', v.ucr ? 'UCR ' + v.ucr : '', bl.fwd_refs ? 'Fwd ref ' + bl.fwd_refs : ''].filter(Boolean).map((s) => '<br>' + esc(s)).join('')}</div></div>
+ <div><small>Also notify / references</small><div class="v">${escBr(v.alsoNotify)}${[bl.export_refs ? 'Export ref ' + bl.export_refs : '', v.ucr ? 'UCR ' + v.ucr : '', bl.fwd_refs ? 'Fwd ref ' + bl.fwd_refs : ''].filter(Boolean).map((s) => '<br>' + esc(s)).join('')}</div></div>
 </div>
 <div class="rt">
  <div><small>Place of receipt</small><b>${esc(v.por)}</b></div><div><small>Port of loading</small><b>${esc(v.pol)}</b></div><div><small>Vessel / voyage</small><b>${esc(bl.vessel)} ${esc(bl.voyage_no)}</b></div><div><small>Port of discharge</small><b>${esc(v.pod)}</b></div><div><small>Place of delivery</small><b>${esc(v.del)}</b></div><div><small>Movement</small><b>${esc(v.movement)}</b></div>
@@ -451,7 +455,7 @@ const blC = (v: LVm) => {
 <div class="hd">${MINI(v.brand, v.issuer)}<h4>${esc(v.title)}<small>${esc(v.sub)} · ${esc(v.stamp)}</small></h4><div class="no">${esc(v.noLabel)}<b class="mono">${esc(bl.no)}</b>${v.bookingNo ? 'Booking ' + esc(v.bookingNo) : ''}</div></div>
 <div class="g">
  <div class="s3" style="min-height:58px"><small>Shipper</small><div class="v">${escBr(bl.shipper)}</div></div><div class="s3"><small>Consignee</small><div class="v">${escBr(bl.consignee)}</div></div>
- <div class="s3" style="min-height:52px"><small>Notify party</small><div class="v">${escBr(bl.notify || 'SAME AS CONSIGNEE')}</div></div><div class="s3"><small>Also notify</small><div class="v">${escBr(bl.also_notify || '')}</div></div>
+ <div class="s3" style="min-height:52px"><small>Notify party</small><div class="v">${escBr(bl.notify || 'SAME AS CONSIGNEE')}</div></div><div class="s3"><small>Also notify / delivery agent</small><div class="v">${escBr(v.alsoNotify)}</div></div>
  <div><small>Place of receipt</small><div class="v">${esc(v.por)}</div></div><div><small>Port of loading</small><div class="v">${esc(v.pol)}</div></div><div class="s2"><small>Vessel / voyage</small><div class="v">${esc(bl.vessel)} / ${esc(bl.voyage_no)}</div></div><div><small>Port of discharge</small><div class="v">${esc(v.pod)}</div></div><div><small>Place of delivery</small><div class="v">${esc(v.del)}</div></div>
  <div><small>Movement</small><div class="v">${esc(v.movement)}</div></div><div><small>Freight</small><div class="v">${esc(v.terms)}</div></div><div><small>Payable at</small><div class="v">${esc(v.payable)}</div></div><div><small>Originals</small><div class="v">${esc(v.originals)}</div></div><div><small>Export ref.</small><div class="v">${dash(bl.export_refs)}</div></div><div><small>UCR</small><div class="v">${dash(v.ucr)}</div></div>
 </div>

@@ -257,6 +257,22 @@ export interface ShippingInstructionDoc extends BaseEntity {
   updated_at?: string;
 }
 
+/** One container on a B/L (shipper's particulars per box). Weights in kg, volume in m³. */
+export interface BlContainerLine {
+  id: string;
+  container_no: string;
+  container_type: string;
+  /** Carrier seal; several seals (shipper / customs) may be typed separated by "/". */
+  seal_no: string;
+  packages: string;
+  package_kind: string;
+  gross_kg: string;
+  net_kg: string;
+  cbm: string;
+  tare_kg?: string;
+  vgm_kg?: string;
+}
+
 export interface BillOfLading extends BaseEntity {
   no: string;
   booking_id: string | null;
@@ -320,6 +336,21 @@ export interface BillOfLading extends BaseEntity {
   cbm?: string | number;
   confirmed_by?: string;
   confirmed_on?: string;
+  /** Container lines; the legacy container_no / seal_no / weights are kept in sync as totals. */
+  containers?: BlContainerLine[];
+  /** Master (carrier) or house (NVOCC / forwarder) B/L. */
+  bl_category?: 'master' | 'house';
+  /** Release type requested on the draft; becomes bl_type when the B/L is issued. */
+  release_type?: 'original' | 'telex_release' | 'seaway_bill';
+  /** Delivery agent at destination (name, address, contact). */
+  delivery_agent?: string;
+  final_dest?: string;
+  place_issue?: string;
+  /** ISO date of issue (defaults to the creation date on print). */
+  issue_date?: string;
+  /** Clauses and remarks printed under the description (e.g. "FREIGHT PREPAID", "CLEAN ON BOARD"). */
+  clauses?: string;
+  package_kind?: string;
   copies?: Array<{
     no: number;
     at: string;

@@ -4,6 +4,7 @@
  */
 import type { BillOfLading, Booking } from '../types/erp';
 import { fmtDate } from './dates.ts';
+import { normCtr } from './blLines.ts';
 
 export type LayoutKey = 'A' | 'B' | 'C';
 export interface PrintLayouts {
@@ -90,6 +91,10 @@ export interface PrintContainer {
   cargoKg: string;
   tareKg: string;
   vgmKg: string;
+  /** Per-line packages ("120 CARTONS"), net kg and CBM when the B/L has container lines. */
+  pkgs?: string;
+  netKg?: string;
+  cbm?: string;
 }
 
 const splitList = (v?: string): string[] =>
@@ -99,12 +104,32 @@ const splitList = (v?: string): string[] =>
     .filter(Boolean);
 
 /**
- * Containers for a B/L. The booking's container / VGM list is the source of
- * truth (it holds every box, seal and VGM). Falls back to the B/L's own
- * container_no / seal_no, which may hold several values separated by commas.
+ * Containers for a B/L. The B/L's own container lines come first (a booking
+ * may be split over several B/Ls); tare, VGM and seals missing on a line are
+ * taken from the booking's Containers & VGM entry for the same box. Without
+ * lines, the booking's list is used, then the B/L's legacy container_no /
+ * seal_no (which may hold several values separated by commas).
  */
 export const resolveContainers = (bl: Partial<BillOfLading>, booking?: Partial<Booking>): PrintContainer[] => {
   const list = booking?.vgm?.containers || [];
+  const lines = (bl.containers || []).filter((c) => c.container_no || c.gross_kg || c.packages);
+  if (lines.length) {
+    const byNo = new Map(list.map((c) => [normCtr(c.container_no), c]));
+    return lines.map((c) => {
+      const v = byNo.get(normCtr(c.container_no));
+      return {
+        no: normCtr(c.container_no),
+        type: c.container_type || v?.container_type || '',
+        seal: c.seal_no || [v?.seal_no, v?.shipper_seal, v?.customs_seal].filter(Boolean).join(' / '),
+        cargoKg: c.gross_kg || v?.cargo_weight_kg || '',
+        tareKg: c.tare_kg || v?.tare_weight_kg || '',
+        vgmKg: c.vgm_kg || v?.vgm_weight_kg || '',
+        pkgs: [c.packages, c.package_kind].filter(Boolean).join(' '),
+        netKg: c.net_kg || '',
+        cbm: c.cbm || '',
+      };
+    });
+  }
   if (list.length) {
     return list.map((c) => ({
       no: c.container_no,

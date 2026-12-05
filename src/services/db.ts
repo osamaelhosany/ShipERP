@@ -19,6 +19,7 @@ import {
   ExchangeRateHistoryEntry,
   VendorBill,
 } from '../types/erp';
+import { migrateBlLines } from '../utils/blLines';
 import { calculateLinerFreight, calculateCharterFreight } from '../utils/calculations';
 import { defaultsForBooking } from '../utils/ucr';
 import { ensureLedger } from '../utils/ledger';
@@ -766,6 +767,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
     created_at: nowIso(),
     created_by: adminUser.email,
   };
+  migrateBlLines([bl]);
   db.bls.push(bl);
 
   // Container move
@@ -855,9 +857,11 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
         }
         if (!parsed.shipping_instructions) parsed.shipping_instructions = [];
         ensureLedger(parsed);
+        // Single-container B/Ls saved before container lines existed become one line each.
+        const migratedBls = migrateBlLines(parsed.bls);
         const seeded = await seedDemoUsers(parsed);
         cachedDb = parsed;
-        if (seeded) saveDatabase(parsed);
+        if (seeded || migratedBls) saveDatabase(parsed);
         return parsed;
       }
     }
