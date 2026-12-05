@@ -12,7 +12,7 @@ This assessment lists verified defects, resolved items, incomplete features, arc
 | **Financial integrity** | One double-entry EGP ledger. Invoices, receipts, notes, bills, payments, cheques, bank and treasury movements, custodies, commissions and depreciation all post journals. P&L, balance sheet and VAT return are built from the ledger, and a period lock closes past months. Remaining gap: direct costs are not posted. | Medium |
 | **Access control** | Department access centralised in `utils/roles.ts`; most write screens guarded. Some screens have no write guard. Finance can approve fees and pay commissions. | Medium |
 | **Security & persistence** | `localStorage` only, session in React state, no server. Demo users only in a demo build. | **Critical** for production |
-| **Tests & tooling** | 25 unit-test files covering every domain module; no `test` script, no component/E2E tests, no CI; `npm install` fails without `--legacy-peer-deps`. | Medium |
+| **Tests & tooling** | 29 unit-test files (147 tests) covering every domain module; no `test` script, no component/E2E tests, no CI; `npm install` fails without `--legacy-peer-deps`. | Medium |
 | **Shipping-industry coverage** | Strong on Egyptian ACID tracking; missing e-invoicing, D&D, EDI messages and Nafeza file generation (section 6). | **High** for go-live in Egypt |
 
 ---

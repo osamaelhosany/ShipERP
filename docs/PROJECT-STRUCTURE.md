@@ -135,4 +135,4 @@
 | `AdminViews.tsx` | Company profile, branches, users, audit log, appearance (themes, fonts, print layouts). |
 
 ### Tests
-25 `*.test.ts` files next to their modules in `src/utils/` (see [Testing Guide](./TESTING-GUIDE.md)).
+29 `*.test.ts` files next to their modules in `src/utils/` (see [Testing Guide](./TESTING-GUIDE.md)).

@@ -41,7 +41,7 @@
    ```bash
    npx tsx --test src/utils/*.test.ts
    ```
-   *(25 test files under `src/utils/`. There is no `npm test` script yet. `siForm.test.ts` needs `pdf-lib`, so install dependencies first. See [TESTING-GUIDE.md](./TESTING-GUIDE.md).)*
+   *(29 test files, 147 tests, under `src/utils/`. There is no `npm test` script yet. `siForm.test.ts` needs `pdf-lib`, so install dependencies first. See [TESTING-GUIDE.md](./TESTING-GUIDE.md).)*
 6. **Build production bundle:**
    ```bash
    npm run build
@@ -63,7 +63,7 @@
 6. **Money in the ledger:** Never write `db.journals` directly. Call `postEntry` / `reverseEntry` from `src/utils/ledger.ts` (balanced lines in EGP, system accounts resolved with `sysAccount`). Posted journals are reversed, not edited.
 7. **Dates:** Store ISO `yyyy-mm-dd`; display and type `dd/mm/yyyy` through `src/utils/dates.ts` and the `DateInput` component.
 8. **Downloads:** Use `saveFile` / `saveCsv` from `src/utils/saveFile.ts` instead of creating `<a download>` links, so exports also work inside the sandboxed preview viewer.
-9. **Dialogs:** Prefer inline messages. 31 legacy `window.alert`/`confirm` calls remain (see [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md)); don't add new ones.
+9. **Dialogs:** Prefer inline messages. 30 legacy `window.alert`/`confirm` calls remain (see [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md)); don't add new ones.
 
 ---
 
