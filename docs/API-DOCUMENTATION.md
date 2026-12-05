@@ -8,7 +8,9 @@ ShipERP is currently a **100% client-side Single-Page Application (SPA)**. An in
 - **Backend Server:** None running. Although `express` (`^4.21.2`) and `dotenv` (`^17.2.3`) are listed in `package.json`, no server entry point exists.
 - **AI Endpoints:** None implemented. `@google/genai` (`^2.4.0`) is installed and `metadata.json` declares `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`, but no client or server code invokes it.
 
-All data persistence, sequential numbering, business calculations, `.docx` file processing, and state synchronization operate through **internal TypeScript service APIs** (`src/services/db.ts`, `src/utils/calculations.ts`, and `src/utils/docxHelper.ts`) backed by Browser Web APIs (`localStorage`, Web Crypto API, DOMParser/Blob, Clipboard API, Print API).
+All data persistence, numbering, business rules, ledger posting, document generation and state synchronization run through **internal TypeScript modules**: `src/services/db.ts` (persistence), `src/utils/calculations.ts` (formulas) and about 25 pure domain modules in `src/utils/` (section 6). They are backed by browser APIs (`localStorage`, Web Crypto, DOMParser/Blob, Print) and, inside a sandboxed viewer, the host's `downloads` capability.
+
+Domain modules follow one convention: `fn(db, input, user) => { db: nextDb, ... }`. They never mutate the `db` they receive, and anything that moves money posts a balanced journal through `postEntry`. Views call them, then pass the new `db` to `onSaveDb`, which runs `syncInvoices` and `syncBills` before saving.
 
 ---
 
@@ -29,7 +31,7 @@ All data persistence, sequential numbering, business calculations, `.docx` file 
 ### 2.2 Lifecycle & Persistence Functions
 
 #### `loadDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
+- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, runs `ensureLedger` (system accounts, tax rates, journal arrays), migrates single-container B/Ls to container lines (`migrateBlLines`), adds the demo department users once (`seedDemoUsers`), caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
 - **Errors:** Logs `console.warn` on `JSON.parse` failure and falls back to re-seeding.
 
 #### `saveDatabase(db: ShipERPDatabase): void`
@@ -41,7 +43,7 @@ All data persistence, sequential numbering, business calculations, `.docx` file 
 - **Behavior:** Removes `'shiperp.v1'` from `localStorage`, calls `createInitialDatabase()`, persists the fresh seed via `saveDatabase()`, and returns it.
 
 #### `createInitialDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), 1 default admin user (`admin@shiperp.local` / `Admin@123` hashed with SHA-256), 5 FX rates + dated `rate_history`, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 8 Chart of Accounts entries across all 6 account types, 1 sample vendor bill (`BILL-...`), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
+- **Behavior:** Seeds `schema_version: 1` with 2 branches (`ALY`, `DAM`), the admin user (`admin@shiperp.local` / `Admin@123`, SHA-256) plus the demo users `ops@`, `finance@` and `hr@shiperp.local` (`DEMO_USERS`: `Ops@123`, `Finance@123`, `Hr@123`), 5 FX rates + dated `rate_history`, 7 service items, 3 storage locations, 3 DG goods, 2 customers, 2 agents, 2 vendors, 8 Chart of Accounts entries across all 6 account types, 1 sample vendor bill (`BILL-...`), fee tariffs, KPI settings, company branding, invoice layout template, 1 confirmed booking (`BKG-ALY-YYYY-00001`), 1 linked reference (`REF-...`), 1 UCR (`UCR-...`), 1 unpaid freight invoice (`INV-...`), 1 draft B/L (`BL-...`), 1 container `gate_in` move, and 1 initial audit entry (`system.init`).
 
 ---
 
@@ -62,7 +64,8 @@ All data persistence, sequential numbering, business calculations, `.docx` file 
 | `uid(): string` | Unique ID generator | Uses `crypto.randomUUID()` when available; falls back to `'id_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 9)`. |
 | `nowIso(): string` | ISO-8601 UTC timestamp | `new Date().toISOString()`. |
 | `hashPassword(p: string): Promise<string>` | Password digest | SHA-256 hex digest of `'shiperp:' + p` via `crypto.subtle.digest`. Falls back to deterministic 32-bit integer hash prefixed `'fallback_'` if Web Crypto is unavailable. |
-| `seq(db: ShipERPDatabase, code: string, branchCode: string): string` | Sequential document numbering | Mutates `db.seq[`${code}-${branchCode}`]`, increments counter, returns `${code}-${branchCode}-${YYYY}-${0000N}`. |
+| `seq(db: ShipERPDatabase, code: string, branchCode: string): string` | Sequential document numbering | Mutates `db.seq[`${code}-${branchCode}`]`, increments counter, returns `${code}-${branchCode}-${YYYY}-${0000N}`. Codes: `BKG`, `BL`, `INV`, `BILL`, `FEE`, `SI`, `SD`, `REF`, `UCR`, `EMP`. Journals use their own `PREFIX-YYYY-00001` numbering inside `postEntry`. |
+| `seedDemoUsers(db): Promise<boolean>` | Demo department users | Adds `DEMO_USERS` once (`db.demo_users_seeded`), skipping emails already registered. |
 | `logAudit(db: ShipERPDatabase, action: string, detail: string, currentUserEmail = 'system'): void` | Audit trail recorder | Unshifts `AuditEntry` onto `db.audit` and caps array length at **200** entries. |
 | `getBranchCode(db: ShipERPDatabase, branchId?: string): string` | Branch code resolver | Looks up `branch.code` in `db.branches`; defaults to `'HQ'`. |
 | `createNewReference(db, name, customer, type, branchId, userEmail = 'system'): ReferenceItem` | Shipment file factory | Generates `REF-...` sequence, pushes onto `db.refs`, returns created `ReferenceItem`. |
@@ -110,8 +113,23 @@ All monetary calculations use integer **minor units** (cents / piastres = `Math.
 | Function | Parameters | Return | Purpose |
 |---|---|---|---|
 | `generateShippingDocxBlob` | `(data: Partial<ShippingInstructionDoc>, companyName?: string)` | `Promise<Blob>` | Builds an OOXML `.docx` ZIP package (`[Content_Types].xml`, `_rels/.rels`, `word/document.xml`) with two-column structured Shipping Instruction / Declaration tables via `JSZip`. |
-| `downloadShippingDocx` | `(data: Partial<ShippingInstructionDoc>, companyName?: string, filename?: string)` | `Promise<void>` | Triggers browser download of the generated `.docx` file. |
-| `parseShippingDocx` | `(file: File)` | `Promise<ParsedShippingDocxResult>` | Reads `word/document.xml` from uploaded `.docx`, extracts `<w:tr>` label/value cells and `<w:p>` `Key: Value` lines via `DOMParser`, maps aliases onto `ShippingInstructionDoc` fields, and returns `{ docType, fields, matchedKeys, rawText }`. |
+| `downloadShippingDocx` | `(data: Partial<ShippingInstructionDoc>, companyName?: string, filename?: string)` | `Promise<…>` | Saves the generated `.docx` through `saveFile`. |
+| `parseShippingDocx` | `(file: File)` | `Promise<ParsedShippingDocxResult>` | Reads `word/document.xml` from uploaded `.docx`, extracts `<w:tr>` label/value cells and `<w:p>` `Key: Value` lines via `DOMParser`, maps aliases onto `ShippingInstructionDoc` fields, and returns `{ docType, fields, matchedKeys, rawText }`. Called from the Shipping Instructions screen. |
+
+### 4.1 Fillable PDF SI (`src/utils/siPdf.ts`, `pdf-lib`)
+
+| Function | Return | Purpose |
+|---|---|---|
+| `generateSiPdf(opts)` | `Promise<Uint8Array>` | Builds the AcroForm SI/SD PDF (`SI_PDF_FORM_VERSION = 'ShipERP-SI-Form-v1'`) with shipper, consignee, notify, routing, container and cargo fields. |
+| `downloadSiPdf(opts, filename)` | `Promise<SaveOutcome>` | Generates and saves the PDF through `saveFile`. |
+| `parseSiPdf(file)` | `Promise<ParsedSiPdf>` | Reads a filled form back into SI fields. |
+
+### 4.2 Downloads (`src/utils/saveFile.ts`)
+
+| Function | Return | Purpose |
+|---|---|---|
+| `saveFile(blob, filename)` | `Promise<'saved' \| 'declined'>` | Uses an `<a download>` link, or the host viewer's `downloads` capability when running in a sandboxed preview. |
+| `saveCsv(csv, filename)` | `Promise<SaveOutcome>` | Adds a UTF-8 BOM (so Excel reads Arabic text) and calls `saveFile`. |
 
 ---
 
@@ -119,16 +137,44 @@ All monetary calculations use integer **minor units** (cents / piastres = `Math.
 
 | Browser API | Call Sites | Purpose |
 |---|---|---|
-| `window.localStorage` | `src/services/db.ts`, `src/App.tsx`, `src/components/Sidebar.tsx`, `src/views/AdminViews.tsx` | Persists `shiperp.v1`, `shiperp.theme`, `shiperp.font`, and `shiperp.dopen`. |
+| `window.localStorage` | `src/services/db.ts`, `src/App.tsx`, `src/components/Sidebar.tsx`, `src/views/AdminViews.tsx`, `src/views/DashboardView.tsx` | Persists `shiperp.v1`, `shiperp.theme`, `shiperp.font`, `shiperp.dopen` and `shiperp.dashtab`. |
 | `crypto.subtle.digest` & `crypto.randomUUID` | `src/services/db.ts` | SHA-256 password hashing and RFC-4122 UUID generation. |
 | `DOMParser`, `File.arrayBuffer`, `Blob`, `URL.createObjectURL` | `src/utils/docxHelper.ts` | Client-side `.docx` Word document generation and parsing without a backend. |
-| `navigator.clipboard.writeText` | `src/views/AcidView.tsx` | Copies 19-digit ACID numbers to OS clipboard. |
 | `window.print` | `src/components/PrintModal.tsx` | Triggers browser print / Save-as-PDF dialog for maritime & accounting documents. |
-| `window.alert` / `window.confirm` | `BookingsView.tsx`, `BlsView.tsx`, `AccountingView.tsx`, `OperationsViews.tsx`, `BillsView.tsx`, `InvoicesView.tsx`, `ShippingInstructionView.tsx` | Credit risk confirmation, form validation, and destructive-action prompts. |
+| `window.alert` / `window.confirm` | 31 calls in `FinanceExtraViews.tsx`, `InvoicesView.tsx`, `BlsView.tsx`, `BillsView.tsx`, `BookingsView.tsx`, `AcidView.tsx`, `FeesView.tsx` | Credit risk confirmation, validation and destructive-action prompts. They block the page and do not work in some sandboxed viewers; replacing them with inline messages is on the roadmap. |
+| Host `downloads` capability | `src/utils/saveFile.ts` | Saves exports when the app runs inside a sandboxed viewer that blocks `<a download>`. |
 
 ---
 
-## 6. Planned / Missing API Endpoints for Future Backend Migration
+## 6. Domain Modules (`src/utils/`)
+
+Each module has a matching `*.test.ts` file unless noted. Only the main entry points are listed.
+
+| Module | Main exports | What it does |
+|---|---|---|
+| `ledger.ts` | `SYSTEM_ACCOUNTS`, `ACCOUNT_TYPES`, `ensureLedger`, `sysAccount`, `postEntry`, `reverseEntry`, `reverseBySource`, `accountBalance`, `accountTree`, `trialBalance`, `accountDeleteBlockers`, `createAccount`, `fxRate`, `baseMinor` | Double-entry ledger in EGP. `postEntry(db, { date, memo, source, lines, … }, user)` rejects unbalanced entries and numbers the journal `PREFIX-YYYY-00001` by source (`JV`, `SJ`, `RV`, `DN`, `CN`, `PJ`, `PV`, `CU`, `TV`, `BV`, `CQ`, `CM`, `FA`, `DP`, `RJ`). Posted journals are reversed, never edited. |
+| `receivables.ts` | `syncInvoices`, `recordReceipt`, `voidReceipt`, `issueNote`, `voidNote`, `openDocs`, `invoiceOpen`, `partyStatement`, `partyBalances`, `AGING_BUCKETS`, `agingBucket` | Posts invoices to 1310 or 1320 (agents), revenue 4110 and output VAT 2210, records receipts allocated to invoices and debit notes, issues debit/credit notes, and builds statements and aging. |
+| `payables.ts` | `syncBills`, `recordBillPayment`, `voidBillPayment`, `openBills`, `vendorBalances`, `vendorStatement`, `backfillBills` | Posts vendor bills to the AP account and pays them from cash or bank. |
+| `banking.ts` | `postBankTx`, `addChequeBook`, `receiveCheque`, `issueCheque`, `depositCheque`, `clearCheque`, `bounceCheque`, `cancelCheque`, `spoilChequeLeaf`, `toggleCleared`, `clearedBalance`, `lockReconciliation`, `undoReconciliation` | Bank charges, interest and transfers; cheque books and the cheque life cycle (cheques under collection 1330, cheques payable 2120); bank reconciliation. |
+| `treasury.ts` | `treasuryDayBook`, `postTreasuryRow`, `editTreasuryRow`, `deleteTreasuryRow`, `treasuryRowBlocker`, `dayBookCsv` | Cash-box day book with running balance per currency; rows post `TV` journals. |
+| `custody.ts` | `issueCustody`, `settleCustody`, `settleCustodyFull`, `voidSettlement`, `voidCustody`, `custodyOpen`, `isCustodyDue`, `custodyByEmployee` | Employee cash advances (account 1410) and their settlement by expenses or returns. |
+| `assets.ts` | `registerAsset`, `runDepreciation`, `disposeAsset`, `schedule`, `netBookValue`, `depreciationDue` | Fixed-asset register, straight-line monthly depreciation (`DP`) and disposal with gain/loss. |
+| `taxRates.ts` | `TAX_KINDS`, `ensureTaxRates`, `vatRateOn`, `incomeTaxRateOn`, `taxRateOn`, `checkTaxRate` | Dated VAT, income-tax and WHT rates; documents use the rate in force on their date. |
+| `hr.ts` | `validateEmployee`, `parseEgyptianNationalId`, `employeeDeleteBlockers`, `kpiScore`, `scorecards`, `suggestKpiActual`, `calcCommission`, `saveCommission`, `approveCommission`, `payCommission`, `unpayCommission` | Employees, KPI scorecards and sales commissions (accrued and paid through the ledger). |
+| `roles.ts` | `canSeeView`, `dashboardsFor`, `OPS_VIEWS`, `FINANCE_VIEWS`, `HR_VIEWS`, `ADMIN_ONLY_VIEWS`, `SHARED_MASTER_VIEWS` | Department access for the sidebar and router. |
+| `masterData.ts` | `MASTER_CATEGORIES`, `MASTER_GROUPS`, `getCategory`, `saveDraft`, `validateDraft`, `upsertItem`, `removeItem`, `masterOptions`, `checkImoNumber`, `isUnLocode`, `isUnNumber` | Catalogue of lookup lists behind the All categories screen and `QuickSelect` "+ Add new". |
+| `dashboard.ts` | `opsDashboard`, `financeDashboard`, `hrDashboard`, `dueLevel`, `lastMonths` | Figures and series for the three department dashboards (no test for chart rendering). |
+| `blLines.ts` | `blLinesOf`, `blTotals`, `linesFromBooking`, `validateBlLines`, `migrateBlLines`, `partyBlock` | Container lines on a B/L (ISO 6346 numbers, seals, packages, weights, VGM). |
+| `refProfit.ts` | `computeRefProfit`, `syncRefDocuments`, `linkBookingToRef`, `classifyRevenueLine`, `classifyCost`, `toCsv` | Profit per shipment reference. |
+| `fees.ts` | `FEE_KINDS`, `feeTiming`, `tariffFor`, `feeTotals`, `feeInvoice`, `feeState` | Amendment and cancellation fees by timing relative to manifest filing. |
+| `nafeza.ts` | `NAFEZA_RULES`, `validateAcid`, `isEgyptPort`, `EXEMPTION_REASONS`, `CARGOX_DOCS`, `DO_STEPS`, `MANIFEST_STATUSES` | Egyptian ACID / Nafeza rules tracked locally. |
+| `manifest.ts`, `containerMoves.ts`, `ucr.ts`, `printData.ts`, `words.ts`, `appearance.ts` | — | Manifest rows, container move history, UCR building, print payloads, amount in words, theme/font helpers. |
+| `dates.ts` | `fmtDate`, `fmtDateOr`, `parseDmy`, `toIsoDate`, `isoDay`, `isDayPast` | dd/mm/yyyy display and parsing over ISO storage. |
+| `iso6346.ts`, `siFields.ts`, `docxHelper.ts`, `siPdf.ts`, `saveFile.ts` | — | Container check digit, SI field map, document import/export. `siPdf` is tested by `siForm.test.ts`; the rest have no own test file. |
+
+---
+
+## 7. Planned / Missing API Endpoints for Future Backend Migration
 
 To transition ShipERP from a single-browser prototype to a multi-user production system, a REST/JSON backend (e.g., mounted via Express in `server.ts`) would need endpoints corresponding to these domains:
 - `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/change-password`, `GET /api/auth/me`
@@ -139,5 +185,7 @@ To transition ShipERP from a single-browser prototype to a multi-user production
 - `GET/POST/PATCH/DELETE /api/accounts`, `GET/POST /api/transactions`, `POST /api/reconciliations`
 - `GET/POST /api/rates`, `GET/POST /api/rate-history`, `GET /api/reports/taxes`, `GET /api/reports/financial`
 - `GET/POST /api/references`, `GET/POST /api/ucrs`, `GET/POST /api/container-moves`, `GET/POST /api/fees`, `GET/POST /api/costs`
+- `GET/POST /api/receipts`, `/api/notes`, `/api/cheques`, `/api/bank-tx`, `/api/treasury`, `/api/custodies`, `/api/assets`, `/api/tax-rates`, `/api/journals` (post / reverse only), `/api/employees`, `/api/kpis`, `/api/commissions`
 - `GET/POST/PATCH /api/admin/{company,branches,users,templates}`, `GET /api/audit`
+- Server-side period lock, journal numbering and audit are needed before more than one browser can write.
 

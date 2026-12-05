@@ -1,43 +1,42 @@
-# FEAT-02: Operations Control Center Dashboard
+# FEAT-02: Department Dashboards (Operations, Finance, HR)
 
 ## Feature Information
-- **Feature Name:** Operations Control Center Dashboard
+- **Feature Name:** Department Dashboards
 - **Feature ID:** `FEAT-02`
-- **Description:** Executive operational overview displaying branch-scoped KPIs, credit risk and overdue invoice alerts, liner TEU capacity, and recent audit trail entries with quick navigation triggers.
-- **Business Purpose:** Give managers and operators an immediate pulse on pending bookings, B/L pipeline bottlenecks, cargo on manifest, open receivables, and customer credit exposure.
-- **Target User / Actor:** All authenticated roles (`admin`, `ops`, `finance`, `hr`, `viewer`).
+- **Description:** Landing screen with one dashboard per department. Admin sees Operations, Finance and HR as tabs; `ops`, `finance` and `hr` users see only their own; `viewer` gets the Operations dashboard. Every tile and chart links to the screen behind it when the user may open that screen.
+- **Business Purpose:** Give each department the figures it acts on every day (cut-offs, documentation and customs alerts for operations; revenue, aging, cash and cheques for finance; headcount, expiring documents, KPIs and commissions for HR) and give management one control centre.
+- **Target User / Actor:** All roles; content depends on role (`dashboardsFor` in `src/utils/roles.ts`).
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Default landing view after login (`currentView === 'dashboard'`), or via **Dashboard** at the top of `Sidebar.tsx`.
-- **Available Actions:**
-  - Hero quick actions: **New Booking** (`bookings`), **Bills of Lading** (`bls`), **Invoices** (`invoices`).
-  - Clickable KPI cards navigating to `bookings`, `bls`, `manifest`, and `invoices`.
-  - Operational Highlights buttons: **Container Yard Status** (`storage`) and **Egyptian Nafeza ACID** (`acid`).
-- **States:**
-  - *Credit Alert Banner:* Shown conditionally when `creditAlerts.length > 0` (displays up to 4 alerts via `creditAlerts.slice(0, 4)`).
-  - *Empty Audit State:* Displays `"No recent activity recorded yet. Create a booking to start the cycle."` when `db.audit.length === 0`.
+- **Accessibility:** Default view after sign-in, and **Dashboard** at the top of the sidebar. The last tab opened is remembered in `localStorage['shiperp.dashtab']`.
+- **Header:** greeting, weekday and date (dd/mm/yyyy), branch scope and role, plus department quick actions (Operations: Bookings, Shipping instructions, Bills of lading, NAFEZA ACID; Finance: Invoices, Receipts, Bills & payments, Treasury; HR: HR KPIs & commissions, Employee custodies).
+- **Operations dashboard:**
+  - Tiles: Bookings to confirm, Confirmed volume (TEU), SI pending, VGM pending (SOLAS), B/Ls draft / approved, Nafeza alerts (ACID and e-manifest).
+  - Upcoming sailings (next 21 days by vessel / voyage with the earliest cut-offs and SI / VGM status).
+  - SI / VGM vs cut-off (past cut-off and due within 48 hours).
+  - Volume by month (TEU, by ETD, cancelled excluded).
+  - Documentation status (B/L draft / approved / issued / released; booking requested / confirmed / cancelled).
+  - Export containers by stage (from the booking Containers & VGM lists) and yard figures.
+  - Nafeza ACID and e-manifest alerts; voyages pending manifest and manifests final.
+- **Finance dashboard (EGP):**
+  - Tiles: Revenue this month, Revenue year to date (invoices net of VAT), Receivables open, Payables due in 7 days, Unbilled amend fees, Cheques due (7 days).
+  - Revenue by month (last 6 months), Receivables aging on open balance after receipts and credit notes, Cash and bank by currency (cash from the treasury day book, bank from the ledger), Payables due, Cheques due, Reference profitability (count, revenue, net, loss-making).
+- **HR dashboard:**
+  - Tiles: Headcount (on leave, probation), Joiners / leavers this month, Documents expiring, Average KPI score, Commissions unpaid, Custodies outstanding.
+  - Headcount by department, KPI scores for the current period, Documents and contracts expiring in the next 60 days, Commissions by status and currency, Custodies outstanding, Monthly payroll (basic salary plus allowances).
 
 ## Technical Implementation
-- **Source Files:** `src/views/DashboardView.tsx`, `src/utils/calculations.ts`.
-- **Branch Filtering (`DashboardView.tsx:20-29`):**
-  - When `selectedBranch === 'all'`, `allowedBranchIds` includes all active branches (for `admin`) or active branches in `user.branches`.
-  - Filters `db.bookings`, `db.bls`, and `db.invoices` by `branch_id`.
-- **KPI Calculations:**
-  - `pendingBookings`: `bookings.filter(b => b.status === 'requested').length`.
-  - `inProgressBls`: `bls.filter(b => b.status !== 'released').length`.
-  - `manifestBls`: `bls.filter(b => b.status === 'issued' || b.status === 'released').length`.
-  - `openReceivablesMinor`: Sum of `toMinor(i.amount)` for `invoices` with `status === 'unpaid'` (displayed in USD without FX conversion).
-  - `confirmedTeu`: Sum of `calculateTeu(b.cargo_mode, b.container_type || '20GP', b.qty)` for confirmed liner bookings.
-- **Credit Risk Evaluation (`DashboardView.tsx:46-74`):**
-  - Loops over `db.m.customers`: sums unpaid non-agent invoices; checks `totalOutstanding > limitMinor` and whether `(now - created_at) > creditDays` (`0` if `credit_type !== 'credit'`).
-  - Loops over `db.m.agents`: flags any agent with unpaid invoices (`i.agent_id === a.id && i.status === 'unpaid'`).
+- **Source Files:** `src/views/DashboardView.tsx`, `src/utils/dashboard.ts`, `src/components/DashCharts.tsx`, `src/utils/roles.ts`.
+- **Key Functions:**
+  - `opsDashboard(db, scope)`, `financeDashboard(db, scope)`, `hrDashboard(db, scope)` in `src/utils/dashboard.ts`: pure functions returning all figures for a `Scope` (`branchIds`, `today`). Covered by `src/utils/dashboard.test.ts`.
+  - `deadlineMs`, `dueLevel`, `lastMonths`, `monthLabel`, `hasSi`, `hasVgm` helpers.
+  - `DashCharts.tsx`: `StatTile`, `ChartCard` (with an accessible data-table fallback), `ColumnChart`, `BarList`, `SegmentedBar`, `DataTable`, `StatusChip`, colour slots `--viz-*`.
+- **Scope:** all active branches the user may see (`selectedBranch` is `'all'` since the header branch selector was removed).
 
 ## Feature Dependencies
-- Uses `toMinor`, `fromMinor`, `calculateTeu` from `src/utils/calculations.ts`.
-- Reads `db.branches`, `db.bookings`, `db.bls`, `db.invoices`, `db.m.customers`, `db.m.agents`, `db.audit`.
-- Navigates via `onNavigate(view: ViewKey)` from `src/App.tsx`.
+- Reads bookings, B/Ls, shipping instructions, ACIDs, manifests (`db.voy`), container moves, invoices, receipts, notes, bills, journals, cheques, fee log, references, employees, KPIs, commissions and custodies.
 
 ## Developer Notes
-- **Multi-Currency Caveat:** `openReceivablesMinor` in `DashboardView.tsx:35` sums `i.amount` directly and labels the total `USD` regardless of each invoice's `currency` field. If multi-currency totals are needed, convert each invoice via `convertToEgp` or target FX rate using `db.rates`.
-- **Adding KPIs:** Add new cards to the 4-column grid (`grid-cols-1 sm:grid-cols-2 lg:grid-cols-4`) and wire `onNavigate` to the corresponding `ViewKey`.
+- Navigation from a tile uses `canSeeView`; a tile for a screen the role cannot open is not clickable.
+- To add a figure, extend the relevant `*Dashboard` function and its test, then render it with the DashCharts components so light and dark themes stay consistent.

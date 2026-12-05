@@ -1,35 +1,28 @@
-# FEAT-15: Reference Profitability Report (EGP)
+# FEAT-15: Reference Profitability Report
 
 ## Feature Information
-- **Feature Name:** Reference Profitability Report (EGP)
+- **Feature Name:** Reference Profitability Report
 - **Feature ID:** `FEAT-15`
-- **Description:** Financial consolidation matrix converting all invoiced revenue and direct vendor costs into Egyptian Pounds (EGP) per Operational Reference (`REF-*`), applying configurable Overhead % and Corporate Income Tax % to compute Gross Margin, Net Profit, and Margin %.
-- **Business Purpose:** Measure true job-level profitability across multi-currency shipping operations after overhead and taxes.
-- **Target User / Actor:** Finance (`finance`), Management, System Admin (`admin`).
+- **Description:** One report, available from Operations and from Financial reports, that computes revenue (net of VAT, split into ocean freight, surcharges, local charges and other), direct costs by cost group, commissions, other expenses, overhead, income tax and net profit per reference and per shipment, in EGP or USD.
+- **Business Purpose:** Measure job and shipment profitability across currencies and catch loss-making references early.
+- **Target User / Actor:** All roles that can open References (`ops`, `admin`, `viewer`) or Financial reports (`finance`, `admin`, `viewer`).
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **Reference report** (`currentView === 'refreport'`), or via **Profit Report** button in `ReferencesView`.
-- **Available Actions:**
-  - Adjust `Overhead % of Gross Revenue` (`0–50%`, default from `db.rpt.oh` or `5%`) and `Corporate Income Tax %` (`0–50%`, default from `db.rpt.tax` or `22.5%`); blurs auto-save to `db.rpt`.
-  - Review profitability table with color-coded Margin % badges (`>=15%` green, `>=5%` amber, `<5%` red).
+- **Accessibility:** Operations → **References** → profit report (`refreport`), and Accounting → **Financial reports** → tab **Reference profitability**.
+- **Filters:** date range, customer, voyage, branch, status; currency EGP or USD; overhead % and income tax % (defaults from `db.rpt.oh` and the income tax rate in force, FEAT-34).
+- **Output:** per reference and expandable per shipment: revenue buckets, cost groups (port & terminal, haulage & inland, agency & customs, equipment, bunkers & fuel, freight & slot cost, other), gross profit, commission, other expenses, overhead, tax, net profit and margin. **Print** and **CSV**.
 
 ## Technical Implementation
-- **Source Files:** `src/views/OperationsViews.tsx` (`RefReportView`, lines 183–310), `src/utils/calculations.ts` (`convertToEgp`, `calculateNetProfit`).
-- **Calculation Logic (`RefReportView:263-283`):**
-  1. Finds bookings matching `b.ref_id === ref.no || b.ref_id === ref.id`.
-  2. Finds invoices matching `bkIds.includes(i.booking_id || '') || i.ref_id === ref.no` and sums `convertToEgp(inv.amount, inv.currency, inv.rate, rates)`.
-  3. Finds costs matching `bkIds.includes(c.booking_id || '') || c.ref_id === ref.no` and sums `convertToEgp(c.amount, c.currency, undefined, rates)`.
-  4. Calls `calculateNetProfit(revEgpMinor, costEgpMinor, overheadPct, toMinor(ref.extra || '0'), taxPct)`:
-     - `gross = rev - cost`
-     - `oh = Math.round(rev * overheadPct / 100)`
-     - `preTax = gross - oh - extra`
-     - `tx = preTax > 0 ? Math.round(preTax * taxPct / 100) : 0`
-     - `net = preTax - tx`
-
-## Feature Dependencies
-- Reads `db.refs`, `db.bookings`, `db.invoices`, `db.costs`, `db.rates`, `db.rpt`.
+- **Source Files:** `src/views/ReferenceViews.tsx` (`RefReportView`), `src/views/FinancialReportsView.tsx` (`refs` tab), `src/utils/refProfit.ts`.
+- **Calculation (`computeRefProfit`):**
+  1. Links bookings, B/Ls, containers, invoices, vendor bills and direct costs to the reference (`getRefLinks`).
+  2. Revenue: each invoice line net of VAT, classified by service item or description (`classifyRevenueLine`), converted to EGP at the document rate, or the rate on its date when the document has none (`docToEgp`).
+  3. Costs: vendor bill lines and direct costs classified into cost groups (`classifyCost`).
+  4. `gross = revenue − costs`; `contribution = gross − commission − other expenses`; `overhead = revenue × overhead %`; `preTax = contribution − overhead`; `tax = preTax > 0 ? preTax × tax % : 0`; `net = preTax − tax`.
+- **Tests:** `src/utils/refProfit.test.ts`.
 
 ## Developer Notes
-- **Reference Linking Subtlety:** `InvoicesView` stores `ref.id` (UUID) in `inv.ref_id`, while `RefReportView` line 266 checks `i.ref_id === ref.no` (not `ref.id`). Consequently, standalone invoices (with `booking_id: null`) linked to a Reference via `InvoicesView` will **not** be included in `RefReportView` unless `i.ref_id === ref.id` is also checked.
-- **Note:** `handleUpdateDefaults` saves `db.rpt`, though `RefReportView` does not call `logAudit` on parameter change.
+- The older defect where invoices linked by reference id were missed is fixed: `refMatches` accepts either the id or the number.
+- Overhead is an allocation by % of revenue, not the actual G&A from the ledger.
+- **Domain gaps:** no accrual of costs not yet billed by vendors (estimated costs per container / voyage), so references can look profitable before terminal and haulage bills arrive; no voyage P&L (vessel-level result across all references on a voyage).

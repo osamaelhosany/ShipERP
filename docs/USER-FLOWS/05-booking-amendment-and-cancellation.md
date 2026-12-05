@@ -1,37 +1,42 @@
-# WF-05: Booking Editing Cascade, Amendment Fee & Cancellation
+# WF-05: Booking Amendment, Amendment Fee and Cancellation
 
 ## 1. Business Purpose
-Keep operational documents synchronized when booking particulars change after intake, record amendment/cancellation penalty fees, and cleanly cancel bookings along with unpaid freight invoices.
+Change a booking's particulars and keep the draft B/L and unpaid freight invoice in step; charge amendment, correction, switch B/L, telex release, late SI / VGM or cancellation fees from the tariff with approval for discounts and waivers; and cancel a booking without destroying its financial history.
 
 ## 2. Starting Point
-User operates on an existing booking in `BookingsView.tsx` or `FeesView.tsx`.
+An `ops` or `admin` user on **Operations → Bookings**, **Bills of lading** or **Manifest**, or directly in **Amend & cancel fees**.
 
-## 3. Flow Diagram
+## 3. Flow
 
 ```mermaid
 flowchart TD
-    A[Existing Booking] --> B{Action Type}
-    B -- Edit in BookingsView --> C[Update Booking record]
-    C --> D[Cascade pol/pod/vessel/voyage/parties/cargo to linked BLs]
-    D --> E[Recalculate amount & line item on unpaid non-fee Invoices]
-    B -- Click 'Amend fee' / 'Cancel + fee' --> F[Navigate to FeesView]
-    F --> G[Select Booking, Fee Type, Amount -> Record Fee Entry]
-    G --> H[Append FeeLogItem to db.feelog]
-    B -- Cancel in BookingsView --> I[window.confirm -> booking.status='cancelled']
-    B -- Cancel in FeesView --> J[window.confirm -> booking.status='cancelled' & purge unpaid Invoices]
+    A[Booking / B/L / voyage] --> B{Action}
+    B -- Edit booking --> C[saveBooking: validate]
+    C --> D[Cascade to draft B/Ls and unpaid non-fee invoices]
+    D --> E[syncInvoices re-posts the changed invoice]
+    B -- Amend fee / Cancel + fee --> F[Amend & cancel fees opens a new fee prefilled with the document]
+    F --> G[Kind, field, old / new value, requester, reason; timing worked out from cut-off, manifest, sailing]
+    G --> H[Price from Masters > Tariffs and charges, else fee defaults; override needs a reason; VAT at rate in force]
+    H --> I{Discount, waiver or above limit?}
+    I -- Yes --> J[Pending approval: admin / finance]
+    I -- No --> K[Approved]
+    J --> K
+    K --> L[Create invoice with fee_type; fee locked for editing]
+    G --> M{Booking cancellation?}
+    M -- Yes, no issued B/L --> N[Booking status cancelled, cancelled_on, audit booking.cancelled]
+    M -- Issued / released B/L exists --> O[Refused: collect and void the B/L first]
+    B -- Cancel request on a requested booking --> P[confirm -> cancelled]
 ```
 
-## 4. Step-by-Step Mechanics
-1. **Booking Edit Cascade (`BookingsView.tsx:208-248`):**
-   - Editing a non-cancelled booking updates `db.bookings[idx]`.
-   - **B/L Cascade:** Every `BillOfLading` with `l.booking_id === updated.id` receives updated `pol`, `pod`, `vessel`, `voyage_no`, `consignee`, `shipper`, and `cargo`.
-   - **Invoice Cascade:** Every `Invoice` with `inv.booking_id === updated.id && inv.status === 'unpaid' && !inv.fee_type` recalculates freight amount and replaces `inv.lines`.
-2. **Recording Amendment / Cancellation Fee (`FeesView:handleApplyFee`):**
-   - Logs a `FeeLogItem` (`type`, `target: booking.no`, `reason`, `fee`, `currency: 'USD'`, `waived: false`, `by`) into `db.feelog`.
-3. **Cancellation Paths (Important Difference):**
-   - **Path A (`BookingsView:handleCancelBooking`, line 433):** Sets `status = 'cancelled'` and `cancelled_on`, leaving linked unpaid invoices untouched.
-   - **Path B (`FeesView:handleCancelBooking`, line 629):** Sets `status = 'cancelled'`, `cancelled_on`, **and deletes all `unpaid` invoices** matching `i.booking_id === currentBkg.id`.
+## 4. Detailed Steps & System Responses
+1. **Edit:** `BookingsView.saveBooking` updates the booking, linked draft B/Ls (parties, routing, cargo) and unpaid freight invoices; the invoice is re-posted to the ledger on save.
+2. **Fee kinds** (`FEE_KINDS` in `src/utils/fees.ts`): B/L amendment, corrections before / after manifest, manifest amendment after loading, booking amendment, booking cancellation, switch B/L, telex release, change of destination (COD), late SI, late VGM.
+3. **Timing** (`feeTiming`): before cut-off, after cut-off, after manifest, after sailing.
+4. **Pricing** (`tariffFor`, `feeTotals`): tariff, then defaults; VAT from Tax rates.
+5. **Invoice** (`feeInvoice`, `feeState`): created from the fee with `fee_type`; once invoiced the fee is locked.
+6. **Cancellation:** no longer deletes unpaid invoices; credit them with a credit note (FEAT-29) if the customer is not to be charged.
 
-## 5. Developer Notes
-- Paid invoices are preserved in both cancellation paths.
-- Cascading edits in `BookingsView` apply to *all* linked B/Ls regardless of whether a B/L is already `issued` or `released`—consider restricting cascade to `draft` B/Ls if post-issuance immutability is required.
+## 5. Error & Recovery Scenarios
+- **Cancelling with an issued B/L:** refused until the B/L is collected and voided.
+- **Finance approval:** finance cannot open the fees screen since department access was introduced; only admin can approve today (see FEAT-10).
+- **Switch B/L:** warned when the first original set is not issued and surrendered.

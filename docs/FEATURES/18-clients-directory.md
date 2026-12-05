@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **2. Clients & agents** (`currentView === 'clients'`).
+- **Accessibility:** Sidebar -> **Accounting** -> *Clients & agents* -> **Clients & agents** (`currentView === 'clients'`).
 - **Tabs & Actions:**
   1. **Clients & Agents List (`list`):**
      - Filter pills: `All`, `Clients`, `Agents`; live search by name, tax ID, or email.
@@ -38,4 +38,6 @@
 - Read by `BookingsView` (customer datalist, agent dropdown, credit limit check), `InvoicesView` (customer datalist, agent dropdown), `DashboardView` (credit alerts), and `StatementsView`.
 
 ## Developer Notes
-- **Standalone Statements Compatibility:** `StatementsView.tsx` (`stmt` / `agstmt` route keys) remains wired in `App.tsx`, though `Sidebar.tsx` surfaces client/agent statements directly inside `ClientsView` under **Accounting -> 2. Clients & agents -> Clients & Agents Reports**.
+- **Standalone Statements Compatibility:** `StatementsView.tsx` (`stmt` / `agstmt` route keys) remains wired in `App.tsx`, though `Sidebar.tsx` surfaces client/agent statements directly inside `ClientsView` under **Accounting -> Clients & agents -> Clients & Agents Reports**.
+- Ledger-based balances, aging and statements per client and agent are in **Client & agent reports** (FEAT-29). The totals on this screen still add up invoices directly, so they can differ from the ledger after receipts, credit notes or FX differences.
+- Customers and agents are also a category in **All categories** (FEAT-21) and can be created from any customer / agent dropdown with “+ Add new”.

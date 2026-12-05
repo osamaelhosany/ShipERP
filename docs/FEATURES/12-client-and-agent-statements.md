@@ -36,3 +36,6 @@
 ## Developer Notes
 - **Known Bug / Incomplete Filter:** `startDate` and `endDate` state in `StatementsView.tsx:38-39` are passed to `StatementDoc` solely for header text display (`{startDate || 'All records'} -> {endDate}`); `matchedInvoices` is never filtered by date range.
 - **Client vs Agent Separation:** Client statements filter `!i.agent_id`, so invoices billed to a client *via an agent* appear only on the Agent statement.
+
+## Status (December 2026)
+- These two screens (`stmt`, `agstmt`) still read invoices directly and the date range is still display-only. The ledger-based **Statement of account** in **Accounting → Client & agent reports** (FEAT-29) includes receipts, debit and credit notes, FX differences and opening balances, and filters by date. Prefer it; these screens can be retired or rebuilt on `partyStatement`.

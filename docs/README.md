@@ -14,30 +14,30 @@ Welcome to the developer handover package for **ShipERP** (`Remix ShipERP - Ship
 - [Project Structure](./PROJECT-STRUCTURE.md) — Complete directory and file inventory with responsibilities, relationships, and criticality ratings.
 
 ### 2. Features & Business Workflows
-- [Features Catalog](./FEATURES/README.md) — Index of all 28 implemented features across Operations (including Pre-Booking Shipping Instructions `.docx` & VGM), the 8-module Accounting Department, HR, Admin, and Document Printing, with status and RBAC matrix.
-- [User Flows & Workflows](./USER-FLOWS/README.md) — End-to-end business workflows with Mermaid sequence diagrams and flowcharts.
+- [Features Catalog](./FEATURES/README.md) — Index of all 34 features (FEAT-01 to FEAT-34) grouped by department: Operations, Finance (ledger, receivables, payables, custodies, treasury, banks and cheques, fixed assets, tax rates, reports), HR, Admin and documents, with write roles and the sidebar map.
+- [User Flows & Workflows](./USER-FLOWS/README.md) — 11 end-to-end workflows (WF-01 to WF-11), from booking to cargo release through custody, the treasury day book, KPI and commission cycle and month-end close, with Mermaid diagrams.
 
 ### 3. Technical Reference
-- [API Documentation](./API-DOCUMENTATION.md) — Clarification of HTTP API absence, internal client-side data/service APIs (`services/db.ts`, `utils/calculations.ts`, `utils/docxHelper.ts`), and Browser Web APIs used.
+- [API Documentation](./API-DOCUMENTATION.md) — No HTTP API yet; internal APIs of `services/db.ts`, `utils/calculations.ts`, document import/export and every domain module (ledger, receivables, payables, banking, treasury, custody, assets, tax rates, HR, roles, master data), plus browser APIs used.
 - [Data Models](./DATA-MODELS.md) — Full entity reference for `ShipERPDatabase` (`shiperp.v1`), field tables, relationships, and validation rules.
-- [Integrations](./INTEGRATIONS.md) — Assessment of external links (Egyptian Nafeza portal), `.docx` generation/parsing via `jszip`, browser storage/crypto/clipboard/print APIs, and unused/scaffolded dependencies (`@google/genai`, `express`).
-- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens, Ocean Light & Harbor Dark themes, typography, layout conventions, print CSS, and screen inventory.
+- [Integrations](./INTEGRATIONS.md) — Nafeza (link and locally checked rules), `.docx` via `jszip`, fillable PDF via `pdf-lib`, downloads in sandboxed viewers, browser storage/crypto/print APIs, and unused dependencies (`@google/genai`, `express`).
+- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens and chart colours, themes, typography, layout, print layouts, the 41-screen inventory by department, and the dd/mm/yyyy date rules.
 
 ### 4. Engineering Guides & Assessment
 - [Developer Onboarding Guide](./DEVELOPER-ONBOARDING.md) — Prerequisites, local setup, debugging tips, coding conventions, and step-by-step guide to adding new features.
 - [Configuration Guide](./CONFIGURATION-GUIDE.md) — `vite.config.ts`, `tsconfig.json`, `metadata.json`, `.env.example`, `localStorage` keys, and runtime settings.
-- [Testing Guide](./TESTING-GUIDE.md) — Existing Node.js unit test suite (`src/utils/calculations.test.ts`), how to run tests, and coverage gaps.
+- [Testing Guide](./TESTING-GUIDE.md) — The 25 unit-test files in `src/utils/`, how to run them, a manual smoke checklist, and coverage gaps.
 - [Deployment Guide](./DEPLOYMENT-GUIDE.md) — Static production build (`vite build`), asset copying plugin, preview server, and environment constraints.
 - [Project Assessment & Findings](./PROJECT-ASSESSMENT.md) — Prioritized audit (Critical, High, Medium, Low) of remaining technical debt, security limitations, and incomplete UI behaviors.
-- [Development Roadmap](./DEVELOPMENT-ROADMAP.md) — Recommended next engineering tasks ordered by priority and risk.
+- [Development Roadmap](./DEVELOPMENT-ROADMAP.md) — Recommended next engineering tasks ordered by priority and risk, including shipping-industry gaps (e-invoicing, D&D, EDI, Nafeza files).
 
 ---
 
 ## Quick Start for New Developers
 
 ```bash
-# 1. Install dependencies
-npm install
+# 1. Install dependencies (plain `npm install` fails on an esbuild peer conflict)
+bun install            # or: npm install --legacy-peer-deps
 
 # 2. Start development server on http://localhost:3000
 npm run dev
@@ -46,13 +46,21 @@ npm run dev
 npm run lint
 
 # 4. Run unit tests
-npx tsx --test src/utils/calculations.test.ts
+npx tsx --test src/utils/*.test.ts
 
 # 5. Build for production
 npm run build
 ```
 
-**Default Demo Administrator Credentials** (seeded in `src/services/db.ts`):
-- **Email:** `admin@shiperp.local`
-- **Password:** `Admin@123`
-- **Persistence:** Browser `localStorage` (`shiperp.v1`)
+**Demo sign-ins** (seeded in `src/services/db.ts`; change or remove them before real use):
+
+| Department | Email | Password |
+|---|---|---|
+| Admin (everything) | `admin@shiperp.local` | `Admin@123` |
+| Operations | `ops@shiperp.local` | `Ops@123` |
+| Finance | `finance@shiperp.local` | `Finance@123` |
+| HR | `hr@shiperp.local` | `Hr@123` |
+
+**Persistence:** Browser `localStorage` (`shiperp.v1`). Clearing it re-seeds the demo data.
+
+See [CHANGELOG.md](./CHANGELOG.md) for what changed in the latest documentation update.

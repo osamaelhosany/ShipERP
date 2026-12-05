@@ -3,32 +3,27 @@
 ## Feature Information
 - **Feature Name:** Container Storage & Depot Movements
 - **Feature ID:** `FEAT-09`
-- **Description:** Equipment movement event log tracking container gate-in, gate-out, vessel loading/discharging, inter-terminal transfers, and workshop repairs along with customs seal numbers.
-- **Business Purpose:** Maintain an equipment custody timeline across container yards, depots, and vessels.
-- **Target User / Actor:** Operations (`ops`), Yard/Depot staff, System Admin (`admin`).
-- **Implementation Status:** Partially Implemented (`ContainerMove` logging works; `ContainerAuditRecord` / `db.audits` physical yard audit and `db.m.storage_locations` dropdown are defined in types/seed but not wired into UI).
+- **Description:** Container movement log (gate-in, gate-out, discharge, load, transfer, repair, survey) with add / edit / delete, validation, EIR condition, a billing lock and a full audit trail.
+- **Business Purpose:** Keep the custody timeline of each container across yards, depots and vessels, the basis for storage charges and equipment control.
+- **Target User / Actor:** `ops` and `admin` write; `viewer` read-only.
+- **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Operations** -> **Container storage** (`currentView === 'storage'`), or Dashboard -> **Container Yard Status**.
-- **Available Actions:**
-  - Log a container movement event (`gate_in`, `gate_out`, `load_vessel`, `discharge_vessel`, `transfer`, `repair`).
-  - View reverse-chronological Depot Movement History table.
-- **Input Fields & Validation:**
-  - `Container Prefix & Number` (`required`, auto-uppercased).
-  - `Container Type` (`20GP`, `40GP`, `40HC`, `20RF`, `40RF`).
-  - `Movement Event`, `Yard Location / Terminal` (`required`), `Customs Seal No.`.
+- **Accessibility:** Sidebar → **Operations** → **Container storage** (`currentView === 'storage'`); Operations dashboard *Export containers by stage* card.
+- **Form:** container no., type (container types master), event, location (must come from the **Storage locations** category), move date, seal, EIR condition (sound / damaged / needs repair) and remarks.
+- **Rules:**
+  - ISO 6346 check digit on the container number.
+  - No future dates; gate-out not before the container's gate-in.
+  - **Edit** loads a move into the form; container no., event and date stay locked once the container's storage charges appear on an invoice or vendor bill.
+  - **Delete** uses a two-step confirm and is blocked when the storage charges are billed.
+- **History:** searchable, newest first.
 
 ## Technical Implementation
-- **Source Files:** `src/views/OperationsViews.tsx` (`StorageView`, lines 430–585), `src/services/db.ts`.
-- **Key Functions:**
-  - `handleRecordMove` (`OperationsViews.tsx:445`): Creates `ContainerMove` with `date` (today `YYYY-MM-DD`), `by: user.email`, prepends to `db.cmoves`, logs `storage.move`, and saves DB.
-- **Data Model:** `ContainerMove` (`src/types/erp.ts:275`). Note `db.audits` (`ContainerAuditRecord[]`) and `db.m.storage_locations` exist in `ShipERPDatabase` / `createInitialDatabase`.
-
-## Feature Dependencies
-- Seeded with 1 `gate_in` record for `MEDU7829104` in `db.ts:650`.
+- **Source Files:** `src/views/OperationsViews.tsx` (`StorageView`), `src/utils/containerMoves.ts`, `src/utils/iso6346.ts`.
+- **Audit:** `storage.move.added`, `storage.move.updated` (with field diff), `storage.move.deleted`.
+- **Data Model:** `ContainerMove` in `src/types/erp.ts`; stored in `db.cmoves`. Older moves that stored a location id still display the location name.
+- **Tests:** `src/utils/containerMoves.test.ts`.
 
 ## Developer Notes
-- **Orphaned Fields / Seed Data:**
-  - `StorageView` sets `loc` to a free-text input defaulting to `'Damietta Yard Zone B-04'`, while the seeded move in `db.ts:656` stores `storageLocations[0].id` (a UUID). Replacing `loc` with a `<select>` backed by `db.m.storage_locations` (or resolving IDs to names) would unify this.
-  - `cond` (`sound` | `damaged` | `needs repair`), `note` (state exists on line 442 but no input rendered), `survey` event, and `ContainerAuditRecord` (`db.audits`) are not yet exposed in the UI.
-  - `selectedBranch` is passed to `StorageView` but not stored on `ContainerMove` or used to filter `cmoves`.
+- `ContainerAuditRecord` (`db.audits`) is still defined but has no screen (physical yard audit).
+- **Domain gaps:** no storage or demurrage & detention (D&D) charge calculation from free days (the Storage locations category already has *free storage days*), no per-diem for leased equipment, and no EDI gate messages (CODECO / COARRI) from terminals.

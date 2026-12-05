@@ -3,7 +3,7 @@
 ## Feature Information
 - **Feature Name:** Authentication, First-Login Password Reset & Session Management
 - **Feature ID:** `FEAT-01`
-- **Description:** Client-side credential verification against `db.users`, forced password rotation on flagged accounts (`must_change`), login-screen theme selection, and in-memory session lifecycle (`currentUser` + Sign Out).
+- **Description:** Client-side credential verification against `db.users`, forced password rotation on flagged accounts (`must_change`), demo sign-ins per department, and in-memory session lifecycle (`currentUser` + Sign Out).
 - **Business Purpose:** Restrict workstation access to active staff accounts and enforce password updates after admin provisioning or password resets.
 - **Target User / Actor:** All ShipERP users (`admin`, `ops`, `finance`, `hr`, `viewer`).
 - **Implementation Status:** Implemented (client-side only; no server token or persistent session across page reloads).
@@ -12,7 +12,6 @@
 - **Accessibility:** Rendered automatically by `src/App.tsx` whenever `currentUser === null`. Sign out is accessible from `Header.tsx` (`Sign out` button).
 - **Step-by-Step User Journey:**
   1. Unauthenticated user sees the branded `LoginScreen` card (pre-filled with demo admin credentials `admin@shiperp.local` / `Admin@123`).
-  2. User may switch theme (`Ocean Light` / `Harbor Dark`) directly from the login card.
   3. User clicks **Sign In to Workstation**.
   4. If `user.must_change` is `true`, the form transitions to a password-reset screen requiring a new password (`>= 8` characters).
   5. On success, `App` sets `currentUser`, displays the main workspace, and shows toast `"Welcome back, {user.name}!"`.
@@ -36,10 +35,16 @@
 - **Database Operations:** Reads `db.users`; updates `db.users[i].pass` and `db.users[i].must_change` on password rotation. Note: `handleSaveNewPassword` does **not** call `logAudit`.
 
 ## Feature Dependencies
-- Depends on `db.ts` (`loadDatabase`, `saveDatabase`, `hashPassword`) and `Header.tsx` (`THEME_OPTIONS`).
-- Feeds `currentUser` into `Sidebar`, `Header`, and all 26 views.
+- Depends on `db.ts` (`loadDatabase`, `saveDatabase`, `hashPassword`, `seedDemoUsers`).
+- Feeds `currentUser` into `Sidebar`, `Header`, and every view.
 
 ## Developer Notes
 - **Session Persistence:** `currentUser` is stored only in React state (`useState<User | null>(null)` in `App.tsx:39`). Page refresh logs the user out.
 - **Security Consideration:** Because `db.users` (including password hashes) resides in `localStorage['shiperp.v1']`, this mechanism is suitable only for local/demo workstations unless backed by server-side authentication.
 - **Modifying:** To add real auth, replace `LoginScreen` verification with a `POST /api/auth/login` call and store an `HttpOnly` session cookie or bearer token.
+
+## Updates (December 2026)
+- The login screen lists demo sign-ins per department (click to fill): Admin `admin@shiperp.local` / `Admin@123`, Operations `ops@shiperp.local` / `Ops@123`, Accounting & finance `finance@shiperp.local` / `Finance@123`, HR `hr@shiperp.local` / `Hr@123`. The department users are added once to new and existing databases (`seedDemoUsers`, flag `db.demo_users_seeded`).
+- After sign-in each role lands on its own department dashboard (FEAT-02) and sees only its department's menus (FEAT-23).
+- Sign out no longer shows a toast and returns to the dashboard view for the next user.
+- The theme selectors were removed from the header and the login card; the theme is chosen in Admin › Appearance and remembered in `localStorage['shiperp.theme']`.

@@ -19,45 +19,49 @@
 
 ---
 
-## 3. Target Users (Actors & Roles)
-Role-based visibility is defined in `src/types/erp.ts` (`UserRole`) and enforced in `src/components/Sidebar.tsx` and individual views:
+## 3. Target Users (Departments & Roles)
+Roles are defined in `src/types/erp.ts` (`UserRole`). Which screens each role can open is decided in one place, `src/utils/roles.ts` (`canSeeView`, `dashboardsFor`); the sidebar hides the rest and `App.tsx` sends a user back to the dashboard if they open a screen outside their department. Write buttons are further guarded inside each view.
 
-| Role | Label in UI | Primary Responsibilities & Access |
-|---|---|---|
-| `admin` | System Admin | Full unrestricted access across all branches, Operations, Accounting, HR, Company Profile, Branches, Users, and Audit Log. |
-| `ops` | Operations | Create/edit/confirm/cancel bookings, manage B/Ls (draft -> approve -> issue -> release), Nafeza ACIDs, UCRs, References, Container Moves, and Fees. |
-| `finance` | Finance & Accounts | Create/edit/pay Invoices, manage Cash/Bank Accounts, post Journal Vouchers, perform Bank Reconciliation, record Direct Costs, update FX Rates, and customize Invoice Layout. |
-| `hr` | HR & Personnel | Access HR Employee Roster, document expiry tracking, and KPI bonus calculations (alongside Operations/Accounting/Admin directory tabs visible to non-restricted roles). |
-| `viewer` | Viewer (Read-Only) | View operational and financial tables without write controls on Bookings, B/Ls, ACIDs, or Invoices (`canWrite === false`). |
+| Role | Label in UI | Dashboard | Screens & responsibilities | Demo sign-in |
+|---|---|---|---|---|
+| `admin` | System Admin | Operations, Finance and HR tabs | Everything, including Company, Branches, Users and Audit log. Only admin can approve fees and pay HR commissions today. | `admin@shiperp.local` / `Admin@123` |
+| `ops` | Operations | Operations | Shipping instructions, bookings, B/Ls, manifest, ACID, UCR, references, container storage, fees, All categories. | `ops@shiperp.local` / `Ops@123` |
+| `finance` | Finance & Accounts | Finance | Chart of accounts and journals, clients and agents, invoices, receipts and notes, statements, vendors and bills, custodies, treasury, banks and cheques, FX and tax rates, tax and financial reports, invoice layout, direct costs, reference profit, All categories. | `finance@shiperp.local` / `Finance@123` |
+| `hr` | HR & Personnel | HR | Employees and documents, KPI scorecards, commissions. | `hr@shiperp.local` / `Hr@123` |
+| `viewer` | Viewer (Read-Only) | Operations | Every screen except HR and admin screens, without write controls. | — |
 
 ---
 
 ## 4. Main Problems Solved
-1. **Fragmented Maritime Documentation:** Eliminates re-keying data across bookings, draft/final B/Ls, customs manifests, and freight invoices through automatic entity generation and cascading edits (`BookingsView.tsx`).
-2. **Premature Cargo Release Risk:** Prevents release of cargo at destination when freight invoices are still `unpaid` (`BlsView.tsx:handleReleaseCargo`).
-3. **Nafeza ACI Penalties:** Surfaces missing 19-digit ACID numbers on `EG*` discharge ports and calculates lead-time countdowns before vessel ETA (`AcidView.tsx`, `calculations.ts:calculateAcidDeadline`).
-4. **Multi-Currency Margin Blindness:** Converts USD/EUR/SAR/GBP invoices and vendor costs into EGP to calculate gross margin, overhead allocation, corporate tax, and net profit per shipment reference (`RefReportView`).
-5. **Branch Isolation:** Filters operational and financial views by active branch (`selectedBranch` in `App.tsx`) or aggregates across user-authorized branches.
+1. **Fragmented Maritime Documentation:** One shipment record flows from shipping instruction to booking, B/L (with per-container lines), manifest and invoice without re-keying (`BookingsView.tsx`, `blLines.ts`).
+2. **Premature Cargo Release Risk:** B/L release is blocked while the booking's freight invoice is unpaid (`BlsView.tsx`). See the assessment for the remaining gap in this check.
+3. **Nafeza ACI Penalties:** Surfaces missing 19-digit ACIDs on `EG*` discharge ports, tracks CargoX documents and counts down to the 48h / 72h manifest deadline (`AcidView.tsx`, `nafeza.ts`).
+4. **Unreliable finance figures:** Invoices, receipts, notes, bills, payments, cheques, bank movements, treasury rows, custodies, commissions and depreciation all post balanced journals to one EGP ledger (`ledger.ts`), so statements, aging and the trial balance come from the same data.
+5. **Multi-Currency Margin Blindness:** Converts USD/EUR/SAR/GBP revenue and costs into EGP at dated rates to show profit per shipment reference (`refProfit.ts`).
+6. **Uncontrolled cash in employees' hands:** Custodies are issued, settled with receipts and tracked per employee until closed (`custody.ts`).
 
 ---
 
 ## 5. Core Capabilities
-- **Operations Management:** Pre-booking Shipping Instructions & Declarations (`.docx` export and upload-to-autofill into Bookings), Liner (FCL/LCL) & Charter booking requests with dual Submit / Submit & Approve actions, post-submission SOLAS VGM client data collection & printable certificates, B/L 3-step custody workflow, Sea Cargo & IMDG Dangerous Goods Manifests + JSON export, Nafeza 19-digit ACID tracking, WCO UCR lifecycle, Shipment References, Container Yard/Depot Gate Moves, and Amendment/Cancellation Fee logging.
-- **Finance & Accounting (8 Core Modules + Layout Customizer):**
-  1. **Vendors:** Vendors List, Create/Edit/Delete Vendor, and Vendor Spend & Payables Reports.
-  2. **Clients & Agents:** Clients & Shipping Agents List, Create/Edit/Delete Client or Agent, Clients & Agents Reports, and Statement of Account.
-  3. **Chart of Accounts:** Create/Edit/Delete accounts and modify account type across `Accounts Payable`, `Accounts Receivable`, `Bank and Boxes`, `Expenses`, `Fixed Assets`, and `Equities`, plus Daily Journal Vouchers, Bank & Boxes Reconciliation, and Receivables Aging.
-  4. **Invoices:** Multi-line VAT Tax Invoices with date-aware FX lookup and payment settlement.
-  5. **Bills & Payables:** Vendor Bill creation, VAT input tracking, payment settlement (with automatic Payment Voucher posting), and Direct Operational Costs.
-  6. **Currencies & FX Rates:** Manage Currencies List and record date-by-date Exchange Rates with historical calculator.
-  7. **Taxes Reports:** Output VAT, creditable Input VAT, Net VAT Payable/Credit, and Corporate Tax estimation with print preview.
-  8. **Financial Reports:** Consolidated Income Statement (P&L), Balance Sheet, Trial Balance, and Reference Profitability Matrix in EGP.
-- **Administration & HR:** Employee onboarding with document expiry alerts & KPI bonus calculations, Port/Vessel/IMDG master catalogs, Multi-branch configuration, User & RBAC management, Immutable Audit Log (200-entry ring buffer), and Ocean Light / Harbor Dark theming with 5 typography options.
+- **Operations:** Shipping instructions and declarations (`.docx` and fillable PDF export and import, Containers & VGM window), liner (FCL/LCL) and charter bookings with Submit / Submit & Approve, SOLAS VGM, B/L 7-section form with container lines and draft → approved → issued → released workflow, cargo and IMDG manifests, Nafeza ACID with CargoX and delivery-order steps, WCO UCR, shipment references, container storage moves (ISO 6346), amendment and cancellation fees.
+- **Finance (double-entry ledger in EGP):**
+  1. Chart of accounts with 12 account types and 19 system accounts, manual journals, reversals, trial balance.
+  2. Clients & agents: invoices, receipts allocated to invoices, debit and credit notes, statements, aging.
+  3. Vendors: bills, payments, vendor statements and balances.
+  4. Employee custodies: issue, settle with expenses (with VAT), return, close.
+  5. Treasury general ledger: cash-box day book per currency.
+  6. Banks: accounts, deposits and withdrawals, bank charges and interest, cheque books and the cheque life cycle, reconciliation with lock.
+  7. Fixed assets: register, monthly straight-line depreciation, disposal.
+  8. Settings & reports: dated FX rates, dated tax rates (VAT, income tax, WHT), tax report, P&L, balance sheet, reference profitability, invoice layout.
+- **HR:** Employees with Egyptian national ID parsing and document expiry alerts, KPI scorecards with suggested actuals, sales commissions accrued and paid through the ledger.
+- **Administration:** All categories (one catalogue for every master-data list, with "+ Add new" from any form), company, branches, users and roles, audit log (last 200 events), Ocean Light / Harbor Dark themes and 5 fonts.
+- **Documents:** Booking confirmation, B/L and manifest in layouts A, B or C; A4 invoices, receipt vouchers, debit/credit notes, cheque vouchers and statements; dd/mm/yyyy dates; English only.
 
 ---
 
 ## 6. Supported Platforms
-- **Web Browsers (Desktop & Mobile Responsive):** Modern Chromium, Firefox, and Safari browsers supporting ES2022, `localStorage`, `crypto.subtle` (with non-crypto fallback in `db.ts`), `navigator.clipboard`, `Blob`/`DOMParser` for `.docx` handling, and CSS `@media print`.
+- **Web Browsers (Desktop & Mobile Responsive):** Modern Chromium, Firefox, and Safari supporting ES2022, `localStorage`, `crypto.subtle` (with non-crypto fallback in `db.ts`), `Blob`/`DOMParser` for `.docx` handling, and CSS `@media print`.
+- **Sandboxed preview:** The app also runs as a published single-page preview; downloads then go through the host's `downloads` capability (`saveFile.ts`).
 - **iFrame / AI Studio Runtime:** Configured for port `3000` with `viewport-fit=cover` and HMR disabled via `DISABLE_HMR` in `vite.config.ts`.
 - **Native Mobile / Desktop Apps:** Not implemented (web SPA only).
 
@@ -70,9 +74,11 @@ Role-based visibility is defined in `src/types/erp.ts` (`UserRole`) and enforced
 | UI Framework | React & React DOM | `^19.0.1` | Active in all components and views |
 | Language | TypeScript | `^7.0.2` (dev) | Active across entire `src/` |
 | Build Tool & Dev Server | Vite + `@vitejs/plugin-react` | `^8.3.0` / `^6.1.1` | Active (`vite.config.ts`) |
+| Package install | Bun (or npm with `--legacy-peer-deps`) | — | Plain `npm install` fails on the esbuild peer range |
 | Styling | Tailwind CSS + `@tailwindcss/vite` | `^4.3.3` | Active (`@import "tailwindcss";` in `src/index.css`) |
 | Icons | `lucide-react` | `^0.546.0` | Active across Sidebar, Header, Views |
-| Word (.docx) Engine | `jszip` | Installed in `package.json` | Active in `src/utils/docxHelper.ts` (generate & parse `.docx`) |
+| Word (.docx) Engine | `jszip` | `^3.10.2` | Active in `src/utils/docxHelper.ts` |
+| PDF forms | `pdf-lib` | `^1.17.1` | Active in `src/utils/siPdf.ts` (fillable SI PDF) |
 | Persistence | Browser `localStorage` | Web Storage API | Active (`KEY = 'shiperp.v1'` in `src/services/db.ts`) |
-| Unit Testing | Node.js Test Runner (`node:test`, `node:assert/strict`) + `tsx` | Built-in Node 22 + `tsx` | Active in `src/utils/calculations.test.ts` |
-| Installed but Unused | `@google/genai`, `express`, `dotenv`, `motion`, `autoprefixer` | `^2.4.0`, `^4.21.2`, `^17.2.3`, `^12.23.24` | Present in `package.json`; **no imports or usage in `src/`** |
+| Unit Testing | Node.js Test Runner (`node:test`) + `tsx` | Node 22 + `tsx ^4.21.0` | 25 test files in `src/utils/*.test.ts` |
+| Installed but Unused | `@google/genai`, `express`, `dotenv`, `motion` | `^2.4.0`, `^4.21.2`, `^17.2.3`, `^12.23.24` | Present in `package.json`; **no imports in `src/`** |

@@ -1,44 +1,37 @@
-# FEAT-11: Tax Invoicing & Payment Settlement
+# FEAT-11: Customer Invoices (Tax Invoices)
 
 ## Feature Information
-- **Feature Name:** Tax Invoicing & Payment Settlement
+- **Feature Name:** Customer & Agent Invoices
 - **Feature ID:** `FEAT-11`
-- **Description:** Multi-line commercial tax invoice creation, editing, VAT calculation, predefined service item catalog pricing with FX conversion, date-by-date historical exchange rate lookup, live EGP equivalent preview, payment settlement (`Record Payment`), and printable invoice rendering.
-- **Business Purpose:** Bill customers and agents for ocean freight, THC, documentation, and ancillary services, track open receivables, and unlock B/L cargo release upon payment.
-- **Target User / Actor:** Finance (`finance`) and System Admin (`admin`) for write actions; all other roles read-only.
+- **Description:** Multi-line invoices in any active currency with dated FX rate, service-item lines, VAT at the rate in force on the invoice date, reference / agent / UCR links, automatic posting to the general ledger on every save, payment through receipts, and A4 printing as *Invoice* or *Statement*.
+- **Business Purpose:** Bill ocean freight, surcharges and local charges to shippers, consignees and agents, keep receivables and VAT output correct in the ledger, and gate cargo release on payment.
+- **Target User / Actor:** `finance` and `admin` write; `viewer` read-only; hidden from `ops` and `hr`.
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **4. Create & list invoices** (`currentView === 'invoices'`), or Dashboard -> **Invoices**.
-- **Available Actions:**
-  - Create or edit multi-line invoice (manual invoice number or auto-generated `INV-{BRANCH}-{YYYY}-{SEQ}`).
-  - Pick customer via free-text input with autocomplete (`<datalist id="shiperp-customers-list">` from `db.m.customers`).
-  - Set `Invoice Date (FX Lookup)` (`invDate`); changing `Invoice Date` or `Currency` automatically fetches the matching historical/spot FX rate into `Rate to EGP`.
-  - Select from active currencies in `db.rates`.
-  - Add/remove line items; pick from predefined `db.m.service_items` (automatically converts unit price to invoice currency using `db.rates` and sets per-line VAT flag `tx`).
-  - Toggle `Taxable Status` and set `VAT Rate (%)` (default `14%`); mark individual lines taxable via `VAT` checkbox.
-  - Link to `Reference` (`db.refs`) and `Agent` (`db.m.agents`).
-  - **Record Payment** on unpaid invoices -> marks `status: 'paid'` and sets `paid_on` to today.
-  - **Print** -> opens `InvoiceDoc` in `PrintModal`.
-  - **Edit** or 2-step armed **Delete** (3-second timeout).
-- **Validation Rules:**
-  - `Customer / Billed Party *` is required.
-  - At least one line item must have non-empty `desc` and `toMinor(unit) > 0`.
+- **Accessibility:** Sidebar → **Accounting** → *Clients & agents* → **Invoices** (`currentView === 'invoices'`); Finance dashboard. Freight invoices are also created automatically when a booking is confirmed (FEAT-03) and fee invoices from Amend & cancel fees (FEAT-10).
+- **Form:**
+  - Invoice no. (blank = `INV-{BRANCH}-{YYYY}-{SEQ}`), customer, agent (optional: the invoice then posts to the agent's current account), reference, invoice date (dd/mm/yyyy).
+  - Currency from active currencies; the rate to EGP is fetched for the invoice date (`getRateOfForDate`) and can be overridden.
+  - Lines: pick a **service item** (only items used on invoices; “+ Add new service item”), description, quantity, unit price, VAT flag per line.
+  - VAT: taxable toggle and rate, defaulting to the VAT rate in force on the invoice date (FEAT-34).
+  - **Printed title:** *Invoice* (tax invoice) or *Statement*.
+- **List:** search, status, **Receive payment** (opens the receipt form, FEAT-29, pre-filled with this invoice), **Print** (A4 `InvoiceDoc`), **Edit**, two-click **Delete**.
+- **Rules:**
+  - Customer required; at least one line with a description and a positive price.
+  - An invoice with receipts or credit notes cannot be deleted or reduced below what is already settled; issue a credit note instead.
+  - Invoices created before the ledger existed (`legacy_gl`) must be posted first from Client & agent reports before they can receive a payment.
 
 ## Technical Implementation
-- **Source Files:** `src/views/InvoicesView.tsx`, `src/utils/calculations.ts` (`calculateInvoiceTotals`, `getRateOf`, `getRateOfForDate`, `toMinor`, `fromMinor`), `src/components/documents/MaritimeDocuments.tsx` (`InvoiceDoc`).
-- **Key Functions:**
-  - `useEffect` (`InvoicesView.tsx:61-71`): When creating a new invoice (`if (editingId) return;`), syncs `rate` via `getRateOfForDate(currency, invDate, db.rates || [], db.rate_history || [])` (`'1'` for `EGP`).
-  - `handlePickServiceItem(index, itemId)` (`InvoicesView.tsx:117`): Converts `item.price` from `item.currency` to active `currency` via `(price * itemRate) / curRate`.
-  - `calculateInvoiceTotals(lines, taxable, taxRate)` (`calculations.ts`): Sums all line amounts into `sub`; sums only lines where `line.tx === true` into `taxableBase`; computes `tax = isTaxable ? Math.round((taxableBase * ratePct) / 100) : 0`.
-  - `handlePayInvoice` (`InvoicesView.tsx:213`): Sets `status = 'paid'`, `paid_on = nowIso().slice(0, 10)`, logs `invoice.paid`.
+- **Source Files:** `src/views/InvoicesView.tsx`, `src/utils/receivables.ts` (`syncInvoices`, `invoiceOpen`, `allocatedTo`, `creditedTo`), `src/utils/calculations.ts` (`calculateInvoiceTotals`, `getRateOfForDate`), `src/utils/taxRates.ts` (`vatRateOn`), `src/utils/masterData.ts` (`serviceItemsFor`), `src/components/documents/MaritimeDocuments.tsx` (`InvoiceDoc`).
+- **Posting:** `App.handleSaveDb` runs `syncInvoices` after every save: new invoices post Dr receivables (client `1310` or agent `1320`, party on the line) / Cr revenue (the service item's revenue account, else `4110`) / Cr VAT output `2210`; changed invoices (by `invoiceSig`) are reversed and re-posted; deleted invoices are reversed; `status` (`paid` / `unpaid`) is derived from receipts and credit notes. Posting problems are shown in a toast.
+- **Totals:** `calculateInvoiceTotals(lines, taxable, taxRate)` sums all lines and taxes only lines with `tx`.
+- **Data Model:** `Invoice`, `InvoiceLine` in `src/types/erp.ts` (`doc_title`, `legacy_gl`, `fee_type`, `ucr_id`, `agent_id`); stored in `db.invoices`.
 
 ## Feature Dependencies
-- Reads `db.rates`, `db.rate_history`, `db.refs`, `db.m.customers`, `db.m.agents`, `db.m.service_items`, `db.tpl`, `db.brand`.
-- Controls cargo release gating in `BlsView.tsx:handleReleaseCargo`.
-- Feeds `DashboardView`, `ClientsView`, `StatementsView`, `TaxesReportView`, `FinancialReportsView`, `RefReportView`, and `AccountingView` Aging tab.
+- FEAT-14 (ledger), FEAT-29 (receipts, notes, aging, statements), FEAT-16 (rates), FEAT-34 (VAT), FEAT-21 (customers, agents, service items), FEAT-17 (layout), FEAT-04 (release gate).
 
 ## Developer Notes
-- **Invoice Payment vs Accounting Journal:** Marking an invoice `paid` in `InvoicesView` updates `Invoice.status` only; it does **not** automatically post a cash/bank inflow `JournalTransaction` in `AccountingView` (unlike Vendor Bills **Pay Bill**, which optionally posts a `PV-*` outflow).
-- **Line Item Currency Conversion:** `handlePickServiceItem` uses spot `getRateOf` rather than `getRateOfForDate`.
-- **Edit Date Persistence:** `handleEditClick` populates `invDate` from `inv.created_at.slice(0, 10)`, though `handleSubmit` on edit preserves the original `created_at` timestamp while saving edited `rate` and amounts.
+- Picking a service item converts its price with spot rates (`getRateOf`), not the rate on the invoice date.
+- Several validation messages still use `window.alert`.
+- **Domain gaps:** no Egyptian Tax Authority (ETA) e-invoice submission (mandatory for B2B invoices in Egypt) and no UUID / QR on the printed invoice; no automatic local-charges invoice (THC, B/L fee, seal, documentation) from the tariff when a booking is confirmed.

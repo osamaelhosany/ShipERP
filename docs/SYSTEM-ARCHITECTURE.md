@@ -1,85 +1,86 @@
 # System Architecture
 
+*Last reviewed: 5 December 2026 (`main` at `60b0f0e`).*
+
 ## 1. Architectural Pattern
-ShipERP is a **100% client-side, local-first Single Page Application (SPA)**. Although `package.json` includes `express`, `dotenv`, and `@google/genai`, there is currently **no backend server (`server.ts`), no REST/GraphQL API layer, and no runtime AI service calls**. All business logic, authentication hashing, document numbering, persistence, and print rendering execute directly inside the browser.
+ShipERP is a **100% client-side, local-first Single Page Application (SPA)**. Although `package.json` includes `express`, `dotenv`, and `@google/genai`, there is **no backend server, no REST / GraphQL API and no AI calls**. Business logic, authentication hashing, document numbering, the double-entry ledger, persistence, PDF / Word generation and print rendering all run in the browser.
 
 ```mermaid
 flowchart TB
-    subgraph Browser["Browser Runtime (Client-Side SPA)"]
-        Main["src/main.tsx\nMount <App />"]
-        App["src/App.tsx\nRoot State, View Router, Print Orchestrator, Toast"]
-        Auth["LoginScreen.tsx\nSHA-256 Auth & Password Reset"]
-        Nav["Sidebar.tsx + Header.tsx\nRBAC Nav, Branch Filter, Theme Switcher"]
-        Views["Feature Views\n(15 modules in src/views/*.tsx)"]
-        Calc["src/utils/calculations.ts\nPure Financial & Deadline Math"]
-        Docx["src/utils/docxHelper.ts\nOOXML .docx Generator & Parser (jszip)"]
-        Docs["PrintModal.tsx + src/components/documents/*.tsx\nPrint-Ready Maritime & Accounting Docs"]
-        DB["src/services/db.ts\nIn-Memory Cache + Pub/Sub + Seeding"]
-        LS[("Browser localStorage\nshiperp.v1, shiperp.theme,\nshiperp.font, shiperp.dopen")]
-        WebAPIs["Browser Web APIs\ncrypto.subtle, window.print,\nDOMParser, Blob"]
+    subgraph Browser["Browser runtime (client-side SPA)"]
+        Main["src/main.tsx"]
+        App["src/App.tsx\nroot state, view router, print host, toast,\nhandleSaveDb -> syncInvoices / syncBills"]
+        Auth["LoginScreen.tsx\nSHA-256 sign-in, forced password change, demo sign-ins"]
+        Nav["Sidebar.tsx + Header.tsx\ndepartment menus via utils/roles.ts"]
+        Views["Feature views (src/views/*.tsx)\nOperations, Accounting, Admin / HR"]
+        Domain["Domain modules (src/utils/*.ts)\nledger, receivables, payables, banking, treasury,\ncustody, assets, taxRates, hr, dashboard, refProfit,\nnafeza, ucr, manifest, fees, masterData, blLines, ..."]
+        Files["siPdf.ts (pdf-lib), docxHelper.ts (jszip),\nsaveFile.ts (downloads)"]
+        Docs["PrintModal.tsx + components/documents/*\nlayouts A/B/C, A4 finance documents"]
+        DB["src/services/db.ts\ncache, pub/sub, seed, migrations"]
+        LS[("localStorage\nshiperp.v1 (database), shiperp.theme,\nshiperp.font, shiperp.dopen, shiperp.dashtab")]
     end
-
-    ExtNafeza["External Link:\nhttps://www.nafeza.gov.eg/en"]
+    Host["Embedding host (optional)\nwindow.claude.use('downloads')"]
+    ExtNafeza["Link only: nafeza.gov.eg"]
 
     Main --> App
-    App -->|unauthenticated| Auth
-    App -->|authenticated| Nav
-    App -->|active view| Views
-    App -->|print trigger| Docs
-    Views --> Calc
-    Views --> Docx
+    App -->|signed out| Auth
+    App -->|signed in| Nav
+    App -->|canSeeView(role, view)| Views
+    App -->|print| Docs
+    Views --> Domain
+    Views --> Files
     Views -->|onSaveDb(newDb)| App
-    App -->|saveDatabase(db)| DB
-    DB <-->|JSON serialize/parse| LS
-    DB -->|subscribeToDb()| App
-    Auth --> DB
-    Docs --> WebAPIs
-    Docx --> WebAPIs
-    Views --> WebAPIs
-    Views -.->|target=_blank link| ExtNafeza
+    App -->|saveDatabase| DB
+    DB <-->|JSON| LS
+    DB -->|subscribeToDb| App
+    Files -.->|sandboxed viewer| Host
+    Views -.-> ExtNafeza
 ```
 
 ---
 
 ## 2. Frontend Architecture
-- **Root State Container (`src/App.tsx`):**
-  - Holds `db: ShipERPDatabase | null`, `currentUser: User | null`, `currentView: ViewKey`, `selectedBranch: string`, `currentTheme: string`, `prefillSi: Partial<ShippingInstructionDoc> | null`, `toastMessage: string | null`, and `printDoc`.
-  - Uses conditional state-based view switching (`currentView === 'dashboard'`, etc.) rather than URL-based routing (`react-router` is not installed).
-  - Subscribes to `subscribeToDb()` from `src/services/db.ts` on mount so any `saveDatabase()` call triggers a shallow state refresh (`setDb({ ...updated })`).
-- **Component Hierarchy:**
-  - **Shell:** `Sidebar` (fixed left on `md+`, stacked on mobile) + `main` viewport containing `Header` and active `*View`.
-  - **Views (`src/views/`):** Each view receives `db`, `user`, `selectedBranch` (most views), and `onSaveDb(newDb)` (plus view-specific callbacks like `onPrintBooking`, `onPrintVgm`, `onPrintBl`, `onPrintInvoice`, `onPrintBill`, `onPrintManifest`, `onPrintStatement`, `onUseForBooking`, `onNavigateToFee`, `onNotify`).
-  - **Pure Utilities (`src/utils/calculations.ts` & `src/utils/docxHelper.ts`):** Stateless minor-unit integer arithmetic (`toMinor`/`fromMinor`), tariff/charter freight, TEU calculation, VAT totals, spot and date-by-date FX conversion (`getRateOfForDate`), net profit waterfall, Nafeza ACID deadlines, KPI bonus evaluation, and browser-based `.docx` OOXML generation & parsing via `jszip`.
-  - **Print Subsystem (`src/components/PrintModal.tsx` & `src/components/documents/`):** Renders standardized HTML/Tailwind/CSS `.bl` document sheets (B/L, Invoice, Booking Advice, VGM Certificate, Vendor Bill, Manifest, Statement, Tax & Financial Reports) inside a modal and invokes `window.print()`, where `@media print` in `src/index.css` hides the app shell and prints `.print-dialog` exclusively.
+- **Root state (`src/App.tsx`):** `db`, `currentUser`, `currentView: ViewKey`, `selectedBranch` (fixed at `'all'` since the header branch selector was removed), `currentTheme`, `prefillSi`, `feePrefill`, `toastMessage`, `printDoc`.
+- **Routing:** state-based (`currentView === '...'`), no URL router. A view is rendered only when `canSeeView(currentUser.role, currentView)`; otherwise the app falls back to the dashboard.
+- **Save pipeline (`handleSaveDb`):** every save runs `syncInvoices` (`utils/receivables.ts`) and `syncBills` (`utils/payables.ts`) so invoices and vendor bills are posted, re-posted or reversed in the ledger and their paid status is derived; posting errors are shown in a toast; then `setDb` and `saveDatabase`.
+- **Views (`src/views/`):** receive `db`, `user`, `selectedBranch`, `onSaveDb`, `onNotify` and view-specific callbacks (`onPrint*`, `onNavigate`, `onNavigateToFee`, `onUseForBooking`). Shared finance UI pieces live in `LedgerPanels.tsx` (input styles, `canWriteFinance`, `TypeBadge`, `accountLabel`) and `ReceivablesView.tsx` (`TabBar`, `PartySelect`).
+- **Domain modules (`src/utils/`):** pure functions over `ShipERPDatabase`, each with a `*.test.ts` where it carries business rules (see Testing guide). They throw `LedgerError` for user-facing validation errors in the accounting modules.
+- **Master data:** `utils/masterData.ts` describes every category (fields, storage, options, usage guards); `components/MasterForm.tsx` renders forms, the quick-add modal and `QuickSelect` (“+ Add new …” in any dropdown).
+- **Printing (`PrintModal.tsx`, `components/documents/`):** booking, B/L and manifest in layout A / B / C (`printLayouts.ts`, `printLayouts.css`, `PrintLayoutDocs.tsx`, data mapping in `utils/printData.ts`); finance documents on true A4 (`FinanceDocs.tsx`, `A4Sheet.tsx`); statements, reports and certificates in `.bl` sheets. `@media print` hides the shell.
+- **Files:** `saveFile` / `saveCsv` (`utils/saveFile.ts`) for every download; inside a sandboxed viewer that blocks downloads it asks the host's `downloads` capability (with a save confirmation), else it uses an `<a download>`.
+- **Dates:** `utils/dates.ts` and `components/DateInput.tsx` show and accept dd/mm/yyyy; data is stored as ISO.
 
 ---
 
 ## 3. Backend & Database Architecture
-- **Backend Architecture:** **None implemented.** The Vite dev server (`npm run dev`) serves static frontend assets on port `3000`. There is no Express server file or `/api/*` endpoint.
-- **Database Architecture (`src/services/db.ts`):**
-  - Acts as a singleton document-store adapter over `localStorage` under key `shiperp.v1`.
-  - Maintains a module-level `cachedDb: ShipERPDatabase | null` cache and a `Set<() => void>` listener registry (`subscribeToDb` / `notifyDbChanged`).
-  - On first launch (or if `shiperp.v1` is missing/invalid/wrong `schema_version`), `createInitialDatabase()` seeds a complete relational-style JSON document containing branches (`ALY`, `DAM`), default admin user, ports, vessels, containers, tariffs, exchange rates & dated FX history (`rate_history`), service items, storage locations, DG goods, sample customers/agents/vendors, Chart of Accounts covering all 6 account types (`bank_boxes`, `accounts_receivable`, `accounts_payable`, `expenses`, `fixed_assets`, `equities`), a sample `VendorBill`, fee tariff, company branding, invoice template, and 1 complete end-to-end sample shipment (`REF`, `UCR`, `BKG`, `INV`, `BL`, `ContainerMove`). `loadDatabase()` also backfills `bills`, `rate_history`, and `shipping_instructions` when loading older persisted snapshots.
-  - Document serial numbers are generated deterministically via `seq(db, prefix, branchCode)` formatted as `{CODE}-{BRANCH}-{YYYY}-{00001}` (`BKG`, `BL`, `INV`, `BILL`, `SI`, `SD`, `JV`, `PV`, `REF`, `UCR`, `EMP`).
+- **Backend:** none. `npm run dev` serves the frontend on port 3000.
+- **Database (`src/services/db.ts`):**
+  - Document store over `localStorage['shiperp.v1']` with a module-level cache and listener set (`subscribeToDb`, `notifyDbChanged`).
+  - `createInitialDatabase()` seeds two branches (`ALY` Alexandria HQ, `DAM` Damietta Terminal), the admin user, master data, rates and rate history, a chart of accounts, a sample shipment (reference, UCR, booking, invoice, B/L, container move) and a sample vendor bill, then runs `ensureLedger` and `seedDemoUsers`.
+  - `loadDatabase()` migrations on every load: backfill `bills`, `rate_history`, `shipping_instructions`; `ensureLedger` (system control accounts, split of legacy `bank_boxes` accounts, default tax rates); `migrateBlLines` (single-container B/Ls to container lines); `seedDemoUsers` (once, flag `demo_users_seeded`).
+  - Numbering: operational and commercial documents use `seq(db, CODE, branchCode)` → `{CODE}-{BRANCH}-{YYYY}-{00001}` (`BKG`, `BL`, `INV`, `BILL`, `REF`, `UCR`, `EMP`, `FEE`, plus `SI` / `SD`). Journal entries use `{PREFIX}-{YYYY}-{00001}` without branch, by source: `JV` manual, `SJ` invoice, `RV` receipt, `DN` / `CN` notes, `PJ` bill, `PV` bill payment, `CU` custody, `TV` treasury, `BV` bank, `CQ` cheque, `CM` commission, `FA` asset, `DP` depreciation, `RJ` reversal. Receipts, bill payments and custodies take the number of their journal entry. Other registers: fixed assets `FA-{YYYY}-0001`, cheques `CHQR-` / `CHQI-{YYYY}`, commissions `COM-{YYYY}`.
+  - `saveDatabase` writes the whole JSON on every change; a quota error is only logged to the console.
+- **Ledger (`src/utils/ledger.ts`):** balanced journal entries in EGP with per-line currency, foreign amount and rate; reversal instead of deletion; trial balance and balances computed on read from `db.journals` plus legacy `db.txns`.
 
 ---
 
 ## 4. External Integrations & AI Services
-- **External Integrations:** No programmatic API integrations exist. `AcidView.tsx` includes a static external anchor link to `https://www.nafeza.gov.eg/en`.
-- **AI Services:** **None implemented.** Although `metadata.json` declares `MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API`, `.env.example` documents `GEMINI_API_KEY`, and `package.json` includes `@google/genai`, zero files in `src/` import or invoke Gemini models.
+- **External integrations:** none live. NAFEZA ACID records what staff see on Nafeza / CargoX and links to the Nafeza portal. No ETA e-invoice, bank, EDI or terminal connection.
+- **Embedding host:** optional `downloads` capability through `window.claude.use('downloads')` (used by `saveFile` only).
+- **AI services:** none, although `metadata.json`, `.env.example` and `@google/genai` suggest Gemini.
 
 ---
 
-## 5. Authentication & Authorization Flow
-Authentication is **client-side only**:
-1. On initial seed, `adminPass` is hashed via `hashPassword('Admin@123')` using Web Crypto `SHA-256` with static prefix `'shiperp:'` (falling back to a simple 32-bit integer hash if `crypto.subtle` is unavailable, e.g., non-HTTPS origins).
-2. `LoginScreen.tsx` hashes user-entered password and compares against `user.pass` in `db.users` (also requiring `user.active === true`).
-3. If `user.must_change === true` (default for newly created or password-reset users in `UsersView`), `LoginScreen` intercepts login and requires setting an 8+ character password, updating `db.users` via `onUpdateUserPassword`.
-4. Session state (`currentUser`) lives strictly in React memory (`useState` in `App.tsx`); refreshing the browser logs the user out.
-5. **Authorization (RBAC):** Checked at the UI layer:
-   - `Sidebar.tsx` hides `adminOnly` items (`company`, `branches`, `users`, `audit`) unless `user.role === 'admin'`, and `hrOnly` (`hr`) unless `user.role` is `'admin'` or `'hr'`.
-   - `BookingsView`, `BlsView`, `AcidView` compute `canWrite` (`admin` or `ops`); `InvoicesView` computes `canWrite` (`admin` or `finance`).
-   - Branch access filters records via `user.branches` for non-admin users.
+## 5. Authentication & Authorization
+1. Passwords are hashed with SHA-256 over `'shiperp:' + password` (`hashPassword`), with a weak integer fallback when `crypto.subtle` is unavailable.
+2. `LoginScreen` matches `db.users` by email, requires `active`, compares hashes and enforces `must_change`.
+3. Session state lives in React memory; refresh signs out.
+4. **Authorization** (`src/utils/roles.ts`):
+   - `dashboardsFor(role)`: admin → Operations, Finance, HR; finance → Finance; hr → HR; ops / viewer → Operations.
+   - `canSeeView(role, view)`: admin all; ops → `OPS_VIEWS` + `masters`; finance → `FINANCE_VIEWS` + `masters`; hr → `hr`; viewer → everything except HR and `ADMIN_ONLY_VIEWS`; `dashboard` and `appearance` for all.
+   - Applied by `Sidebar` (menus) and `App` (fallback to dashboard).
+   - Write rights are checked inside views (`canWrite` per screen, `canWriteFinance`, `canEditHr`, `canPay`). Some screens have no write guard (see Project assessment).
+   - Branch access: non-admin users see records of the branches in `user.branches`.
 
 ```mermaid
 sequenceDiagram
@@ -87,24 +88,18 @@ sequenceDiagram
     participant L as LoginScreen
     participant DB as services/db.ts
     participant App as App.tsx
+    participant R as utils/roles.ts
 
-    U->>L: Enter email + password
-    L->>DB: hashPassword(password) [SHA-256 "shiperp:" + p]
-    DB-->>L: hex digest
-    L->>L: Match db.users (email, active, pass)
-    alt Invalid or inactive
-        L-->>U: Show error message
-    else must_change === true
-        L-->>U: Prompt for new password (>= 8 chars)
-        U->>L: Submit new password
-        L->>DB: hashPassword(newPassword)
-        L->>App: onUpdateUserPassword(userId, newHash)
-        App->>DB: saveDatabase(nextDb)
-        L->>App: onLoginSuccess(updatedUser)
-    else Valid login
-        L->>App: onLoginSuccess(user)
-        App-->>U: Render Sidebar + Header + DashboardView
+    U->>L: Email + password (or click a demo sign-in)
+    L->>DB: hashPassword
+    L->>L: Match db.users (email, active, hash)
+    alt must_change
+        L-->>U: New password (>= 8 chars)
+        L->>App: onUpdateUserPassword
     end
+    L->>App: onLoginSuccess(user)
+    App->>R: dashboardsFor(role), canSeeView(role, view)
+    App-->>U: Department dashboard + department menus
 ```
 
 ---
@@ -114,5 +109,5 @@ ShipERP uses **unidirectional state updates over a shared mutable/shallow-cloned
 1. `App.tsx` loads `db` on mount via `loadDatabase()`.
 2. Views read arrays (`db.bookings`, `db.bls`, `db.invoices`, etc.) directly from the `db` prop.
 3. On user mutation (form submit, status transition, payment, reconciliation lock), the view constructs a new top-level `newDb` object (note: some views mutate nested objects in-place on `{ ...db }` before calling `onSaveDb(newDb)`), calls `logAudit(...)`, and invokes `onSaveDb(newDb)`.
-4. `App.handleSaveDb` calls `setDb(newDb)` and `saveDatabase(newDb)`.
+4. `App.handleSaveDb` runs `syncInvoices` and `syncBills` (ledger posting), then calls `setDb` and `saveDatabase`.
 5. `saveDatabase` writes `JSON.stringify(db)` to `localStorage['shiperp.v1']` and triggers `notifyDbChanged()`, which causes `App.tsx` to re-fetch `cachedDb` and re-render all mounted components and badge counters.

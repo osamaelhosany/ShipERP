@@ -3,14 +3,14 @@
 ## Feature Information
 - **Feature Name:** Appearance, Themes & Typography
 - **Feature ID:** `FEAT-24`
-- **Description:** Dual-theme visual engine (**Ocean Light** and **Harbor Dark**) accessible from LoginScreen, Header, and Appearance settings, paired with a 5-family interface typography selector.
+- **Description:** Dual-theme visual engine (**Ocean Light** and **Harbor Dark**) chosen in Admin › Appearance, paired with a 5-family interface typography selector.
 - **Business Purpose:** Support crisp daytime port/office readability (`Ocean Light`) and low-light bridge/night-shift ergonomics (`Harbor Dark`), plus user-selectable typography.
 - **Target User / Actor:** All users.
 - **Implementation Status:** Implemented.
 
 ## User Experience
 - **Accessibility:**
-  - Theme Switcher dropdown on `LoginScreen.tsx` and `Header.tsx`.
+  - Theme is chosen only in Admin › Appearance (the header and login-card selectors were removed).
   - Full Appearance panel: Sidebar -> **Admin** -> **Appearance** (`currentView === 'appearance'`).
 - **Theme Options (`THEME_OPTIONS` in `Header.tsx`):**
   - `ocean`: **Ocean Light** (light mode — `#eaf1f6` canvas, `#ffffff` surfaces, `#0f6cbd` primary accent, `#0b2a45` navy sidebar).
@@ -33,5 +33,12 @@
 - All views and shell components use CSS custom properties (`--bg`, `--sf`, `--ink`, `--mut`, `--ln`, `--ac`, `--ac2`, `--ok`, `--rd`, `--nav`, `--nav2`, `--navt`, `--onac`).
 
 ## Developer Notes
-- **Font Persistence on Reload:** `App.tsx` restores `shiperp.theme` on mount, but does **not** restore `shiperp.font` on page reload (`document.body.style.fontFamily` is only set inside `AppearanceView:handleSelectFont` when clicked).
+- **Resolved:** `App.tsx` restores the saved font on start-up through `applyFont` (`src/utils/appearance.ts`, tested in `appearance.test.ts`).
 - **Adding Theme Tokens:** Define additional CSS variables inside `:root, :root[data-theme="ocean"]` and `:root[data-theme="harbor"]` in `src/index.css`.
+
+## Document print layouts
+- **Admin › Appearance → Document Print Layouts:** choose layout **A**, **B** or **C** for the booking confirmation, the bill of lading and the cargo manifest, per company (`db.print_layouts`). All layouts are A4 and English only.
+- Source: `src/components/documents/printLayouts.ts` (`LAYOUT_OPTIONS`, HTML builders), `printLayouts.css`, `PrintLayoutDocs.tsx`, `src/utils/printData.ts` (`resolveLayouts`, print data mapping, tested in `printData.test.ts`).
+
+## Dates
+- Every date is shown and typed as **dd/mm/yyyy** without time, whatever the browser locale (`src/utils/dates.ts`: `fmtDate`, `fmtDateOr`, `parseDmy`, `toIsoDate`, `isoDay`; `src/components/DateInput.tsx`). Storage stays ISO `YYYY-MM-DD`.

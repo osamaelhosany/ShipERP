@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **1. Vendors** (`currentView === 'vendors'`).
+- **Accessibility:** Sidebar -> **Accounting** -> *Vendors* -> **Vendors** (`currentView === 'vendors'`).
 - **Tabs & Actions:**
   1. **Vendors List (`list`):**
      - Searchable by vendor name, category, or Tax ID.
@@ -33,3 +33,7 @@
 - Uses `VENDOR_TYPES` from `src/services/db.ts`.
 - Stored in `db.m.vendors`.
 - Consumed by `BillsView` (vendor dropdown auto-filling vendor name and default currency).
+
+## Developer Notes
+- Ledger-based vendor balances, aging and statements are in **Vendor reports** (FEAT-27). The totals on this screen add up bills and direct costs directly.
+- Vendors are also a category in **All categories** (FEAT-21) with “+ Add new” from vendor dropdowns.

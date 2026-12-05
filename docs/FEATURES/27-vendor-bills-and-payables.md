@@ -1,40 +1,35 @@
-# FEAT-27: Vendor Bills, Accounts Payable & Payment Vouchers
+# FEAT-27: Vendor Bills, Bill Payments & Vendor Reports (Accounts Payable)
 
 ## Feature Information
-- **Feature Name:** Vendor Bills, Accounts Payable & Payment Vouchers
+- **Feature Name:** Vendor Bills & Payables
 - **Feature ID:** `FEAT-27`
-- **Description:** Accounts Payable management module (`BillsView`) supporting multi-line **Vendor Bills** (`BILL-*`) with date-aware FX lookup, Input VAT tracking, operational reference linking, Expense/AP account assignment, Bill Settlement (**Pay Bill**) generating Payment Vouchers (`PV-*`) in the accounting ledger, printable Vendor Bill slips, and an integrated **Direct Operational Costs** tab.
-- **Business Purpose:** Record and settle supplier payables (ports, terminals, haulage, container leasing, customs, bunkers), feed Input VAT into tax reports, allocate costs to shipment references, and record bank/cash outflows.
-- **Target User / Actor:** Finance (`finance`) and System Admin (`admin`) for write actions; all other roles read-only.
+- **Description:** Vendor bills with service-item lines that post to each item's cost account, VAT input at the rate in force, automatic ledger posting on every save, bill payments with allocation, vendor advances and FX difference, a direct-costs register, and vendor balances, aging and statements.
+- **Business Purpose:** Record terminal, stevedoring, haulage, slot, agency and overhead invoices from vendors, keep payables and VAT input correct, and pay vendors from the right bank or cash box with a clear audit trail.
+- **Target User / Actor:** `finance` and `admin` write; `viewer` read-only.
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **5. Create & list bills** (`currentView === 'bills'`).
-- **Tabs & Actions:**
-  1. **Vendor Bills (`bills`):**
-     - **Create / Edit Bill:**
-       - Choose registered vendor from `db.m.vendors` (auto-fills `Vendor Name` and default `Currency`) or type a custom vendor.
-       - Specify `Bill No.` (blank auto-generates `BILL-{BRANCH}-{YYYY}-{SEQ}`), `Branch`, `Bill Date`, `Due Date`, `Currency`, `Rate to EGP on {billDate}` (auto-synced via `getRateOfForDate`), `Expense / AP Account` (`db.acct`), `Operational Reference` (`db.refs`), and `Taxable (Input VAT)` + `VAT Rate (%)`.
-       - Add/remove bill line items (`Category`, `Description *`, `Qty`, `Unit Cost`, per-line `VAT` checkbox) with live Subtotal, Input VAT, Grand Total, and EGP equivalent preview.
-     - **Bills Ledger:** Filter by `All`, `Unpaid`, `Paid`; displays KPI banner `Total Unpaid Payables: EGP ...`.
-     - **Row Actions:** `Print` (Vendor Bill / Payable modal via `PrintModal`), `Pay Bill` (opens settlement modal on `unpaid` bills), `Edit`, and 2-click armed `Delete` (`canWrite`).
-     - **Pay Bill Modal:** Select a `Bank and Boxes` account (`bank_boxes`) to settle the bill and automatically post a `PV-{BRANCH}-{YYYY}-{SEQ}` credit/outflow `JournalTransaction` (converting bill total to the payment account's currency via EGP when currencies differ), or mark paid without a journal entry.
-  2. **Direct Operational Costs (`costs`):**
-     - Retained alongside Vendor Bills to log quick single-line direct operational expenses (`Vendor / Supplier`, `Cost Category`, `Amount`, `Currency`, `Reference No.`, `Description`) and display EGP equivalents.
+- **Accessibility:**
+  - Sidebar → **Accounting** → *Vendors* → **Bills & payments** (`currentView === 'bills'`).
+  - Sidebar → **Accounting** → *Vendors* → **Vendor reports** (`currentView === 'apreports'`).
+- **Bills & payments, three tabs:**
+  1. **Bills:** vendor (master data, “+ Add new”), bill no. (blank = `BILL-{BRANCH}-{YYYY}-{SEQ}`), branch, bill date, due date, currency and rate to EGP on the bill date, account, reference, VAT (default: rate in force on the bill date). Lines pick a **service item** used on bills (“+ Add new service item”) with description, quantity, unit cost and VAT flag. Live subtotal, VAT input, total and EGP equivalent. List with filters `All` / `Unpaid` / `Paid`, **Print**, **Pay** (opens the payment form for this bill), **Edit**, two-click **Delete**.
+  2. **Payments:** bill payment form (vendor, paying bank or cash box, date, amount, method cash / transfer / cheque, allocation to open bills; anything unallocated is a vendor advance) and the payments list with **Void** (reason required).
+  3. **Direct costs:** quick single-line cost register (FEAT-13).
+- **Vendor reports (`ApReportsView`):** **Balances**, **Aging** by due date, **Vendor statement** (printable).
+- Bills created before the ledger existed can be posted in one action from the banner on the Payments tab; their old single-sided bank movement is replaced by the payment.
 
 ## Technical Implementation
-- **Source Files:** `src/views/BillsView.tsx`, `src/views/AccountingView.tsx` (`normalizeAccountType`), `src/utils/calculations.ts` (`calculateInvoiceTotals`, `getRateOfForDate`, `convertToEgp`, `toMinor`, `fromMinor`), `src/App.tsx` (`handlePrintBill`).
-- **Key Functions:**
-  - `useEffect` (`BillsView.tsx:103-108`): Syncs `rate` from `getRateOfForDate(currency, billDate, rates, rateHistory)` on new bills.
-  - `handleSaveBill` (`BillsView.tsx:178`): Validates vendor name and >= 1 line with `toMinor(unit) > 0`, computes `subtotal`/`tax`/`amount` via `calculateInvoiceTotals`, saves `VendorBill` to `db.bills`, logs `bills.created` or `bills.updated`.
-  - `handleConfirmPayBill` (`BillsView.tsx:255`): Marks `bill.status = 'paid'`, stamps `paid_on` and `paid_account_id`, optionally posts a `JournalTransaction` (`vno: seq(db, 'PV', bCode)`, `dir: 'out'`, `cat: 'Vendor Bill Settlement'`) into `db.txns`, and logs `bills.paid`.
-  - `handleDeleteBill` (`BillsView.tsx:315`): 3-second armed delete, logs `bills.deleted`.
-  - `handleAddCost` (`BillsView.tsx:328`): Appends `CostRecord` to `db.costs`, logs `costs.added`.
+- **Source Files:** `src/views/BillsView.tsx`, `src/views/PayablesView.tsx` (`VendorSelect`, `BillPaymentForm`, `BillPaymentsList`, `ApReportsView`), `src/utils/payables.ts`, `src/utils/ledger.ts`.
+- **Posting:** `App.handleSaveDb` runs `syncBills` after every save. Each bill line posts Dr the service item's cost account (else the bill account, else `5110 Direct voyage costs` when tied to a reference, else `6110 G&A`) / Dr `1510 VAT input` / Cr `2110 Trade payables` (party = vendor). Edits re-post, deletes reverse; `paid` / `unpaid` comes from payments.
+- **Payment:** `recordBillPayment` posts Dr payables at the bill rate / Cr bank or cash; the FX difference goes to `4900`. `voidBillPayment` reverses it.
+- **Key Functions (`src/utils/payables.ts`):** `billVendor`, `vendorList`, `apAccount`, `billExpenseAccount`, `serviceCostAccount`, `billSig`, `billAllocated`, `billOpen`, `syncBills`, `recordBillPayment`, `voidBillPayment`, `backfillBills`, `vendorPostings`, `vendorBalances`, `vendorStatement`, `openBills`.
+- **Data Model:** `VendorBill`, `VendorBillLine` (`item`), `BillPayment`, `Allocation`; stored in `db.bills`, `db.billpays`.
+- **Tests:** `src/utils/payables.test.ts`.
 
 ## Feature Dependencies
-- Reads/writes `db.bills`, `db.costs`, `db.txns`, `db.m.vendors`, `db.acct`, `db.refs`, `db.rates`, `db.rate_history`.
-- Feeds `VendorsView` (Vendors Reports), `TaxesReportView` (Input VAT Register), `FinancialReportsView` (P&L expenses, Balance Sheet AP, and Reference Profitability), and `RefReportView`.
+- FEAT-14, FEAT-19 (vendors), FEAT-21 (service items with cost accounts), FEAT-32 (issued cheques), FEAT-34 (VAT), FEAT-15 (reference costs), FEAT-28 (tax report).
 
 ## Developer Notes
-- **Invoice vs Bill Payment Journal Behavior:** Paying a **Vendor Bill** with a selected Bank/Box account automatically posts a `PV-*` outflow `JournalTransaction` in `db.txns`, whereas clicking `Record Payment` on a sales **Invoice** in `InvoicesView` only updates `Invoice.status` without posting a `JV-*`/`RV-*` inflow.
-- **Direct Costs Branch & Date Note:** Direct costs logged in the `costs` tab use spot `db.rates` in EGP conversion (`convertToEgp(c.amount, c.currency, undefined, rates)`).
+- Some validation messages still use `window.alert`.
+- **Domain gaps:** no withholding tax deducted on vendor payments (Egyptian WHT on services), no purchase orders / three-way match, and no recurring vendor accruals (e.g. monthly slot or terminal charges) for month-end.

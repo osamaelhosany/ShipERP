@@ -25,3 +25,7 @@
 
 ## Developer Notes
 - **Schema vs UI:** `InvoiceLayoutTpl` defines additional fields (`company`, `title`, `tax_no`, `color`, `address`, `stamp_text`, `stamp_pos`, `stamp_color`, `paper`, `tstyle`, `fsize`, `show_tax`, `show_egp`, `cols.qty`, `cols.unit`, `L`) that `InvoiceDoc` respects, but `InvLayoutView` currently provides inputs only for `bank`, `notes`, and `paid_stamp`. Extending `InvLayoutView` with controls for those properties requires no changes to `InvoiceDoc`.
+
+## Updates (December 2026)
+- Invoices, receipt vouchers, debit / credit notes and cheque vouchers print on true A4 (210 × 297 mm, no browser margins) through `A4Sheet`, using this layout's header, colour, bank and notes (`FinanceDocs.tsx`).
+- The invoice form chooses the printed title: *Invoice* (tax invoice) or *Statement* (`Invoice.doc_title`).

@@ -1,46 +1,27 @@
-# FEAT-28: Taxes Reports & Financial Statements
+# FEAT-28: Tax Reports & Financial Statements
 
 ## Feature Information
-- **Feature Name:** Taxes Reports & Financial Statements
+- **Feature Name:** Tax Reports & Financial Statements
 - **Feature ID:** `FEAT-28`
-- **Description:** Statutory tax compliance and executive financial reporting suite consisting of `TaxesReportView` (Output VAT, Input VAT, Net VAT Payable/Credit, and Corporate Tax estimation) and `FinancialReportsView` (4-tab Income Statement / P&L, Balance Sheet, Trial Balance, and Reference Profitability).
-- **Business Purpose:** Consolidate multi-currency invoices, vendor bills, direct operational costs, and chart-of-accounts ledger movements into functional currency (EGP) tax filings and financial statements.
-- **Target User / Actor:** Finance (`finance`), Operations (`ops`), and System Admin (`admin`); all roles can view and print.
-- **Implementation Status:** Implemented.
+- **Description:** VAT report (output VAT on invoices, input VAT on bills, net VAT payable or credit, estimated corporate income tax at the rate in force) and financial statements (income statement, balance sheet, trial balance and reference profitability) in EGP, printable.
+- **Business Purpose:** Prepare the monthly VAT return figures and management financial statements.
+- **Target User / Actor:** `finance`, `admin`, `viewer`.
+- **Implementation Status:** Implemented (see notes for limits of the statements).
 
 ## User Experience
-- **Accessibility:**
-  - Sidebar -> **Accounting** -> **7. Taxes reports** (`currentView === 'taxreports'`).
-  - Sidebar -> **Accounting** -> **8. Financial reports** (`currentView === 'finreports'`).
-- **Taxes Reports (`TaxesReportView`):**
-  - Filter by `From Date` and `To Date` (plus global Header `Branch` selector).
-  - 4 Summary KPI Cards (consolidated in EGP):
-    - **Output VAT (Invoices)** + Taxable Sales base.
-    - **Input VAT (Vendor Bills)** + Taxable Purchases base.
-    - **Net VAT Payable / (Credit)** (`Output VAT - Input VAT`).
-    - **Est. Corporate Income Tax (`db.rpt.tax`, default `22.5%`)** on `max(0, Total Revenue - Total Expenses)`.
-  - **Output VAT Register — Sales Invoices** & **Input VAT Register — Vendor Bills** tables.
-  - **Print Tax Report** -> opens white-paper `VAT & TAX COMPLIANCE REPORT` in `PrintModal`.
-- **Financial Reports (`FinancialReportsView`):**
-  - Filter by `From Date` / `To Date` (plus global Branch selector) and **Print Report** (`FINANCIAL STATEMENTS REPORT`).
-  - 4 Report Tabs:
-    1. **Income Statement (P&L) (`pnl`):** Operating Revenue (invoice subtotals in EGP), Less Vendor Bills Subtotal, Less Direct Operational Costs -> Gross Operating Profit -> Less Expense Accounts Journal Entries & Overhead Allocation (`db.rpt.oh`, default `5%`) -> Pre-Tax Operating Profit -> Less Corporate Tax (`22.5%`) -> Net Profit / (Loss).
-    2. **Balance Sheet (`balance`):** Assets (`Bank and Boxes` + `Accounts Receivable [Open Invoices + AR Control]` + `Fixed Assets`) alongside Liabilities & Equities (`Accounts Payable [Unpaid Bills + AP Control]` + `Equities & Share Capital` + `Current Period Net Profit`).
-    3. **Trial Balance (`trial`):** Every COA entry from `db.acct` grouped by normalized account type with `Opening (EGP)`, `Debits (EGP)`, `Credits (EGP)`, `Closing Balance (EGP)`, and summary Totals.
-    4. **Reference Profitability (`refs`):** Configurable `Overhead %` & `Corporate Income Tax %` inputs persisted to `db.rpt`, and per-reference EGP P&L combining `db.invoices`, `db.bills`, and `db.costs` via `calculateNetProfit()`.
+- **Accessibility:** Sidebar → **Accounting** → *Settings & reports* → **Tax reports** (`taxreports`) and **Financial reports** (`finreports`).
+- **Tax reports (`TaxesReportView`):** date range; tiles for output VAT and taxable sales, input VAT and taxable purchases, net VAT payable / (credit), and estimated corporate income tax using the income tax rate in force on the end date (FEAT-34); output and input VAT registers; **Print**.
+- **Financial reports (`FinancialReportsView`):** date range and **Print**; tabs:
+  1. **Income statement:** revenue (invoice subtotals in EGP) less vendor bills and direct costs = gross profit; less expense-account postings and overhead allocation (`db.rpt.oh`); less income tax = net profit.
+  2. **Balance sheet:** banks, cash boxes and custodies; receivables (ledger control accounts plus any not-yet-posted legacy invoices); fixed assets; payables (ledger plus legacy bills); equity; current period net profit.
+  3. **Trial balance:** every account with opening, debits, credits and closing in EGP from ledger postings.
+  4. **Reference profitability:** FEAT-15.
 
 ## Technical Implementation
-- **Source Files:** `src/views/FinancialReportsView.tsx` (`TaxesReportView`, `FinancialReportsView`), `src/views/AccountingView.tsx` (`normalizeAccountType`, `getAccountTypeMeta`), `src/utils/calculations.ts` (`convertToEgp`, `calculateNetProfit`, `fromMinor`, `toMinor`).
-- **Key Computations:**
-  - All foreign-currency invoices and vendor bills convert using their stored `rate` (or fallback spot `db.rates`) via `convertToEgp`.
-  - COA account balances aggregate `periodTxns` (`dateOk` + `branchOk`) on top of `acc.opening`.
-  - Balance Sheet combines COA control accounts (`accounts_receivable`, `accounts_payable`) with unpaid `db.invoices` and unpaid `db.bills` to reflect sub-ledger AR/AP even before manual journal postings.
-
-## Feature Dependencies
-- Reads `db.invoices`, `db.bills`, `db.costs`, `db.acct`, `db.txns`, `db.refs`, `db.rates`, `db.branches`, `db.brand`, `db.rpt`.
-- Writes `db.rpt` (`oh`, `tax`) on blur in the Reference Profitability tab.
-- Shares `PrintModal` via `App.handlePrintStatement`.
+- **Source Files:** `src/views/FinancialReportsView.tsx`, `src/utils/ledger.ts` (`postings`, `isDebitNormal`), `src/utils/taxRates.ts` (`incomeTaxRateOn`), `src/utils/calculations.ts` (`convertToEgp`).
+- Account balances come from ledger postings in EGP at their posting rate; documents are converted at their stored rate.
 
 ## Developer Notes
-- **Balance Sheet Double-Counting Caution:** If a user manually posts receivable or payable opening/journal amounts directly into an `accounts_receivable` or `accounts_payable` COA account *and* also has open sub-ledger `db.invoices` or `db.bills`, `totalArEgp = arControlEgp + unpaidReceivablesEgp` and `totalApEgp = apControlEgp + unpaidPayablesEgp` will add both together. In default seeded data, `1110 Trade Accounts Receivable` and `2010 Terminal & Vendor Accounts Payable` start at `0.00` opening balance so sub-ledger totals remain clean.
-- **Account Currency Rate in Trial Balance:** `accountRows` converts `acc.opening` and `periodTxns` using spot `db.rates` (`convertToEgp(..., undefined, rates)`).
+- **Statements are not fully ledger-driven.** The income statement is computed from documents (invoices, bills, direct costs) plus an overhead percentage rather than from revenue and expense account balances, and the balance sheet only groups banks / cash / custody, receivables, fixed assets, payables and equity. VAT input and output, cheques under collection and payable, commissions payable, other current assets and other liabilities are not shown, so the balance sheet will not balance once those accounts carry balances. The trial balance in Chart of accounts (FEAT-14) is the reliable check. Moving both statements onto `trialBalance` grouped by `ACCOUNT_TYPES.cls` is recommended (see roadmap).
+- The VAT report reads invoices and vendor bills only, not the `2210` / `1510` account balances: VAT on debit and credit notes (FEAT-29) and on custody expense receipts (FEAT-30) is in the ledger but missing from the VAT report.
+- **Domain gaps:** no VAT return form layout (Egyptian Form 10), no ETA e-invoice reconciliation, no cash-flow statement.

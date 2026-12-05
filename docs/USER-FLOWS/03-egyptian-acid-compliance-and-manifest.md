@@ -1,42 +1,44 @@
-# WF-03: Egyptian Nafeza ACID Compliance & Customs Manifest Filing
+# WF-03: Egyptian Nafeza ACID Compliance, Loading Gate and Manifest Filing
 
 ## 1. Business Purpose
-Ensure all cargo bound for Egyptian discharge ports (`EGALY`, `EGDAM`, `EGPSD`) complies with Egyptian Customs Nafeza ACI regulations by capturing a valid 19-digit ACID before vessel arrival and embedding ACID/tax details onto Bills of Lading and Customs Sea Manifests.
+For cargo discharged in Egypt, make sure every B/L carries a valid 19-digit ACID (or a recorded exemption), importer tax number and foreign exporter ID before loading; file the e-manifest on Nafeza at least 48 hours before berthing; and control D/O and customs release at destination. ShipERP tracks these steps; the filings themselves happen on Nafeza / CargoX.
 
 ## 2. Starting Point
-Bill of Lading exists for an Egyptian port of discharge (`pod` matching `/^EG/`), monitored in **ACID tracking** (`AcidView.tsx`).
+An `ops` or `admin` user. A B/L exists with a POD whose UN/LOCODE starts with `EG`.
 
-## 3. Flow Diagram
+## 3. Flow
 
 ```mermaid
 flowchart TD
-    A[BL created with POD = EG*] --> B{AcidRecord linked?}
-    B -- No --> C[AcidView displays Amber Missing ACID Warning]
-    C --> D[Ops registers 19-digit ACID + Importer Tax + Exporter VAT/CC + ETA + Voyage Type]
-    D --> E{19 numeric digits & unique?}
-    E -- No --> F[Alert error; block save]
-    E -- Yes --> G[Save AcidRecord & sync acid_no/tax/VAT onto linked BL]
-    G --> H[calculateAcidDeadline computes 48h short-sea or 72h deep-sea countdown]
-    H --> I[Ops progresses status: requested -> issued -> verified -> on_bl -> manifest_submitted -> accepted -> cleared]
-    I -- Issue found --> J[Click 'Correction Needed' -> status='correction']
-    J --> I
-    I --> K[BL reaches 'issued'/'released' -> ManifestView auto-groups by Vessel/Voyage]
-    K --> L[Edit Voyage metadata -> Print Sea/DG Manifest or Copy Manifest JSON]
+    A[B/L with EG* POD] --> B{ACID on B/L or in ACID register?}
+    B -- No --> C[Services & alerts: Missing ACID; Loading gate: ACID missing]
+    C --> D[ACID register: create record, 19 digits, importer tax 9 digits, exporter ID CC-TT-NNN, or exemption]
+    D --> E[Verification log: record Nafeza VerifyACIDs request / response ids; CargoX docs missing -> uploaded -> shared]
+    B -- Yes --> F[Loading gate]
+    E --> F
+    F --> G{Clear / Exempt?}
+    G -- Blocked --> H[Fix the reasons shown, no loading]
+    G -- Clear --> I[B/L issued, ticked on the voyage manifest, Mark as done]
+    I --> J[E-manifest filing card per voyage: deadline = ETA - 48h]
+    J --> K[Record filing: method CUSCAR / XML / direct entry, reference, status]
+    K --> L{Accepted?}
+    L -- Rejected --> M[Amend and refile; alert stays open]
+    L -- Accepted --> N[Arrival: D/O & release]
+    N --> O{Invoices paid, OBL surrendered, manifest line accepted?}
+    O -- No --> P[D/O blocked]
+    O -- Yes --> Q[D/O issued, customs release, gate-out]
 ```
 
-## 4. Step-by-Step Execution
-1. **Detection (`AcidView.tsx:58`):** `missingEgyptBls` scans `db.bls` for `pod` starting with `EG` lacking a matching `AcidRecord`.
-2. **Registration (`AcidView:handleSubmit`):** Validates `/^\d{19}$/` and uniqueness, stores `AcidRecord` with initial `hist` entry, and copies `acid_no`, `importer_tax`, `exporter_vat`, `exporter_cc` onto the linked `BillOfLading`.
-3. **Deadline Monitoring (`calculateAcidDeadline`):**
-   - Deep-sea (`vtype === 'other'`): deadline = `ETA - 72 hours`.
-   - Short-sea (`vtype === 'short'`): deadline = `ETA - 48 hours`.
-   - Displays `Manifest overdue by ...` (red), `Manifest due in ...` `< 24h` (amber), or `>= 24h` (emerald). Alert clears once status is `manifest_submitted`, `accepted`, or `cleared`.
-4. **Status & Verification Actions:**
-   - **Verified on Nafeza Today:** Stamps `verified_on` and upgrades `requested`/`issued` to `verified`.
-   - **Advance to Next Step:** Steps through `requested -> issued -> verified -> on_bl -> manifest_submitted -> accepted -> cleared`.
-   - **Correction Needed:** Sets status to `correction` and appends to `hist`.
-5. **Manifest Generation (`ManifestView.tsx`):** Once the B/L is `issued` or `released`, `ManifestView` groups it by `Vessel / Voyage No.` and exports printable Sea Cargo Manifest, IMDG Dangerous Goods Manifest, or clipboard JSON (`acid_no` included).
+## 4. Detailed Steps & System Responses
+1. **Detection:** the Services & alerts tab and the Operations dashboard *Nafeza alerts* tile count missing ACIDs, blocked loads, manifests due / overdue, rejected manifests, expiring ACIDs (validity 3 months if unused) and open amendments. The sidebar badge shows unloaded Egypt-bound B/Ls failing the gate.
+2. **ACID register:** create / edit syncs ACI fields to the B/L; a details sheet prints.
+3. **B/L form:** section 6 (Nafeza ACID) validates the same formats and warns when they are missing for an Egyptian POD (FEAT-04).
+4. **Manifest:** only the B/Ls ticked on the voyage manifest (`db.voy[k].bl_ids`) are on the e-manifest card.
+5. **Amendments:** requests per B/L; changes of consignee, ACI data or destination after loading are warned.
 
-## 5. Integrations & Limitations
-- **External Nafeza Portal:** `AcidView` provides a direct link to `https://www.nafeza.gov.eg/en`; there is no automated API sync with Nafeza.
-- **Details Sheet:** Clicking **Print Details Sheet** currently triggers a toast message rather than opening `PrintModal`.
+## 5. Integrations
+- None live. Nafeza, ECA and CargoX are not called; staff record what those portals show. A link to the Nafeza portal is provided.
+
+## 6. Error & Recovery Scenarios
+- **Invalid ACID / tax ID / exporter ID:** format error with the rule from `src/utils/nafeza.ts`.
+- **Manifest overdue:** alert remains until a filing is recorded; penalties apply outside the system.
