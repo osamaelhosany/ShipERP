@@ -2,7 +2,7 @@
 
 ## 1. Visual System & Two-Theme Architecture
 
-ShipERP uses CSS custom properties defined in [`src/index.css`](../src/index.css) paired with Tailwind CSS v4 (`@import "tailwindcss";`). The application supports **two maritime themes**, toggled via the Header dropdown (`Header.tsx`), Login screen (`LoginScreen.tsx`), or Appearance settings (`AdminViews.tsx` -> `AppearanceView`):
+ShipERP uses CSS custom properties defined in [`src/index.css`](../src/index.css) paired with Tailwind CSS v4 (`@import "tailwindcss";`). The application supports **two maritime themes**, chosen on the Appearance screen (`AdminViews.tsx` -> `AppearanceView`). The header and the login screen no longer have a theme selector.
 
 | Token | Ocean Light (`ocean`, default) | Harbor Dark (`harbor`) | Semantic Role |
 |---|---|---|---|
@@ -22,6 +22,10 @@ ShipERP uses CSS custom properties defined in [`src/index.css`](../src/index.css
 
 Theme selection writes `localStorage['shiperp.theme']` (`'ocean'` or `'harbor'`) and sets `document.documentElement.setAttribute('data-theme', theme)`.
 
+### Chart colours (`--viz-*`)
+
+The department dashboards (`DashCharts` in `src/components/`) draw only with the `--viz-*` tokens in `src/index.css`, defined for both themes: `--viz-1`…`--viz-4` for categorical series (blue, orange, green, amber), `--viz-o1`…`--viz-o5` for an ordered blue ramp (aging buckets), `--viz-grid` and `--viz-axis` for chart furniture, and `--viz-good` / status colours for good–bad meaning. Don't hard-code chart colours in views.
+
 ---
 
 ## 2. Typography
@@ -29,7 +33,7 @@ Theme selection writes `localStorage['shiperp.theme']` (`'ocean'` or `'harbor'`)
 `index.html` loads four Google Fonts (`IBM Plex Sans`, `Inter`, `Merriweather`, `Poppins`). The default body font in `src/index.css` is `system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`.
 
 `AppearanceView` (`src/views/AdminViews.tsx`) allows switching between 5 presets (`system`, `inter`, `poppins`, `ibm`, `merriweather`), storing the key in `localStorage['shiperp.font']` and mutating `document.body.style.fontFamily`.
-- **Known Limitation:** `src/App.tsx` restores `shiperp.theme` on mount, **but does not restore `shiperp.font` on reload**, so custom font selections reset to system sans after refreshing.
+- `src/App.tsx` restores both `shiperp.theme` and `shiperp.font` on mount (falling back to the first user's saved `prefs.font`).
 
 ---
 
@@ -40,33 +44,39 @@ Theme selection writes `localStorage['shiperp.theme']` (`'ocean'` or `'harbor'`)
 │ Sidebar (w-64 sticky on md+, full width stacked on <md)                 │
 │  • Brand Header (logo / Ship icon + brand.name + brand.tag)             │
 │  • Dashboard button                                                     │
-│  • Collapsible Departments (Operations, Accounting, Admin; shiperp.dopen)│
-│  • Live badge counts (Bookings requested, B/Ls !released, Invoices unpaid,│
-│    ACIDs requested/issued)                                              │
+│  • Collapsible groups (Operations, Accounting, Admin; shiperp.dopen),   │
+│    Accounting split into sections (GL, Clients, Vendors, Custodies,     │
+│    Treasury, Banks, Settings & reports). Items the user's department    │
+│    can't open are hidden (roles.ts canSeeView).                         │
+│  • Live badge counts (Bookings requested, B/Ls !released, Invoices      │
+│    unpaid, ACIDs requested/issued)                                      │
 ├─────────────────────────────────────────────────────────────────────────┤
 │ Main Viewport (flex-1 min-w-0 p-4 md:p-6 overflow-y-auto max-h-screen)  │
-│  ├── Header (rounded-2xl card: View title, Branch selector, Theme, User,│
-│  │           Role pill, Sign out)                                       │
-│  └── Active View (1 of 26 ViewKey components)                           │
+│  ├── Header (rounded-2xl card: View title, User, Role pill, Sign out)    │
+│  └── Active View (1 of 41 ViewKey screens; App falls back to the        │
+│      dashboard if the user's department can't open the key)            │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
 - **Modals & Feedback:**
   - `PrintModal.tsx`: Fixed full-screen backdrop (`z-50`, `max-w-5xl`, `max-h-[92vh]`) with Print/Save PDF and Close buttons (`.noprint`).
-  - Toast banner (`App.tsx:241`): `<div id="toast" ...>{toastMessage}</div>` auto-clears after `3200ms`.
+  - Toast banner in `App.tsx` (Tailwind, fixed position) auto-clears after `3200ms`.
+  - Entry forms such as the B/L form, receipts and custodies open as large modals with numbered sections; lookups use `QuickSelect`, which offers "+ Add new" to create a master-data item without leaving the form.
 
 ---
 
-## 4. Styling Architecture & Remaining Legacy Views
+## 4. Styling Architecture
 
-`AccountingView.tsx`, `EntityViews.tsx`, `FinanceExtraViews.tsx`, `ShippingInstructionView.tsx`, `BillsView.tsx`, and `FinancialReportsView.tsx` have been migrated to full Tailwind CSS utility classes using the `--bg`, `--sf`, `--ink`, `--mut`, `--ln`, `--ac`, `--ac2`, `--ok`, and `--rd` theme variables.
+All views use Tailwind CSS v4 utilities with the theme variables (`--bg`, `--sf`, `--ink`, `--mut`, `--ln`, `--ac`, `--ac2`, `--ok`, `--rd`, `--viz-*`). The legacy prototype classes (`.card`, `.b`, `.tw`, `.tag`, `.t-ok`, `.t-w`, `.t-r`, `#toast`) that used to leave `OperationsViews.tsx` and `AdminViews.tsx` unstyled have been migrated.
 
-Two remaining legacy view modules (`OperationsViews.tsx` and `AdminViews.tsx`) plus the `#toast` banner in `src/App.tsx` still reference legacy prototype classes (`.card`, `.b`, `.tw`, `.tag`, `.t-ok`, `.t-w`, `.t-r`, and `#toast`) from `/public/assets/aistudio/ShipERP_4_66db9365.html` that are not defined in `src/index.css`. Migrating `OperationsViews.tsx`, `AdminViews.tsx`, and `#toast` to Tailwind utilities will eliminate the remaining unstyled legacy surfaces.
+The interface is **English only**. Arabic text typed by users (names, addresses) is stored and printed as entered; CSV exports carry a UTF-8 BOM so Excel shows it correctly.
 
 ---
 
 ## 5. Print Stylesheet & Document Rendering (`src/index.css`)
 
+- Booking confirmation, B/L and manifest print in layout A, B or C, chosen in Admin › Appearance (`PrintLayoutDocs.tsx`). All prints are English only.
+- Invoices, receipt vouchers, debit/credit notes and cheque vouchers print on an A4 sheet (`A4Sheet.tsx`; finance documents in `FinanceDocs.tsx`) with amount in words (`words.ts`) and signature blocks.
 - Printable documents (`BillOfLadingDoc`, `InvoiceDoc`, `BookingConfirmationDoc`, `VgmCertificateDoc`, `ManifestDoc`, `StatementDoc`, Vendor Bill slip, Tax & Financial Reports) share `.bl*` classes in `src/index.css`:
   - Always forced to high-contrast black-on-white (`background: #ffffff !important; color: #000000 !important`) regardless of Harbor Dark mode.
   - Classic maritime typography (`Georgia, serif` body with uppercase `system-ui` box labels `.bl small`).
@@ -76,52 +86,51 @@ Two remaining legacy view modules (`OperationsViews.tsx` and `AdminViews.tsx`) p
 
 ---
 
-## 6. Screen Inventory (33 Screens & Modals)
+## 6. Screen Inventory (41 screens plus modals)
 
-| # | Screen / Modal | Component / ViewKey | Access / Scope | Primary UI Purpose |
+Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fin** = finance users, **HR** = HR users; admin sees everything, and a `viewer` sees every screen except HR and admin screens, read-only. "Write" lists who can change data on screens that have a write guard.
+
+| Group | Sidebar label | ViewKey | Who can open | Purpose |
 |---|---|---|---|---|
-| 1 | Login & Password Reset | `LoginScreen.tsx` | Unauthenticated | Email/password auth, first-login reset, pre-login theme toggle |
-| 2 | Print Preview Modal | `PrintModal.tsx` | Global modal | Preview & print B/L, Invoice, Bill, Booking Advice, VGM Cert, Manifest, Statement, Reports |
-| 3 | Client VGM Data Modal | `BookingsView.tsx` | `ops`, `admin` | Collect SOLAS VGM weighing method, container weights/seals & signatory post-submission |
-| 4 | Operations Control Center | `DashboardView` (`dashboard`) | All | Branch KPIs, pending alerts, quick navigation |
-| 5 | Shipping Instructions & Declarations | `ShippingInstructionView` (`shipping_inst`) | All (write: `admin`, `ops`) | Pre-booking SI/Declaration form, `.docx` export, saved drafts, transfer to Bookings |
-| 6 | Bookings Workspace | `BookingsView` (`bookings`) | All (write: `admin`, `ops`) | Liner/charter CRUD, `.docx` SI upload/auto-fill, Submit vs Submit & Approve, VGM trigger |
-| 7 | Bills of Lading & Release | `BlsView` (`bls`) | All (write: `admin`, `ops`) | B/L lifecycle (`draft` -> `approved` -> `issued` -> `released`), copies |
-| 8 | Sea Cargo & DG Manifest | `ManifestView` (`manifest`) | All | Voyage grouping, editable voyage metadata, cargo & DG manifests |
-| 9 | Nafeza ACID Tracking | `AcidView` (`acid`) | All (write: `admin`, `ops`) | 19-digit ACID validation, 48h/72h deadline alerts, 8-stage pipeline |
-| 10 | UCR Tracking | `UcrView` (`ucr`) | All | Filter active/closed WCO UCR records and toggle status |
-| 11 | Operational References | `ReferencesView` (`refs`) | All | Create/list `REF-...` shipment files & link to profitability |
-| 12 | Container Storage & Yard | `StorageView` (`storage`) | All | Record gate-in/out/vessel/repair moves & view history |
-| 13 | Amend & Cancel Fees | `FeesView` (`fees`) | All | Log operational fees & cancel bookings (purging unpaid invoices) |
-| 14 | 1. Vendors Management | `VendorsView` (`vendors`) | All (write: `admin`, `finance`, `ops`) | Vendors List, Create/Edit/Delete Vendor, Vendors Spend & Payables Reports |
-| 15 | 2. Clients & Agents | `ClientsView` (`clients`) | All (write: `admin`, `finance`, `ops`) | Clients & Agents List, Create/Edit/Delete, Clients/Agents Reports & Statement |
-| 16 | 3. Chart of Accounts | `AccountingView` (`accounting`) | All (write: `admin`, `finance`) | COA CRUD + 6 Account Types, Daily Journal, Bank & Boxes Reconciliation, Aging |
-| 17 | 4. Invoices & Receivables | `InvoicesView` (`invoices`) | All (write: `admin`, `finance`) | Create itemized VAT invoices with dated FX rate, settle payments, print invoices |
-| 18 | 5. Vendor Bills & Payables | `BillsView` (`bills`) | All (write: `admin`, `finance`) | Create/edit/delete Vendor Bills, Pay Bill modal (`PV-*`), Direct Costs tab |
-| 19 | 6. Currencies & FX Rates | `RatesView` (`rates`) | All (write: `admin`, `finance`) | Currencies List + Date-by-Date Exchange Rate history + Dated FX Calculator |
-| 20 | 7. Taxes Reports | `TaxesReportView` (`taxreports`) | All | Output VAT, creditable Input VAT, Net VAT Payable/Credit, Corp Tax summary |
-| 21 | 8. Financial Reports | `FinancialReportsView` (`finreports`) | All | Income Statement (P&L), Balance Sheet, Trial Balance, Reference Profitability |
-| 22 | Invoice Layout Customizer | `InvLayoutView` (`invlayout`) | All | Edit tax invoice branding, accent colors, stamps, paper size |
-| 23 | Client Statements (Route) | `StatementsView` (`stmt`) | All | Standalone customer aging & ledger balance preview/print |
-| 24 | Agent Statements (Route) | `StatementsView` (`agstmt`) | All | Standalone agent-scoped aging & ledger statement preview/print |
-| 25 | Direct Operational Costs (Route) | `CostsView` (`costs`) | All | Standalone vendor cost entry & consolidated EGP list |
-| 26 | Reference Profitability (Route) | `RefReportView` (`refreport`) | All | Standalone multi-currency EGP net profit matrix per reference file |
-| 27 | HR Roster & KPI Bonuses | `HrView` (`hr`) | `admin`, `hr` | Employee onboarding, doc expiry alerts (`<=30d`), KPI display |
-| 28 | Master Data Catalogs | `MastersView` (`masters`) | All | Tabbed read-only reference lists for Ports, Vessels, IMDG classes |
-| 29 | Appearance & Themes | `AppearanceView` (`appearance`) | All | Switch Ocean Light / Harbor Dark & interface typography font |
-| 30 | Company Profile | `CompanyView` (`company`) | `admin` | Edit legal carrier name, address, phone, email, tax number |
-| 31 | Branches Management | `BranchesView` (`branches`) | `admin` | Add & list operational branches with UN/LOCODE |
-| 32 | Users & RBAC | `UsersView` (`users`) | `admin` | Create users, assign roles, reset passwords to `Admin@123` |
-| 33 | Immutable Audit Log | `AuditView` (`audit`) | `admin` | View latest 200 chronological system/user audit events |
+| — | Login | `LoginScreen.tsx` | Everyone | Email/password sign-in and forced first-login password change |
+| — | Dashboard | `dashboard` | All | Department tabs (Operations, Finance, HR) with KPIs, deadline lists and charts; last tab kept in `shiperp.dashtab` |
+| Operations | Shipping instructions | `shipping_inst` | Ops | SI / shipping declaration form, `.docx` and fillable PDF export/import, Containers & VGM window, transfer to booking |
+| Operations | Bookings | `bookings` | Ops | Liner and charter bookings, approval, credit check, VGM |
+| Operations | Bills of lading | `bls` | Ops | 7-section B/L form with container lines, draft → approved → issued → released, release gate on paid invoice |
+| Operations | Manifest | `manifest` | Ops | Voyage grouping, cargo and DG manifest, Nafeza filing status |
+| Operations | Manifest reports | `manifestreports` | Ops | Manifest summaries by voyage, port and status |
+| Operations | NAFEZA ACID | `acid` | Ops | 19-digit ACID, CargoX documents, deadline alerts, delivery-order steps |
+| Operations | UCR tracking | `ucr` | Ops | WCO UCR records (no write guard) |
+| Operations | References | `refs` | Ops | Shipment files linking bookings, B/Ls, invoices and costs (no write guard) |
+| Operations | Container storage | `storage` | Ops | Gate-in/out, vessel and repair moves per container (ISO 6346) |
+| Operations | Amend & cancel fees | `fees` | Ops (approve: admin) | Amendment and cancellation fees by manifest timing |
+| Accounting › GL | Chart of accounts | `accounting` | Fin | Account tree, journals, manual JV, reversals, trial balance |
+| Accounting › Clients | Clients & agents | `clients` | Fin | Client and agent directory, credit terms |
+| Accounting › Clients | Invoices | `invoices` | Fin | VAT invoices with dated FX, posted to the ledger |
+| Accounting › Clients | Receipts, debit & credit notes | `receipts` | Fin | Receipts allocated to invoices, debit and credit notes |
+| Accounting › Clients | Client statements / Agent statements | `stmt` / `agstmt` | Fin | Ledger-based statements with aging |
+| Accounting › Clients | Client & agent reports | `arreports` | Fin | Balances and aging buckets |
+| Accounting › Vendors | Vendors / Bills & payments / Vendor reports | `vendors` / `bills` / `apreports` | Fin | Vendor directory, bills, payments, AP balances |
+| Accounting › Custodies | Employee custodies | `custody` | Fin | Cash advances, expense settlement, returns |
+| Accounting › Treasury | Treasury general ledger | `treasury` | Fin | Cash-box day book per currency |
+| Accounting › Banks | Banks / Bank reconciliation / Cheques / Deposits & withdrawals / Bank statements | `banks` / `bankrec` / `cheques` / `banktx` / `bankstmt` | Fin | Bank accounts, reconciliation lock, cheque books and life cycle, charges and transfers, statements |
+| Accounting › Settings & reports | Currencies & FX rates / Tax rates / Tax reports / Financial reports / Invoice layout | `rates` / `taxrates` / `taxreports` / `finreports` / `invlayout` | Fin | Dated FX, dated tax rates, VAT report, P&L / balance sheet / trial balance, invoice design |
+| (route only) | Direct costs / Reference profitability | `costs` / `refreport` | Fin | Cost entry per reference (no write guard) and profit per reference |
+| Admin | HR, KPIs & commissions | `hr` | HR (pay commission: admin) | Employees, documents, KPI scorecards, commissions |
+| Admin | All categories | `masters` | Ops, Fin | Every master-data list (ports, vessels, container types, IMDG, departments, …) |
+| Admin | Appearance | `appearance` | All | Theme and font |
+| Admin | Company profile / Branches / Users / Audit log | `company` / `branches` / `users` / `audit` | Admin only | Company data, branches, users and roles, last 200 audit events |
+
+Modals: print preview (`PrintModal.tsx`), Containers & VGM window, B/L form, receipt / note / custody / cheque entry forms.
 
 ---
 
 ## 7. Responsive & Accessibility Notes
 
 - **Responsive Breakpoints:** Desktop uses side-by-side layout (`md:flex-row`, sticky `w-64` sidebar); narrow screens (`<md`) stack the sidebar vertically above `main` (`flex-col`). Forms rely on `grid-cols-1 sm:grid-cols-*` or `md:grid-cols-*`.
-- **Accessibility Gaps:** Several icon-only action buttons (e.g., modal close `<button>` in `PrintModal.tsx:37`, reconciliation checkbox buttons in `AccountingView.tsx`) lack `aria-label` attributes, and native `window.alert`/`window.confirm` dialogs are used in four operational/finance views instead of accessible inline modals.
+- **Accessibility Gaps:** Several icon-only action buttons (e.g., modal close `<button>` in `PrintModal.tsx:37`, reconciliation checkbox buttons in `AccountingView.tsx`) lack `aria-label` attributes, and 31 native `window.alert`/`window.confirm` calls remain in seven views (finance extras, invoices, B/Ls, bills, bookings, ACID, fees) instead of accessible inline messages.
 
-## Dates
+## 8. Dates
 
 Every date a user sees, types, prints or exports is `dd/mm/yyyy`, with no time.
 

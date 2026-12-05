@@ -30,4 +30,13 @@
 
 ## Developer Notes
 - **Audit Retention Limit:** `logAudit` truncates `db.audit` at 200 entries (`db.ts:140-142`) to prevent `localStorage` quota exhaustion.
-- **Missing User Controls:** `UsersView` does not currently allow toggling `user.active` (disable/enable user), editing a user's `role`, or restricting `user.branches` to a subset of branches.
+- **Still missing:** restricting `user.branches` to a subset of branches (new users get every branch).
+
+## Department access (December 2026)
+- **Role editing:** the role can be changed inline in the users table. The last active system admin cannot be demoted or disabled; you cannot disable your own account. Audit action `users.updated`.
+- **Enable / disable:** a disabled user cannot sign in.
+- **Role labels** (`ROLE_OPTIONS` in `src/utils/roles.ts`): System admin (all departments), Operations, Accounting & finance, HR & personnel, Viewer (read-only).
+- **Screen access** (`canSeeView`): `admin` sees everything; `ops` sees Operations screens plus All categories; `finance` sees Accounting screens plus All categories; `hr` sees HR only; `viewer` sees every working screen except HR and the admin screens. Dashboard and Appearance are open to all. Company profile, Branches, Users and Audit log are admin only.
+- `App.tsx` sends a user who lands on a screen outside their department back to the dashboard, so access is enforced on routing as well as in the sidebar (the earlier “direct URL access” gap is closed).
+- **Demo sign-ins:** `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123` are seeded once (`DEMO_USERS`, `seedDemoUsers`) and listed on the login screen. Disable or delete them before real use.
+- **Reset password** still sets the password to `Admin@123` for any user (with `must_change`). A random one-time password would be safer.

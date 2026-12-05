@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **Costs** (`currentView === 'costs'`).
+- **Accessibility:** Accounting → **Bills & payments** → tab **Direct costs** (the standalone `costs` route still exists but is not in the sidebar).
 - **Available Actions:**
   - Record direct cost with `Vendor / Supplier` (`required`), `Cost Category`, `Amount` (`min="0.01"`, `required`), `Currency` (`USD`, `EGP`, `EUR`), `Reference No. (Optional)`, and `Description / Memo`.
   - View consolidated EGP total and branch-filtered direct cost table.
@@ -27,3 +27,4 @@
 ## Developer Notes
 - **Reference Matching Quirk:** `CostsView` offers a free-text `Reference No.` input (`placeholder="REF-..."`) and saves it into `cost.ref_id`. `RefReportView` matches `c.ref_id === ref.no` or `bkIds.includes(c.booking_id || '')`, while `CostsView` does not expose a `booking_id` selector or a `<select>` of existing `db.refs`.
 - **RBAC:** No `canWrite` check is applied; `viewer` users see the creation form.
+- Direct costs are **not posted to the ledger**; they feed the reference profit report and the income statement only. For anything paid, use a vendor bill (FEAT-27) or a treasury day book row (FEAT-31) so cash and payables stay right.

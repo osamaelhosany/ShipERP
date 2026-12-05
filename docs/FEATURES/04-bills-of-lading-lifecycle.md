@@ -1,47 +1,42 @@
-# FEAT-04: Bills of Lading & Cargo Release Lifecycle
+# FEAT-04: Bills of Lading — Form, Lifecycle & Cargo Release
 
 ## Feature Information
-- **Feature Name:** Bills of Lading & Cargo Release Lifecycle
+- **Feature Name:** Bills of Lading & Cargo Release
 - **Feature ID:** `FEAT-04`
-- **Description:** Creation, editing, and strict 3-step maritime chain-of-custody workflow (`draft` -> `approved` -> `issued` -> `released`) for Bills of Lading and Sea Waybills, including payment-gated cargo release, non-negotiable copy issuance, and 2-page printable maritime B/L rendering.
-- **Business Purpose:** Control title and custody transfer of ocean cargo, ensure client sign-off on draft particulars before official issuance, and prevent cargo release when freight remains unpaid.
-- **Target User / Actor:** Operations (`ops`) and System Admin (`admin`) for write & workflow actions; all roles read-only.
+- **Description:** Sectioned B/L form with multi-line party blocks, full routing, cargo and dangerous-goods particulars, container lines with ISO 6346 checks and automatic totals, Egyptian Nafeza ACID data, and issue / clause details; followed by the `draft → approved → issued → released` lifecycle with a freight-payment gate, non-negotiable copies and selectable print layouts.
+- **Business Purpose:** Produce a B/L whose particulars match the booking, the shipping instruction and the container / VGM list, get the client's approval of the draft, issue the right release type (original, telex release, sea waybill), and stop cargo release while freight is unpaid.
+- **Target User / Actor:** `ops` and `admin` write; `finance` cannot open the screen; `viewer` read-only.
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Operations** -> **Bills of lading** (`currentView === 'bls'`).
-- **3-Step Lifecycle Journey:**
-  1. **Step 1 — Draft / Proforma (`status: 'draft'`):** B/L is auto-created upon liner booking confirmation or manually via the form. User selects `Draft BL` or `Proforma BL`, and clicks **Client confirmed** -> transitions to `approved`.
-  2. **Step 2 — Issuance (`status: 'approved'`):** User selects issuance type (`Original (3/3)`, `Telex Release`, or `Sea Waybill`) and clicks **Issue B/L** -> transitions to `issued` (making the B/L eligible for `ManifestView`).
-  3. **Step 3 — Cargo Release (`status: 'issued'`):**
-     - If linked booking invoice is `paid` (or no linked invoice exists), button shows **Surrender and Release** / **Execute Telex Release** / **Release Cargo** -> transitions to `released`.
-     - If linked booking invoice is `unpaid`, UI displays **Hold: Freight Unpaid** and `handleReleaseCargo` alerts and blocks transition.
-- **Additional Actions:**
-  - **Print Draft / Proforma / B/L:** Opens `BillOfLadingDoc` in `PrintModal`.
-  - **Copy (N):** Issues an incremented non-negotiable copy (`copies[]`), logs audit, and opens watermarked copy print preview.
-  - **Reprint Copy:** Reprints the latest copy number without incrementing.
-  - **Amend fee:** Navigates to `FeesView`.
-  - **Edit / 2-Step Armed Delete:** Clicking trash arms deletion for 3 seconds (`Confirm?`); second click deletes B/L.
-- **Input Fields & Validation:**
-  - Required: `Shipper *`, `Consignee *`, `Voyage No. *`, `Cargo Description *`, `Gross Weight (KG) *`, `Net Weight (KG) *`, `Volume (CBM) *`.
-  - Optional: `Branch`, `Notify Party`, `POL`, `POD`, `Vessel`, `Container No.` (auto-uppercased), `Seal No.`, `Egyptian ACID No.` (`maxLength={19}`).
-  - Validation: `parseFloat(netWeight) > parseFloat(grossWeight)` triggers an `alert` and aborts submission.
+- **Accessibility:** Sidebar → **Operations** → **Bills of lading** (`currentView === 'bls'`). A draft B/L is created automatically when a liner booking is confirmed (FEAT-03).
+- **Form (`BlForm`), seven numbered sections:**
+  1. **Booking and B/L details:** link to a booking with **Pull from booking** (parties, routing, cargo), from the linked **SI**, and **Reload containers** from the booking's Containers & VGM list; branch; B/L category `master` / `house` (house requires the master B/L no.); release type (original, telex release, sea waybill); number of originals; freight terms and payable at; service / movement (e.g. FCL/FCL); export references and forwarding agent reference.
+  2. **Parties:** shipper, consignee (with a **TO ORDER** shortcut for a negotiable B/L), notify, also notify, delivery agent. Each is a multi-line upper-case block (name, address, city / country, tax ID / contact) that can be filled from Customers or Agents.
+  3. **Routing and vessel:** pre-carriage by, place of receipt, POL, point and country of origin, ocean vessel, voyage, POD, onward inland routing, place of delivery, final destination.
+  4. **Cargo:** marks and numbers, resizable description of goods, HS code, declared value (ad valorem); dangerous goods (UN no., proper shipping name, IMDG class, packing group, flash point, marine pollutant).
+  5. **Containers:** one line per container (`BlContainerLine`): number, type, seal(s), packages and kind, gross, net, CBM, tare and VGM. Checks: ISO 6346 check digit, duplicate numbers, net above gross. Totals feed gross / net / CBM / packages automatically.
+  6. **Customs: Egypt (Nafeza ACID):** ACID (19 digits), importer tax number and foreign exporter ID, mandatory when the POD is in Egypt.
+  7. **Issue, on board and clauses:** place and date of issue, shipped-on-board date, clauses / remarks (e.g. `FREIGHT PREPAID`, `CLEAN ON BOARD`).
+- **Validation:** shipper, consignee, description and voyage required; net ≤ gross; valid ACID and importer tax format; master B/L no. for a house B/L; UN no. and IMDG class when DG = yes; container line errors. Warnings (not blocking): Egyptian POD without ACID or importer tax, exporter ID format, FCL without container numbers.
+- **Lifecycle (`BlsView`):**
+  1. **Draft / Proforma:** choose *Draft* or *Proforma* and click **Client confirmed** → `approved`. The confirming party is taken from the booking customer (else shipper, else consignee).
+  2. **Issue B/L:** pick Original, Telex release or Sea waybill → `issued` (originals default to 3 for an original, 0 otherwise; issue date set if empty). Issued B/Ls can be picked for the voyage manifest (FEAT-05).
+  3. **Release cargo:** blocked with *Hold: Freight unpaid* while the booking's invoice is unpaid; otherwise → `released`.
+- **Other actions:** print (layout A / B / C chosen in Admin › Appearance), **Copy (N)** non-negotiable copy with counter, reprint copy, **Amend fee** (opens FEAT-10 pre-filled with this B/L), edit, two-click delete.
 
 ## Technical Implementation
-- **Source Files:** `src/views/BlsView.tsx`, `src/components/documents/MaritimeDocuments.tsx` (`BillOfLadingDoc`), `src/services/db.ts`.
+- **Source Files:** `src/components/BlForm.tsx`, `src/views/BlsView.tsx`, `src/utils/blLines.ts`, `src/utils/iso6346.ts`, `src/utils/nafeza.ts` (ACID / tax ID checks), `src/components/documents/PrintLayoutDocs.tsx`, `src/components/documents/printLayouts.ts`, `src/utils/printData.ts`.
 - **Key Functions:**
-  - `handleFormSubmit` (`BlsView.tsx:141`): Creates (`seq(newDb, 'BL', bCode)`) or updates `BillOfLading`, validating net vs gross weight. Logs `bl.created` / `bl.edited`.
-  - `handleClientConfirm` (`BlsView.tsx:247`): Sets `status = 'approved'`, `doc_kind`, `confirmed_by`, `confirmed_on`. Logs `bl.client_confirmed`.
-  - `handleIssueBl` (`BlsView.tsx:266`): Sets `status = 'issued'`, `bl_type`. Logs `bl.issued`.
-  - `handleReleaseCargo` (`BlsView.tsx:278`): Checks `db.invoices.find(i => i.booking_id === bl.booking_id)`; blocks if `inv.status !== 'paid'`. Otherwise sets `status = 'released'`. Logs `bl.released`.
-  - `handleIssueCopy` (`BlsView.tsx:295`): Appends `{ no, at, by }` to `target.copies` and triggers `onPrintBl(target, 'copy', copyNo)`.
-  - `handleDeleteBl` (`BlsView.tsx:313`): 3-second double-click confirmation before filtering `db.bls`.
+  - `blLines.ts`: `blLinesOf`, `emptyBlLine`, `linesFromBooking`, `validateBlLines`, `blTotals`, `legacyFromLines` (keeps the old single `container_no` / `seal_no` / weights in sync), `migrateBlLines` (single-container B/Ls become one line on load), `partyBlock`, `originalsText`, `splitPackages`.
+  - `BlsView.tsx`: `handleFormSubmit` (number `BL-{BRANCH}-{YYYY}-{SEQ}`), `handleClientConfirm`, `handleIssueBl`, `handleReleaseCargo`, `handleIssueCopy`, `handleDeleteBl`.
+- **Audit:** `bl.created`, `bl.edited`, `bl.client_confirmed`, `bl.issued`, `bl.released`, `bl.copy_issued`, `bl.deleted`.
+- **Printing:** the layouts read the B/L's container lines first (VGM / tare from the booking), keep line breaks in the description, and print clauses, delivery agent and final destination. Print layouts are English only; data typed in Arabic prints as entered.
 
 ## Feature Dependencies
-- Linked to `Booking` via `booking_id` and `Invoice` via `booking_id` (payment hold check).
-- Linked to `AcidRecord` (`acids` passed to `BillOfLadingDoc` to enrich ACID, importer tax, exporter VAT/CC).
-- Linked to `UcrItem` (`ucr_id` resolved in `App.handlePrintBl`).
+- FEAT-03 (booking, Containers & VGM), FEAT-26 (SI), FEAT-06 (ACID), FEAT-05 (manifest), FEAT-10 (fees), FEAT-21 (customers, agents, ports, vessels, container types, DG list).
 
 ## Developer Notes
-- **Manual B/L Form Fields vs Model:** `BillOfLading` in `src/types/erp.ts` defines 50+ fields (`tare_weight`, `packages`, `hs_code`, `dg`, `psn`, `imo_class`, `un_no`, `packing_group`, etc.) that are editable when editing an existing record or created from bookings, though the manual form UI only exposes a subset of inputs (DG fields and tare/packages/HS are not exposed as inputs on `BlsView` form, only preserved in state on edit).
-- **Freight Payment Check Scope:** `db.invoices.find((i) => i.booking_id === bl.booking_id)` checks only the *first* matching invoice by `booking_id`, and returns `isPaid = true` if no invoice is linked (e.g., manually created B/Ls).
+- **Release gate scope:** `handleReleaseCargo` checks only the *first* invoice with the same `booking_id`, ignores debit notes and local charges, and passes when no invoice exists (manual B/Ls). A stricter gate would use the open balance of all of the booking's receivables (`invoiceOpen`) and, for originals, record surrender of the full set.
+- Release uses `window.alert` for the hold message.
+- **Domain gaps:** no electronic B/L (DCSA eBL / platform) export, no B/L amendment history after issue (amendments are charged in FEAT-10 but the changed fields are not versioned), and no delivery order (D/O) document from this screen (D/O tracking lives in NAFEZA ACID, FEAT-06).

@@ -1,59 +1,66 @@
-# WF-04: Tax Invoicing, Payment Settlement & Bank Reconciliation
+# WF-04: Invoicing, Collection (Receipts & Cheques) and Bank Reconciliation
 
 ## 1. Business Purpose
-Issue VAT-compliant multi-currency commercial invoices valued using date-by-date FX rates, review client and agent statements, post treasury cash/bank journal vouchers, and reconcile Bank & Boxes book balances against bank statements.
+Bill clients and agents at the right exchange rate and VAT, collect by transfer, cash or post-dated cheque, keep receivables and FX differences correct in the ledger, and reconcile the bank account to the statement at month end.
 
 ## 2. Starting Point
-Finance user (`finance` or `admin`) opens **Accounting -> 4. Create & list invoices** (`InvoicesView.tsx`), **2. Clients & agents** (`ClientsView`), or **3. Chart of accounts** (`AccountingView.tsx`).
+A `finance` or `admin` user. Screens: **Accounting → Currencies & FX rates**, **Invoices**, **Receipts, debit & credit notes**, **Cheques**, **Bank reconciliation**, **Client & agent reports**.
 
 ## 3. Sequence Diagram
 
 ```mermaid
 sequenceDiagram
-    actor Fin as Finance User
-    participant FX as RatesView
-    participant INV as InvoicesView
-    participant CLI as ClientsView / StatementsView
-    participant ACC as AccountingView
-    participant DB as services/db.ts
+    actor Fin as Finance (finance/admin)
+    participant FX as Currencies & FX rates
+    participant INV as Invoices
+    participant RCP as Receipts / notes
+    participant CHQ as Cheques
+    participant REC as Bank reconciliation
+    participant RPT as Client & agent reports
+    participant GL as Ledger
 
-    opt Update Daily FX Rate
-        Fin->>FX: Log rate for date in Exchange Rates (Date by Date)
-        FX->>DB: Upsert ExchangeRateHistoryEntry + update spot db.rates
+    Fin->>FX: Record the day's rate (e.g. CBE closing)
+    Fin->>INV: Customer / agent, date, currency, service-item lines, VAT (rate in force)
+    INV->>GL: syncInvoices: Dr 1310 or 1320 / Cr revenue / Cr 2210 VAT output
+
+    alt Transfer or cash
+        Fin->>RCP: Receipt: party, bank / cash box, amount, allocate to invoice
+        RCP->>GL: Dr bank / Cr receivables at invoice rate, FX diff to 4900
+    else Post-dated cheque
+        Fin->>CHQ: Cheque received (in hand), allocate to invoice
+        CHQ->>GL: Dr 1330 cheques under collection / Cr receivables
+        Fin->>CHQ: Collected into bank on due date
+        CHQ->>GL: Dr bank / Cr 1330
+        opt Cheque bounces
+            Fin->>CHQ: Bounce (reason)
+            CHQ->>GL: Receipt voided, invoice open again
+        end
+    end
+    INV->>INV: Status paid when fully allocated / credited
+
+    opt Adjustment
+        Fin->>RCP: Credit note against the invoice (<= open balance) or debit note
+        RCP->>GL: Reverse / repeat invoice pattern
     end
 
-    Fin->>INV: Pick Customer, set Invoice Date & Currency
-    INV->>INV: getRateOfForDate(currency, invDate, rates, rate_history)
-    Fin->>INV: Pick service_items, toggle VAT -> Issue Invoice
-    INV->>INV: calculateInvoiceTotals(lines, taxable, taxRate)
-    INV->>DB: Save Invoice (status: 'unpaid', created_at: invDate)
-    Fin->>INV: Click 'Record Payment'
-    INV->>DB: Invoice status='paid', paid_on=today
-
-    Fin->>CLI: Open Clients & Agents Reports -> Statement of Account -> Print
-    Note over INV,ACC: Note: Invoice payment does NOT auto-post a Journal Voucher (unlike Bill Pay)
-    Fin->>ACC: Daily Journal -> Post JV (in/out) to Bank & Boxes account
-    DB-->>ACC: Update Account Book Balance
-    Fin->>ACC: Bank & Boxes Reconciliation -> Enter Statement Date & Balance
-    Fin->>ACC: Check cleared transactions until Variance == 0.00
-    Fin->>ACC: Click 'Lock Reconciliation'
-    ACC->>DB: Save ReconciliationHistory + stamp rec/rec_on on txns
+    Fin->>REC: Account + statement date, tick cleared postings
+    Fin->>REC: Post bank charges / interest found on the statement
+    REC->>REC: Difference = statement balance - cleared balance
+    Fin->>REC: Lock when difference = 0
+    Fin->>RPT: Aging by due date, statement of account, print
 ```
 
 ## 4. Detailed Steps & System Responses
-1. **Date-Aware FX Setup (`RatesView` & `InvoicesView`):**
-   - Selecting `Invoice Date` or `Currency` triggers `getRateOfForDate` against `db.rate_history` and `db.rates`.
-   - Picking a predefined `service_item` converts its price from item currency to invoice currency and sets its `tx` (VAT) flag.
-   - `calculateInvoiceTotals` computes subtotal, VAT (only on lines with `tx === true` when `taxable === true`), and total.
-2. **Payment Settlement (`InvoicesView:handlePayInvoice`):** Sets `status = 'paid'` and `paid_on = YYYY-MM-DD`, updating client/agent statements (`StatementDoc` adds a Credit row) and unblocking B/L cargo release.
-3. **Clients & Agents Reports / Statement Review (`ClientsView` / `StatementsView`):** Consolidates EGP billing, collection, and agency commission across clients/agents, and prints `StatementDoc` grouped by currency with 4-bucket aging (`0-30`, `31-60`, `61-90`, `90+` days).
-4. **Chart of Accounts & Journal Voucher Posting (`AccountingView`):** Operators manage accounts across 6 standardized types (`accounts_payable`, `accounts_receivable`, `bank_boxes`, `expenses`, `fixed_assets`, `equities`) and record inflows (`in`) or outflows (`out`) with `JV-{BRANCH}-{YYYY}-{SEQ}` vouchers.
-5. **Bank & Boxes Reconciliation (`AccountingView:handleLockReconciliation`):**
-   - Computes `clearedBookBalance = opening + sum(cleared in) - sum(cleared out)`.
-   - Computes `difference = statementBalance - clearedBookBalance`.
-   - **Lock Reconciliation** remains disabled until `difference === 0`. Locking creates a `ReconciliationHistory` entry and locks checked transactions (`rec` populated) so they cannot be unchecked.
+1. **FX:** `getRateOfForDate` picks the rate for the invoice date (exact date, else the latest earlier rate). Every journal line stores its rate.
+2. **Invoice:** saved with `created_at` = invoice date; `syncInvoices` posts on save and re-posts on edit. Printing offers *Invoice* or *Statement* on A4.
+3. **Receipt:** `recordReceipt` books receivables off at the invoice rate, so a rate change between invoice and receipt goes to `4900 FX gains / losses`. Unallocated amounts stay as an advance on the party.
+4. **Cheques:** `receiveCheque` → `depositCheque` / `clearCheque` / `bounceCheque`. Cheques due within 7 days show on the Finance dashboard.
+5. **Reconciliation:** `reconPostings`, `toggleCleared`, `clearedBalance`, `lockReconciliation`, `undoReconciliation` over ledger lines (and legacy movements).
+6. **Reports:** balances, aging buckets `Not due`, `1-30`, `31-60`, `61-90`, `90+` by due date (invoice date + credit days), ledger statement per currency or in EGP.
 
 ## 5. Error & Recovery Scenarios
-- **Zero/Empty Invoice Line:** Form alerts `"Please add at least one line item with a price greater than zero."`.
-- **Non-Zero Reconciliation Variance:** Clicking lock when variance != 0 alerts with exact variance amount and refuses lock.
-- **Disconnection Note:** Marking an invoice `paid` in `InvoicesView` does not automatically create a `JournalTransaction` in `AccountingView`; finance must manually post the bank/cash inflow voucher when reconciling bank statements (in contrast to `BillsView`, where paying a Vendor Bill automatically posts a `PV-*` outflow voucher).
+- **Line without price:** the invoice is refused.
+- **Invoice with receipts:** cannot be deleted or reduced; issue a credit note.
+- **Legacy invoice (created before the ledger):** post it first from Client & agent reports (**Post them to the ledger**).
+- **Wrong receipt:** void it with a reason (reversal entry), then post the correct one.
+- **Reconciliation difference not zero:** lock is refused; look for unposted charges, interest or deposits in transit.

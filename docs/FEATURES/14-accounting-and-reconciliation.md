@@ -1,91 +1,71 @@
-# FEAT-14: Chart of Accounts, Journal & Bank Reconciliation
+# FEAT-14: Chart of Accounts, Journal Entries & Trial Balance (General Ledger)
 
 ## Feature Information
-- **Feature Name:** Chart of Accounts, Journal & Bank Reconciliation
+- **Feature Name:** General Ledger
 - **Feature ID:** `FEAT-14`
-- **Description:** Four-tab accounting suite providing full Chart of Accounts CRUD across 6 standardized account types (with inline type modification), Daily Journal Vouchers (`JV-*`), interactive Bank & Boxes Statement Reconciliation with locking, and an Accounts Receivable Aging summary.
-- **Business Purpose:** Maintain a structured general ledger chart of accounts, track cash/bank/custody and nominal inflows/outflows, verify book balances against external bank statements, and review unpaid client receivables.
-- **Target User / Actor:** Finance (`finance`) and System Admin (`admin`) for write actions; all other roles read-only.
-- **Implementation Status:** Implemented (Receivables Aging tab sums mixed currencies without EGP conversion and displays `$`).
+- **Description:** Hierarchical chart of accounts with 12 account types and system control accounts, a balanced multi-currency double-entry journal (functional currency EGP), manual journal vouchers with reversal, a trial balance, and the fixed-asset register (FEAT-33) as a tab.
+- **Business Purpose:** Every operational and financial document posts to one ledger, so balances, statements and financial reports come from the same books and every correction leaves an audit trail.
+- **Target User / Actor:** Finance and Admin write; `viewer` read-only.
+- **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **3. Chart of accounts** (`currentView === 'accounting'`).
-- **Tabs & Actions:**
-  1. **Chart of Accounts (`coa`):**
-     - Create, Edit, and Delete (2-click armed) accounts with `Account Code`, `Account Name *`, `Account Type *`, `Currency` (from `db.rates`), `Opening Balance`, and `Description / Notes`.
-     - Supported **Account Types** (`ACCOUNT_TYPE_OPTIONS`):
-       - `Accounts Payable` (`accounts_payable`)
-       - `Accounts Receivable` (`accounts_receivable`)
-       - `Bank and Boxes` (`bank_boxes` — includes legacy `cash`, `bank`, `custody`)
-       - `Expenses` (`expenses`)
-       - `Fixed Assets` (`fixed_assets`)
-       - `Equities` (`equities`)
-     - Filter ledger table by All Types or any of the 6 account type pills.
-     - Modify any account's type directly inline from the **Account Type (Modify)** dropdown in the table (`canWrite` users).
-  2. **Daily Journal (`journal`):**
-     - Post voucher (`JV-{BRANCH}-{YYYY}-{SEQ}` if voucher number blank) selecting `Account`, `Date`, `Movement Direction` (`in` Debit / `out` Credit), `Amount (> 0)`, `Category`, optional `Reference` (`db.refs`), and `Description / Memo`.
-     - View branch-scoped Journal Entries Ledger (including `PV-*` vouchers posted by Vendor Bill payments).
-  3. **Bank & Boxes Reconciliation (`reconciliation`):**
-     - Select account (defaults to first `Bank and Boxes` account), enter `Statement Closing Date` & `Statement Ending Balance`, toggle cleared checkboxes on individual transactions, inspect `Unreconciled Variance`, and click **Lock Reconciliation** when `differenceMinor === 0`.
-  4. **Receivables Aging (`aging`):**
-     - Displays unpaid invoices grouped by customer across `Current (0-30d)`, `31 - 60 Days`, `61 - 90 Days`, and `90+ Days` brackets based on `inv.created_at`.
+- **Accessibility:** Sidebar → **Accounting** → *General ledger* → **Chart of accounts** (`currentView === 'accounting'`).
+- **Tabs (`AccountingView`):**
+  1. **Chart of accounts** (`ChartOfAccountsPanel`): create / edit / delete accounts with code (next free code in the type's range when left blank), name, type, parent account, group (header) flag, currency, opening balance, description, active flag, and bank details for bank accounts. The tree shows balances rolled up to parents and the service items posting to each account.
+  2. **Fixed assets & depreciation** (FEAT-33).
+  3. **Journal entries** (`JournalPanel`): list of all entries with source, number, date, memo and lines; manual multi-line journal vouchers; **Reverse** with a reason.
+  4. **Trial balance** (`TrialBalancePanel`): debit / credit per account for a period, in EGP.
+- **Account types** (`ACCOUNT_TYPES` in `src/utils/ledger.ts`, default numbering base in brackets): Accounts receivable (1300), Accounts payable (2100), Banks (1200), Cash boxes (1100), Expenses (6100), Fixed assets (1600), Equity (3100), Cost of goods sold (5100), Revenue (4100), Other liabilities (2200), Employee custodies (1400), Other current assets (1500). Legacy `bank_boxes` accounts are split into banks, cash boxes or custodies on load.
+- **Delete rules:** blocked when the account has journal postings, legacy transactions, sub-accounts, vendor bills, service items posting to it, or is a system control account (`accountDeleteBlockers`). Changing a code keeps service-item links (`relinkServiceItems`).
 
-## Technical Implementation
-- **Source Files:** `src/views/AccountingView.tsx`, `src/services/db.ts`, `src/utils/calculations.ts`.
-- **Key Functions & Exports:**
-  - `ACCOUNT_TYPE_OPTIONS`, `normalizeAccountType(type)`, `getAccountTypeMeta(type)` (`AccountingView.tsx:34-94`): Normalizes legacy `'cash' | 'bank' | 'custody'` types to `'bank_boxes'` so older LocalStorage databases remain compatible. Imported by `BillsView.tsx` and `FinancialReportsView.tsx`.
-  - `handleSaveAccount` (`AccountingView.tsx:178`): Creates or updates `AccountItem` (auto-generating numeric code `1000 + (n + 1) * 10` if blank), logs `accounting.account_created` or `accounting.account_updated`.
-  - `handleQuickTypeChange` (`AccountingView.tsx:236`): Updates `acc.type` inline and logs `accounting.account_type_modified`.
-  - `handleDeleteAccount` (`AccountingView.tsx:252`): 3-second armed delete, logs `accounting.account_deleted`.
-  - `handlePostTxn` (`AccountingView.tsx:267`): Validates `toMinor(amount) > 0`, assigns `JV` voucher via `seq()`, prepends `JournalTransaction`, logs `accounting.journal_post`.
-  - `toggleCleared` (`AccountingView.tsx:306`) & `handleLockReconciliation` (`AccountingView.tsx:329`): Reconciles cleared transactions when `differenceMinor === 0`, appends `ReconciliationHistory`, stamps `rec` & `rec_on`, and logs `accounting.reconciled`.
+## System control accounts (`SYSTEM_ACCOUNTS`, added on load, matched by `sys`)
+| Code | Name | Key |
+|---|---|---|
+| 1310 | Trade receivables - clients | `ar` |
+| 1320 | Agents current accounts | `agent_ar` |
+| 1330 | Cheques under collection | `cheques_receivable` |
+| 1410 | Employee custodies | `custody` |
+| 1510 | VAT input (recoverable) | `vat_in` |
+| 1690 | Accumulated depreciation | `accum_dep` |
+| 2110 | Trade payables - vendors | `ap` |
+| 2120 | Cheques payable | `cheques_payable` |
+| 2210 | VAT output payable | `vat_out` |
+| 2310 | Commissions payable - employees | `commission_payable` |
+| 3900 | Opening balance equity | `opening_equity` |
+| 4110 | Freight & shipping revenue | `revenue` |
+| 4900 | FX gains / losses | `fx` |
+| 4910 | Gain / loss on disposal of assets | `asset_disposal` |
+| 5110 | Direct voyage costs | `cogs` |
+| 6110 | General & administrative expenses | `expenses` |
+| 6120 | Bank charges | `bank_charges` |
+| 6130 | Sales & agency commissions | `commission_exp` |
+| 6200 | Depreciation expense | `depreciation` |
 
-## Feature Dependencies
-- Reads/writes `db.acct`, `db.txns`, `db.recs`, `db.invoices`, `db.refs`, `db.rates`.
-- Seeded in `db.ts` with 8 default COA accounts (`1010` Alexandria HQ Cash Box, `1020` CIB Marine Operations USD, `1030` Port Captain Petty Custody, `1110` Trade Accounts Receivable, `1510` Container & Yard Equipment, `2010` Terminal & Vendor Accounts Payable, `3010` Paid-Up Share Capital, `5010` Stevedoring & Port Dues Expense).
-- Shared helpers consumed by `BillsView.tsx` (filtering `bank_boxes` and `expenses`/`accounts_payable`) and `FinancialReportsView.tsx` (Balance Sheet & Trial Balance grouping).
-
-## Developer Notes
-- **Aging Currency Precision:** In the `aging` tab (`AccountingView.tsx:1077-1097`), bracket buckets sum `toMinor(inv.amount)` directly without converting non-USD invoices via `convertToEgp()`, and render values prefixed with `$`.
-- **Reconciliation Dropdown:** Although `reconAcctId` defaults to the first `bank_boxes` account (`bankBoxesAccounts`), the account `<select>` (`AccountingView.tsx:908`) renders all `accounts` rather than restricting strictly to `bankBoxesAccounts`.
-
----
-
-## Accounting department structure (December 2026)
-
-The sidebar groups the Accounting department as follows (labels carry no numbers):
-
-| Group | Screens |
-|---|---|
-| General ledger | Chart of accounts (accounts, journal entries, trial balance) |
-| Clients & agents | Clients & agents, Invoices, Receipts / debit / credit notes, Client statements, Agent statements, Client & agent reports |
-| Vendors | Vendors, Bills & payments, Vendor reports |
-| Custodies | Employee custodies |
-| Treasury | Treasury general ledger |
-| Banks | Banks, Bank reconciliation, Cheques, Deposits & withdrawals, Bank statements |
-| Settings & reports | Currencies & FX rates, Tax reports, Financial reports, Invoice layout |
-
-Every document posts a balanced double-entry journal (`src/utils/ledger.ts`) in EGP with the original currency and rate kept per line:
-
+## Posting rules
 | Document | Journal |
 |---|---|
-| Invoice | Dr receivables (client or agent) / Cr revenue (service item GL or 4110) / Cr VAT output |
-| Receipt | Dr bank or cash / Cr receivables at the invoice rate, FX difference to 4900 |
+| Invoice (FEAT-11) | Dr receivables (client `1310` or agent `1320`, per party) / Cr revenue (service item account, else `4110`) / Cr VAT output `2210` |
+| Receipt (FEAT-29) | Dr bank or cash / Cr receivables at the invoice rate; FX difference to `4900` |
 | Credit / debit note | Reverse / repeat the invoice pattern |
-| Vendor bill | Dr expense or direct cost / Dr VAT input / Cr payables (vendor) |
-| Bill payment | Dr payables at the bill rate / Cr bank or cash, FX difference to 4900 |
-| Custody | Issue Dr custodies / Cr bank; settle Dr expense (+VAT) or cash / Cr custodies |
-| Cheque received | Dr cheques under collection / Cr receivables; cleared Dr bank / Cr cheques under collection |
-| Cheque issued | Dr payables / Cr cheques payable; presented Dr cheques payable / Cr bank |
-| Bank transaction | Deposits, withdrawals, transfers (with FX), charges, interest |
+| Vendor bill (FEAT-27) | Dr service-item cost account, bill account, `5110` when tied to a reference, else `6110` / Dr VAT input `1510` / Cr payables `2110` (per vendor) |
+| Bill payment | Dr payables at the bill rate / Cr bank or cash; FX difference to `4900` |
+| Custody (FEAT-30) | Issue Dr `1410` / Cr bank; settle Dr expense (+ VAT) or cash / Cr `1410` |
+| Treasury day book row (FEAT-31) | Cash box against the party's control account or a chosen account |
+| Cheques (FEAT-32) | Received Dr `1330` / Cr receivables, collected Dr bank / Cr `1330`; issued Dr payables / Cr `2120`, paid Dr `2120` / Cr bank |
+| Bank transaction | Deposits, withdrawals, transfers (with FX), charges (`6120`), interest |
+| Employee commission (FEAT-20) | Accrue Dr `6130` / Cr `2310`; pay Dr `2310` / Cr bank or cash |
+| Depreciation (FEAT-33) | Dr `6200` / Cr `1690`; disposal gain / loss to `4910` |
 
-System control accounts (`sys` key) are created on load and cannot be deleted. Documents created before the ledger existed are flagged `legacy_gl` and posted with "Post them to the ledger" on the client & agent and vendor reports pages. Corrections are made by reversing entries, never by deleting them.
+## Journal numbering
+Entries are numbered `{PREFIX}-{YYYY}-{00001}` by source: `JV` manual, `SJ` invoice, `RV` receipt, `DN` debit note, `CN` credit note, `PJ` vendor bill, `PV` bill payment, `CU` custody, `TV` treasury day book, `BV` bank transaction, `CQ` cheque, `CM` commission, `FA` asset, `DP` depreciation, `RJ` reversal.
 
-## Round 2 additions
+## Technical Implementation
+- **Source Files:** `src/views/AccountingView.tsx`, `src/views/LedgerPanels.tsx`, `src/utils/ledger.ts`.
+- **Key Functions (`src/utils/ledger.ts`):** `ensureLedger` (adds system accounts, splits legacy accounts, seeds tax rates), `postEntry`, `reverseEntry`, `reverseBySource`, `buildLines`, `buildLinesWithFx`, `postings` (journal lines plus legacy single-sided `db.txns`), `accountBalance`, `accountTree`, `childAccounts`, `descendantIds`, `trialBalance`, `nextAccountCode`, `createAccount`, `createsCycle`, `fxRate`, `baseMinor`, `isDebitNormal`, `isMoneyAccount`.
+- **Data Model:** `AccountItem`, `JournalEntry`, `JournalLine`, `JournalSource`, `SystemAccountKey` in `src/types/erp.ts`; stored in `db.acct` and `db.journals`. Legacy `db.txns` remain readable.
+- **Line amounts:** `amount_fc` in the account currency, `debit` / `credit` in EGP at `fx_rate` (EGP per unit). Every entry must balance in EGP; `postEntry` throws `LedgerError` otherwise.
 
-- **Fixed assets & depreciation** (Chart of accounts › Fixed assets & depreciation): asset register (FA-YYYY-0001), straight-line or double declining balance, monthly run posting one entry at month end (Dr 6200 Depreciation expense / Cr 1690 Accumulated depreciation), per-asset schedule, disposal with gain or loss to 4910.
-- **Custody settlement**: one settlement holds several expense receipts. If the employee spent more than the custody, the excess is paid from a chosen cash box or bank; if less and the custody is closed, the rest is returned into a chosen cash box or bank. Voiding any line reverses the whole settlement.
-- **Cheques, simplified**: one register for received and issued cheques with the essential fields only. Received: In hand → Collected (into a chosen bank) or Bounced. Issued: Issued → Paid by bank or Cancelled. Purposes: pay a vendor, cash withdrawal for the line (Dr cash box / Cr cheques payable), other payee. Cheque books per bank account give issued cheques their next serial; spoiled leaves and cancelled cheques stay in the register. Optional allocation to the oldest open invoices or bills. Printable cheque voucher with amount in words.
-- **Printing**: invoices, receipt vouchers, debit / credit notes and cheque vouchers print on true A4 (210 × 297 mm, no browser margins). Invoices can print as "Invoice" (tax invoice title) or "Statement".
-- **Receipts, debit & credit notes** follow the Invoices layout: form on top, searchable list with Print and Void.
-- New documents show dates as dd/mm/yyyy.
+## Developer Notes
+- Corrections are made by reversing entries, never by deleting them. Documents carry a `sig` snapshot so `syncInvoices` / `syncBills` can tell when a document changed and must be re-posted.
+- `AccountingView` re-exports `ACCOUNT_TYPE_OPTIONS`, `normalizeAccountType` and `getAccountTypeMeta` for older imports.
+- **Domain gaps:** no period close / lock date (entries can still be posted into past months), no cost centres or voyage dimension on journal lines beyond `ref_id`, and no year-end closing entry to retained earnings.

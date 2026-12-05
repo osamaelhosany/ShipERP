@@ -1,30 +1,33 @@
-# FEAT-20: HR Roster, Document Expiry & KPI Bonuses
+# FEAT-20: HR — Employees, KPIs & Commissions
 
 ## Feature Information
-- **Feature Name:** HR Roster, Document Expiry & KPI Bonuses
+- **Feature Name:** HR, KPIs & Commissions
 - **Feature ID:** `FEAT-20`
-- **Description:** Employee onboarding, employee number sequencing (`EMP-*`), monitored document expiry alerts (`<= 30` days), and KPI performance bonus calculation.
-- **Business Purpose:** Track maritime staff records, prevent port security ID / pass expirations, and evaluate KPI bonus eligibility.
-- **Target User / Actor:** HR & Personnel (`hr`) and System Admin (`admin`) — enforced via `hrOnly: true` in `Sidebar.tsx`.
-- **Implementation Status:** Prototype / Partially Implemented (employee & document creation and expiry math are real; KPI bonus evaluation calls `calculateKpiBonus(38, 40, toMinor('250.00'), 85, 30)` with **hardcoded** counts and ignores `db.kpi`).
+- **Description:** Employee records with documents and expiry alerts, a shipping-line KPI library with weighted scorecards, and an employee commission register that accrues, approves and pays commissions through the ledger.
+- **Business Purpose:** Keep staff files current (port security permits, customs broker licences, contracts), measure departments and people on shipping-line KPIs (bookings, TEU, B/Ls, DSO, cut-off compliance), and pay sales / operations commissions with a proper accrual.
+- **Target User / Actor:** `hr` and `admin` edit; paying a commission needs `admin` or `finance` (see notes).
+- **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Admin** -> **HR** (`currentView === 'hr'`, visible only to `admin` and `hr` roles).
-- **Available Actions:**
-  - Onboard Employee with `Employee Full Name` (`required`), `Department`, `Job Title` (`required`), `Monthly Salary (EGP)`, `Document Title`, `Document Expiry Date`.
-  - Review roster table showing expiration warnings (`Expires in {N}d` when `daysLeft <= 30`) and KPI Performance Bonus.
+- **Accessibility:** Sidebar → **Admin** → **HR, KPIs & commissions** (`currentView === 'hr'`), visible to `admin` and `hr` only. HR dashboard quick action.
+- **Tabs:**
+  1. **Employees:** search and status filter; form with sections *Personal* (name, national ID, birth date, gender, nationality, marital status), *Contact* (mobile, phone, email, address, emergency contact), *Employment* (department from the Departments master, title, manager, hire date, employment type, status, contract end, end date, linked ShipERP user) and *Pay & statutory* (salary, allowances, currency, pay method, bank and IBAN, social insurance no., tax no.). Several documents per employee with type and expiry; documents due within 30 days are flagged. Number `EMP-...` is assigned automatically.
+     - Entering a 14-digit **Egyptian national ID** validates it and fills birth date and gender (`parseEgyptianNationalId`).
+     - Delete is blocked while the employee has custody records, commissions or journal postings (`employeeDeleteBlockers`).
+  2. **KPIs:** add / edit / delete KPI lines for an employee or a department and a period (month, quarter, year) with target, actual, unit, weight and direction (*higher is better*, or *lower is better* for DSO, turn time, rejections). Pick from the **KPI library** (`KPI_TEMPLATES`, 19 shipping-line KPIs). For bookings, TEU, B/Ls issued and invoices issued the **Count** button fills the actual from ShipERP records through the employee's linked user. Scores are capped at 150%; scorecards show the weighted score per owner. A KPI can be copied to the current period.
+  3. **Commissions:** add / edit / delete commissions with basis `fixed`, `% of freight`, `% of revenue` or `% of profit`, optional reference and booking (or a manual base amount). Status flow `accrued` → `approved` → `paid`, with **Undo payment**. A table shows unpaid commissions by employee.
 
 ## Technical Implementation
-- **Source Files:** `src/views/EntityViews.tsx` (`HrView`, lines 279–480), `src/utils/calculations.ts` (`calculateKpiBonus`), `src/services/db.ts`.
-- **Key Functions:**
-  - `handleAddEmployee` (`EntityViews.tsx:301`): Generates `EMP-{BRANCH}-{YEAR}-{SEQ}`, creates both an `Employee` in `db.emps` and an `EmployeeDoc` in `db.empdocs`, logs `hr.employee_added`.
-  - Expiry calculation (`EntityViews.tsx:436`): `daysLeft = Math.ceil((new Date(doc.expiry) - now) / 86400000)`.
-  - `calculateKpiBonus(done, total, rateMinor, minPct, targetMin)` (`calculations.ts:176`): Qualifies if `total > 0 && done >= targetMin && pct >= minPct`.
+- **Source Files:** `src/views/HrView.tsx` (re-exported from `src/views/EntityViews.tsx`), `src/utils/hr.ts`.
+- **Key Functions (`src/utils/hr.ts`):** `validateEmployee`, `employeeDeleteBlockers`, `parseEgyptianNationalId`, `monthlyGross`, `KPI_TEMPLATES`, `currentPeriod`, `periodRange`, `periodLabel`, `kpiScore`, `scoreBand`, `scorecards`, `validateKpi`, `suggestKpiActual`, `calcCommission`, `saveCommission`, `approveCommission`, `payCommission`, `unpayCommission`, `deleteCommission`, `commissionOutstanding`.
+- **Postings:** accrual Dr `6130 Sales & agency commissions` / Cr `2310 Commissions payable - employees` (party = employee); payment Dr `2310` / Cr bank or cash. Undo payment reverses the payment entry.
+- **Reference link:** a commission tied to a reference is mirrored read-only into that reference's commissions (`RefCommission.hr_id`) so the reference profit report deducts it once.
+- **Data Model:** `Employee`, `EmployeeDoc`, `KpiRecord`, `EmpCommission` in `src/types/erp.ts`; stored in `db.emps`, `db.empdocs`, `db.kpis`, `db.commissions`. Department names come from the **Departments** master-data category (`departmentNames`).
 
 ## Feature Dependencies
-- Uses `db.emps`, `db.empdocs` (and `db.kpi` exists in schema though unread by `HrView`).
-- Gated in `Sidebar.tsx` via `hrOnly`.
+- FEAT-14 (ledger), FEAT-15 (reference profit), FEAT-21 (departments, employees category), FEAT-23 (linked users), FEAT-02 (HR dashboard).
 
 ## Developer Notes
-- **Hardcoded KPI Input (`EntityViews.tsx:441-442`):** Every employee row evaluates `calculateKpiBonus(38, 40, toMinor('250.00'), 85, 30)`, always yielding `+EGP 9,500.00` instead of reading `db.kpi` settings and per-employee task/booking metrics (`emp.user_id` -> `created_by` on `bookings`/`bls`).
-- **Direct URL Access:** `App.tsx` does not block rendering `HrView` if `currentView` is somehow set to `'hr'` by a non-HR role; protection is solely in `Sidebar.tsx`.
+- The old hard-coded KPI bonus column was removed.
+- **Access gap:** paying a commission requires `admin` or `finance`, but the HR screen is only visible to `admin` and `hr`, so in practice only an admin can pay. Either give finance a commissions list in Accounting or let `finance` open the Commissions tab.
+- **Domain gaps:** no payroll run (salary, social insurance and income tax per Egyptian Law 91/2005 and the Social Insurance Law 148/2019 are not calculated or posted; the HR dashboard shows a payroll total only), no leave balances or attendance.

@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar -> **Accounting** -> **6. Currencies & FX rates** (`currentView === 'rates'`).
+- **Accessibility:** Sidebar -> **Accounting** -> *Settings & reports* -> **Currencies & FX rates** (`currentView === 'rates'`).
 - **Tabs & Actions:**
   1. **Exchange Rates (Date by Date) (`daily`):**
      - **Record Rate for Date:** Select foreign `Currency`, pick `Effective Date`, enter `Exchange Rate (1 Unit = ? EGP)` (4 decimal precision supported), and optional `Source / Note` (e.g., `CBE Official Closing Rate`). Upserts `(code, date)` in `db.rate_history` and updates the currency's spot rate in `db.rates` with the newest dated entry.
@@ -30,7 +30,9 @@
 
 ## Feature Dependencies
 - Seeded in `db.ts`: `db.rates` (`EGP=1` base, `USD=48.50`, `EUR=52.20`, `SAR=12.92`, `GBP=61.80`) and `db.rate_history` historical entries (`loadDatabase()` also backfills `rate_history` from `db.rates` when missing in older LocalStorage data).
-- Consumed by `InvoicesView`, `BillsView`, `BookingsView` (approval FX), `TaxesReportView`, `FinancialReportsView`, and `AccountingView`.
+- Consumed by `InvoicesView`, `BillsView`, `BookingsView` (approval FX), the ledger (`fxRate` in `src/utils/ledger.ts` for every journal line), receipts and payments (FX difference), `TaxesReportView` and `FinancialReportsView`.
 
 ## Developer Notes
 - **Direct Costs & Dated History:** `CostsView` and `BillsView`'s Direct Costs tab still call `convertToEgp(c.amount, c.currency, undefined, rates)` (spot `db.rates`) rather than `getRateOfForDate` for `c.date`, whereas `InvoicesView`, `BillsView` bills, and `BookingsView` record explicit dated rates onto each document.
+- Currencies are also a category in **All categories** (FEAT-21); a rate changed there is logged in `db.rate_history` the same way.
+- **Domain gap:** no automatic download of Central Bank of Egypt (CBE) rates and no month-end revaluation of open foreign-currency balances (unrealised FX).

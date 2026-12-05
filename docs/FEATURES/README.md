@@ -1,45 +1,86 @@
 # Features Catalog
 
-This directory documents every feature implemented in ShipERP, grouped by functional area. Each document details business purpose, user experience, technical implementation, dependencies, and developer guidance.
+This directory documents every feature implemented in ShipERP, grouped by department. Each document covers business purpose, user experience, technical implementation, dependencies, developer notes and known domain gaps.
+
+*Last reviewed: 5 December 2026, against `main` at `60b0f0e` (B/L form redesign, PR #31).*
 
 ---
 
-## Feature Inventory & Status Matrix
+## Access model in one paragraph
+Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users and Audit log are admin only. Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
 
-| ID | Feature | View / Component | Allowed Roles | Status | Doc |
+## Feature inventory
+
+### Shell & dashboards
+| ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
-| FEAT-01 | Authentication, First-Login Reset & Session | `LoginScreen.tsx`, `App.tsx` | All | Implemented (client-only session) | [01-authentication-and-session.md](./01-authentication-and-session.md) |
-| FEAT-02 | Operations Control Center Dashboard | `DashboardView.tsx` | All | Implemented | [02-dashboard-control-center.md](./02-dashboard-control-center.md) |
-| FEAT-03 | Liner & Charter Bookings Management | `BookingsView.tsx` | View: All; Write: `admin`, `ops` | Implemented (includes `.docx` SI upload, Submit/Approve, SOLAS VGM modal) | [03-bookings-management.md](./03-bookings-management.md) |
-| FEAT-04 | Bills of Lading & Cargo Release Gate | `BlsView.tsx` | View: All; Write: `admin`, `ops` | Implemented | [04-bills-of-lading-lifecycle.md](./04-bills-of-lading-lifecycle.md) |
-| FEAT-05 | Customs Sea Cargo & DG Manifest | `ManifestView.tsx` | All | Implemented | [05-customs-sea-manifest.md](./05-customs-sea-manifest.md) |
-| FEAT-06 | Egyptian Nafeza ACID Tracking | `AcidView.tsx` | View: All; Write: `admin`, `ops` | Partially Implemented (Print Details Sheet is toast stub) | [06-egyptian-nafeza-acid-tracking.md](./06-egyptian-nafeza-acid-tracking.md) |
-| FEAT-07 | Unique Consignment Reference (UCR) | `OperationsViews.tsx` (`UcrView`) | All | Implemented | [07-ucr-tracking.md](./07-ucr-tracking.md) |
-| FEAT-08 | Operational Shipment References | `OperationsViews.tsx` (`ReferencesView`) | All | Implemented | [08-operational-references.md](./08-operational-references.md) |
-| FEAT-09 | Container Storage & Depot Movements | `OperationsViews.tsx` (`StorageView`) | All | Partially Implemented (yard inventory audit entity unused) | [09-container-storage-and-yard.md](./09-container-storage-and-yard.md) |
-| FEAT-10 | Amendment & Cancellation Fees | `OperationsViews.tsx` (`FeesView`) | All | Partially Implemented (logs fee; does not auto-bill invoice or read nav target) | [10-amendment-and-cancellation-fees.md](./10-amendment-and-cancellation-fees.md) |
-| FEAT-11 | Tax Invoicing & Payment Settlement | `InvoicesView.tsx` | View: All; Write: `admin`, `finance` | Implemented (date-aware FX lookup via `invDate`) | [11-invoicing-and-receivables.md](./11-invoicing-and-receivables.md) |
-| FEAT-12 | Client & Agent Statements of Account | `StatementsView.tsx`, `EntityViews.tsx`, `StatementDoc.tsx` | All | Partially Implemented (standalone `StatementsView` date filter does not filter invoice rows; `ClientsView` has integrated report filters) | [12-client-and-agent-statements.md](./12-client-and-agent-statements.md) |
-| FEAT-13 | Direct Operational Costs Tracking | `BillsView.tsx` (`costs` tab), `FinanceExtraViews.tsx` (`CostsView`) | View: All; Write (`BillsView`): `admin`, `finance` | Implemented | [13-direct-costs-tracking.md](./13-direct-costs-tracking.md) |
-| FEAT-14 | Chart of Accounts, Journal & Reconciliation | `AccountingView.tsx` | View: All; Write: `admin`, `finance` | Implemented (Aging sums mixed currencies as `$`) | [14-accounting-and-reconciliation.md](./14-accounting-and-reconciliation.md) |
-| FEAT-15 | Reference Profitability Report (EGP) | `FinancialReportsView.tsx` (`refs` tab), `OperationsViews.tsx` (`RefReportView`) | All | Implemented | [15-reference-profitability-report.md](./15-reference-profitability-report.md) |
-| FEAT-16 | Currencies List & Date-by-Date FX Rates | `FinanceExtraViews.tsx` (`RatesView`) | View: All; Write: `admin`, `finance` | Implemented | [16-exchange-rates-and-fx-calculator.md](./16-exchange-rates-and-fx-calculator.md) |
-| FEAT-17 | Invoice Layout Customizer | `FinanceExtraViews.tsx` (`InvLayoutView`) | All | Implemented (subset of `InvoiceLayoutTpl` fields editable) | [17-invoice-layout-customizer.md](./17-invoice-layout-customizer.md) |
-| FEAT-18 | Clients & Shipping Agents Management & Reports | `EntityViews.tsx` (`ClientsView`) | View: All; Write: `admin`, `finance`, `ops` | Implemented | [18-clients-directory.md](./18-clients-directory.md) |
-| FEAT-19 | Maritime Vendors Management & Reports | `EntityViews.tsx` (`VendorsView`) | View: All; Write: `admin`, `finance`, `ops` | Implemented | [19-vendors-directory.md](./19-vendors-directory.md) |
-| FEAT-20 | HR Roster, Doc Expiry & KPI Bonuses | `EntityViews.tsx` (`HrView`) | `admin`, `hr` | Prototype / Partially Implemented (KPI bonus uses hardcoded `38, 40` numbers) | [20-hr-and-kpi-bonuses.md](./20-hr-and-kpi-bonuses.md) |
-| FEAT-21 | Master Data Catalogs | `EntityViews.tsx` (`MastersView`) | All | Implemented (read-only static lists) | [21-master-data-catalogs.md](./21-master-data-catalogs.md) |
-| FEAT-22 | Company Profile & Branch Management | `AdminViews.tsx` (`CompanyView`, `BranchesView`) | `admin` | Implemented | [22-company-and-branches.md](./22-company-and-branches.md) |
-| FEAT-23 | Users, RBAC & Immutable Audit Trail | `AdminViews.tsx` (`UsersView`, `AuditView`) | `admin` | Implemented | [23-users-rbac-and-audit.md](./23-users-rbac-and-audit.md) |
-| FEAT-24 | Appearance, Themes & Typography | `AdminViews.tsx` (`AppearanceView`), `Header.tsx` | All | Implemented (`Ocean Light` & `Harbor Dark`) | [24-appearance-and-theming.md](./24-appearance-and-theming.md) |
-| FEAT-25 | Maritime & Financial Document Printing + PDF | `PrintModal.tsx`, `components/documents/*`, `App.tsx` | All | Implemented | [25-maritime-document-printing.md](./25-maritime-document-printing.md) |
-| FEAT-26 | Pre-Booking Shipping Instructions (.docx) & Client VGM | `ShippingInstructionView.tsx`, `BookingsView.tsx`, `docxHelper.ts` | View: All; Write: `admin`, `ops` | Implemented | [26-shipping-instructions-and-vgm.md](./26-shipping-instructions-and-vgm.md) |
-| FEAT-27 | Vendor Bills, Accounts Payable & Payment Vouchers | `BillsView.tsx` | View: All; Write: `admin`, `finance` | Implemented | [27-vendor-bills-and-payables.md](./27-vendor-bills-and-payables.md) |
-| FEAT-28 | Taxes Reports & Financial Statements | `FinancialReportsView.tsx` (`TaxesReportView`, `FinancialReportsView`) | All | Implemented | [28-taxes-and-financial-reports.md](./28-taxes-and-financial-reports.md) |
+| FEAT-01 | Sign-in, forced password change, demo sign-ins | `LoginScreen.tsx`, `App.tsx` | n/a | Implemented (client-only session) | [01](./01-authentication-and-session.md) |
+| FEAT-02 | Department dashboards (Operations, Finance, HR) | `DashboardView.tsx`, `utils/dashboard.ts` | n/a | Implemented | [02](./02-dashboard-control-center.md) |
+
+### Operations
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-26 | Shipping instructions / declarations (PDF, .docx) & SOLAS VGM | `ShippingInstructionView.tsx`, `BookingContainersModal.tsx` | admin, ops | Implemented | [26](./26-shipping-instructions-and-vgm.md) |
+| FEAT-03 | Liner & charter bookings, Containers & VGM | `BookingsView.tsx` | admin, ops | Implemented | [03](./03-bookings-management.md) |
+| FEAT-04 | Bills of lading: sectioned form, lifecycle, release gate | `BlForm.tsx`, `BlsView.tsx` | admin, ops | Implemented | [04](./04-bills-of-lading-lifecycle.md) |
+| FEAT-05 | Cargo & DG manifest, manifest reports | `ManifestView.tsx`, `ManifestReportsView.tsx` | admin, ops (finalise); admin (reopen) | Implemented | [05](./05-customs-sea-manifest.md) |
+| FEAT-06 | NAFEZA ACID (ACID register, loading gate, e-manifest, D/O) | `AcidView.tsx`, `utils/nafeza.ts` | admin, ops | Implemented (tracked workflow, no Nafeza API) | [06](./06-egyptian-nafeza-acid-tracking.md) |
+| FEAT-07 | UCR tracking (Nafeza / WCO) | `UcrView.tsx`, `utils/ucr.ts` | not guarded (viewer can edit) | Implemented | [07](./07-ucr-tracking.md) |
+| FEAT-08 | Operational references (job files) | `ReferenceViews.tsx` | not guarded (viewer can edit) | Implemented | [08](./08-operational-references.md) |
+| FEAT-09 | Container storage & depot movements | `OperationsViews.tsx` (`StorageView`) | admin, ops | Implemented | [09](./09-container-storage-and-yard.md) |
+| FEAT-10 | Amendment & cancellation fees | `FeesView.tsx`, `utils/fees.ts` | admin, ops (finance cannot open the screen) | Implemented | [10](./10-amendment-and-cancellation-fees.md) |
+| FEAT-15 | Reference profitability report | `ReferenceViews.tsx`, `utils/refProfit.ts` | n/a | Implemented | [15](./15-reference-profitability-report.md) |
+
+### Accounting
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-14 | Chart of accounts, journal entries, trial balance | `AccountingView.tsx`, `LedgerPanels.tsx`, `utils/ledger.ts` | admin, finance | Implemented | [14](./14-accounting-and-reconciliation.md) |
+| FEAT-33 | Fixed assets & depreciation | `FixedAssetsPanel.tsx`, `utils/assets.ts` | admin, finance | Implemented | [33](./33-fixed-assets-and-depreciation.md) |
+| FEAT-18 | Clients & agents directory | `EntityViews.tsx` (`ClientsView`) | admin, finance, ops | Implemented | [18](./18-clients-directory.md) |
+| FEAT-11 | Customer & agent invoices | `InvoicesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [11](./11-invoicing-and-receivables.md) |
+| FEAT-29 | Receipts, debit & credit notes, client & agent reports | `ReceivablesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [29](./29-receipts-debit-and-credit-notes.md) |
+| FEAT-12 | Client & agent statements (older screens) | `StatementsView.tsx`, `StatementDoc.tsx` | n/a | Superseded by FEAT-29 statements | [12](./12-client-and-agent-statements.md) |
+| FEAT-19 | Vendors directory | `EntityViews.tsx` (`VendorsView`) | admin, finance, ops | Implemented | [19](./19-vendors-directory.md) |
+| FEAT-27 | Vendor bills, bill payments, vendor reports | `BillsView.tsx`, `PayablesView.tsx`, `utils/payables.ts` | admin, finance | Implemented | [27](./27-vendor-bills-and-payables.md) |
+| FEAT-13 | Direct costs register | `BillsView.tsx` (`costs` tab), `FinanceExtraViews.tsx` (`CostsView`) | admin, finance in Bills; `CostsView` not guarded | Implemented (not posted to the ledger) | [13](./13-direct-costs-tracking.md) |
+| FEAT-30 | Employee custodies | `TreasuryViews.tsx` (`CustodyView`), `utils/custody.ts` | admin, finance | Implemented | [30](./30-employee-custodies.md) |
+| FEAT-31 | Treasury general ledger & day book | `TreasuryViews.tsx`, `TreasuryDayBook.tsx`, `utils/treasury.ts` | admin, finance | Implemented | [31](./31-treasury-general-ledger-and-day-book.md) |
+| FEAT-32 | Banks, cheques, deposits / withdrawals, reconciliation, statements | `BankingView.tsx`, `utils/banking.ts` | admin, finance | Implemented | [32](./32-banks-cheques-and-reconciliation.md) |
+| FEAT-16 | Currencies & dated FX rates | `FinanceExtraViews.tsx` (`RatesView`) | admin, finance | Implemented | [16](./16-exchange-rates-and-fx-calculator.md) |
+| FEAT-34 | Tax rates with effective dates | `TaxRatesView.tsx`, `utils/taxRates.ts` | admin, finance | Implemented | [34](./34-tax-rates.md) |
+| FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx` | n/a | Implemented (statements partly document-based, see doc) | [28](./28-taxes-and-financial-reports.md) |
+| FEAT-17 | Invoice layout customizer | `FinanceExtraViews.tsx` (`InvLayoutView`) | not guarded | Implemented | [17](./17-invoice-layout-customizer.md) |
+
+### Admin & HR
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-20 | HR: employees, KPIs & commissions | `HrView.tsx`, `utils/hr.ts` | admin, hr (pay: admin, finance) | Implemented | [20](./20-hr-and-kpi-bonuses.md) |
+| FEAT-21 | All categories (master data) & “+ Add new” | `MastersView.tsx`, `MasterForm.tsx`, `utils/masterData.ts` | all but viewer | Implemented | [21](./21-master-data-catalogs.md) |
+| FEAT-22 | Company profile & branches | `AdminViews.tsx` | admin | Implemented | [22](./22-company-and-branches.md) |
+| FEAT-23 | Users, roles, department access & audit log | `AdminViews.tsx`, `utils/roles.ts` | admin | Implemented | [23](./23-users-rbac-and-audit.md) |
+| FEAT-24 | Appearance, themes, fonts, print layouts, dates | `AdminViews.tsx` (`AppearanceView`) | all | Implemented | [24](./24-appearance-and-theming.md) |
+| FEAT-25 | Document printing, A4 finance documents, downloads | `PrintModal.tsx`, `components/documents/*`, `utils/saveFile.ts` | n/a | Implemented | [25](./25-maritime-document-printing.md) |
 
 ---
 
-## Cross-Cutting Observations
-- **Accounting Department Navigation:** In `Sidebar.tsx`, the Accounting section is organized into 8 primary workflows (`1. Vendors`, `2. Clients & agents`, `3. Chart of accounts`, `4. Create & list invoices`, `5. Create & list bills`, `6. Currencies & FX rates`, `7. Taxes reports`, `8. Financial reports`) plus `Invoice layout`. Legacy routes (`stmt`, `agstmt`, `costs`, `refreport`) remain active in `App.tsx` for programmatic navigation (such as `ReferencesView` linking to `refreport`).
-- **Write Enforcement:** `ShippingInstructionView`, `BookingsView`, `BlsView`, `AcidView`, `InvoicesView`, `BillsView`, `AccountingView`, `RatesView`, `ClientsView`, and `VendorsView` enforce `canWrite` checks in UI rendering. Older views (`OperationsViews`, `CostsView`, `InvLayoutView`, `HrView`) still render mutation forms regardless of `viewer` role.
-- **Branch Scoping:** `BookingsView`, `BlsView`, `InvoicesView`, `BillsView`, `DashboardView`, `ReferencesView`, `RefReportView`, `UcrView`, `AccountingView`, `TaxesReportView`, `FinancialReportsView`, and `CostsView` filter records by `selectedBranch`; `AcidView`, `ManifestView`, `StorageView`, `FeesView`, `StatementsView`, `ShippingInstructionView`, `ClientsView`, `VendorsView`, and `HrView` operate globally or only attach `selectedBranch` on record creation.
+## Sidebar structure (`src/components/Sidebar.tsx`)
+| Department | Group | Screens (view key) |
+|---|---|---|
+| — | — | Dashboard (`dashboard`) |
+| Operations | — | Shipping instructions (`shipping_inst`), Bookings (`bookings`), Bills of lading (`bls`), Manifest (`manifest`), Manifest reports (`manifestreports`), NAFEZA ACID (`acid`), UCR tracking (`ucr`), References (`refs`), Container storage (`storage`), Amend & cancel fees (`fees`) |
+| Accounting | General ledger | Chart of accounts (`accounting`) |
+| Accounting | Clients & agents | Clients & agents (`clients`), Invoices (`invoices`), Receipts, debit & credit notes (`receipts`), Client statements (`stmt`), Agent statements (`agstmt`), Client & agent reports (`arreports`) |
+| Accounting | Vendors | Vendors (`vendors`), Bills & payments (`bills`), Vendor reports (`apreports`) |
+| Accounting | Custodies | Employee custodies (`custody`) |
+| Accounting | Treasury | Treasury general ledger (`treasury`) |
+| Accounting | Banks | Banks (`banks`), Bank reconciliation (`bankrec`), Cheques (`cheques`), Deposits & withdrawals (`banktx`), Bank statements (`bankstmt`) |
+| Accounting | Settings & reports | Currencies & FX rates (`rates`), Tax rates (`taxrates`), Tax reports (`taxreports`), Financial reports (`finreports`), Invoice layout (`invlayout`) |
+| Admin | — | HR, KPIs & commissions (`hr`), All categories (`masters`), Appearance (`appearance`), Company profile (`company`), Branches (`branches`), Users (`users`), Audit log (`audit`) |
+
+Routes `costs` (direct costs) and `refreport` (reference profitability) are still routed in `App.tsx` and reached from inside other screens.
+
+## Cross-cutting observations
+- **One ledger:** invoices and bills are posted by `syncInvoices` / `syncBills` on every save (`App.handleSaveDb`); receipts, notes, payments, custodies, treasury rows, cheques, bank transactions, commissions and depreciation post through `postEntry`. Corrections reverse; nothing posted is deleted.
+- **Branch scope:** the header branch selector was removed, so `selectedBranch` is always `'all'` and screens show every active branch the user is assigned to. Branch-specific numbering (`BKG-ALY-…`) still follows the document's branch.
+- **Dates:** shown and typed as dd/mm/yyyy, stored as ISO.
+- **Language:** the UI and all print layouts are English only; data typed in Arabic is kept and printed as typed.

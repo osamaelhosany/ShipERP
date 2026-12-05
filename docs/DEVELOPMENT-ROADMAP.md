@@ -1,71 +1,66 @@
 # Development Roadmap
 
-This prioritized roadmap addresses ShipERP's remaining verified defects first, hardens security and cross-module financial consistency next, and prepares the application for backend multi-user production deployment.
+Priorities follow [PROJECT-ASSESSMENT.md](./PROJECT-ASSESSMENT.md): make the books trustworthy first, then close the access and control gaps, then add what an Egyptian shipping agency or line needs to go live, then move to a server. Items already done are listed at the end.
 
 ---
 
-## Phase 1: Immediate Stabilization & Bug Fixes (Sprint 1 — 1 Week)
+## Phase 1: Financial integrity (1–2 weeks)
 
-**Goal:** Finish Tailwind CSS migration on remaining legacy views, fix verified logic/data bugs, and unblock clean iframe operation.
+**Goal:** every report ties to the ledger, and closed periods stay closed.
 
-1. **Finish Legacy CSS Cleanup (`CRIT-01`):**
-   - Migrate `src/views/OperationsViews.tsx`, `src/views/AdminViews.tsx`, and `#toast` in `src/App.tsx` from unstyled `.card`, `.b`, `.tw`, `.tag*`, and `#toast` rules to Tailwind utility classes + `--sf`/`--ln`/`--ac` CSS variables.
-2. **Fix Remaining Verified Logic & Data Bugs (`MED-01`, `MED-03`..`MED-06`):**
-   - Fix operator precedence in `BookingsView.tsx:721-722`: `(agentRecord ? (i.agent_id === agentRecord.id && i.status === 'unpaid') : ...)`.
-   - Match both `ref.id` and `ref.no` in legacy `RefReportView` (`OperationsViews.tsx`), matching `FinancialReportsView.tsx`.
-   - Pass `voyData={db.voy?.[voyageKey]}` in `App.tsx:224-230` (`handlePrintManifest`).
-   - Spread existing `brand` (`{ ...db.brand, name, tag, ... }`) in `CompanyView.handleSave` (`AdminViews.tsx`).
-   - Restore `localStorage['shiperp.font']` on startup in `App.tsx`.
-3. **Eliminate Native `alert()` / `confirm()` (`MED-07`):**
-   - Replace browser blocking dialogs across `BookingsView`, `BlsView`, `AccountingView`, `BillsView`, `ShippingInstructionView`, `InvoicesView`, `RatesView`, `OperationsViews`, and `AcidView` with in-app toast errors and accessible confirmation modals.
-4. **Fix Print Dialog Styling (`LOW-01`):**
-   - Ensure `@media print` resets `max-height: none; overflow: visible;` on modal containers and replace `dark:bg-zinc-900` with CSS variables.
+1. **Ledger-driven statements (`HIGH-08`):** Build P&L and balance sheet from `trialBalance()` grouped by `ACCOUNT_TYPES`, with a check that assets = liabilities + equity. Keep the invoice/bill views as drill-downs only.
+2. **VAT report from the ledger (`HIGH-09`):** Report output VAT from postings to 2210 and input VAT from 1510 for the period, with document-level drill-down (invoices, notes, bills, custody receipts). Add a "VAT settlement" journal that clears both accounts to VAT payable.
+3. **Period lock (`CRIT-04`):** Add `db.locked_until` (and per-module locks if needed). `postEntry` and `reverseEntry` refuse dates on or before it; only admin can move it, with an audit entry. Reversals of locked entries post in the open period.
+4. **Direct costs (`HIGH-12`):** Either post direct costs as accruals (Dr 5110 / Cr cost accrual) that bills later clear, or retire the screen and take reference costs from bills.
+5. **Interest income account (`MED-14`):** Add a system account (e.g. 4920 Interest income) and use it in `postBankTx`.
+6. **Statements date range (`HIGH-05`):** Use `partyStatement` with from/to dates and an opening balance line.
 
----
+## Phase 2: Controls and access (1 week)
 
-## Phase 2: Complete Partial Features & Financial Integrity (Sprint 2 — 1–2 Weeks)
+1. **Release gate (`HIGH-10`):** Block release while any open document on the booking or B/L has a balance; require a freight invoice for prepaid B/Ls; allow a finance override with reason and audit.
+2. **Approvals queue (`HIGH-11`):** A finance screen listing pending fee approvals and approved commissions to pay, so finance can act without opening Operations or HR screens.
+3. **Write guards (`MED-13`):** Add `canWrite` to UCR, References, Direct costs and Invoice layout.
+4. **Replace 31 `alert`/`confirm` calls (`MED-07`):** Inline error messages and a shared confirmation modal.
+5. **Demo users (`CRIT-03`):** Seed them only when a demo flag is set; one-time reset passwords with forced change.
+6. **Quota warning (`MED-15`):** Show a blocking message when a save fails; move employee documents out of the main database (IndexedDB) until a server exists.
 
-**Goal:** Finish remaining stubbed views and unify cross-module financial automation.
+## Phase 3: Egyptian compliance and shipping operations (3–6 weeks)
 
-1. **Multi-Currency Consistency (`HIGH-07`, `LOW-05`):**
-   - Standardize `DashboardView` open receivables KPI and `AccountingView` Receivables Aging tab (`toMinor(inv.amount)`) to convert foreign invoices to EGP via `convertToEgp` (or group totals by currency) instead of summing mixed currencies as `$`.
-   - Use `getRateOfForDate` for Direct Costs and Journal Entries by transaction date.
-2. **Auto-Post Sales Invoice Receipts (`HIGH-06`):**
-   - Add a **Record Payment** modal on `InvoicesView` (mirroring `BillsView` **Pay Bill**) to select a `Bank and Boxes` account and automatically post a `RV-*` / `JV-*` inflow `JournalTransaction` (`dir: 'in'`).
-3. **Wire Statement Date Filtering & Reconcile Duplicate Views (`HIGH-05`):**
-   - Filter `matchedInvoices` by `startDate` and `endDate` inside `StatementDoc` / `StatementsView`.
-4. **Complete Fees & Navigation Context (`HIGH-04`):**
-   - Pass structured target selection state (`{ type, id }`) from `App.tsx` to `FeesView`, default fee amounts from `db.fees` (`FeeTariff`), and optionally generate a fee `Invoice` (`fee_type`).
-5. **Build `AcidDetailsDoc` Print View (`HIGH-01`):**
-   - Replace the commented-out `onShowDetailsSheet` handler in `App.tsx:451` with a printable Nafeza ACID compliance summary inside `PrintModal`.
-6. **Complete HR KPI & Yard Audits (`HIGH-03`, `MED-09`, `MED-11`):**
-   - Drive `HrView` KPI calculations from `db.kpi` and real per-employee activity metrics (`created_by`), and expose `db.kpi` editing UI.
-   - Add physical yard inventory count UI in `StorageView` writing `ContainerAuditRecord` (`db.audits`).
-   - Wire `MastersView` to `db.m.*` with CRUD support.
+1. **ETA e-invoicing:** Map invoices, debit and credit notes to the ETA document schema (issuer, receiver, item codes GS1/EGS, tax types T1 VAT / T4 WHT), sign through a signing service or USB token bridge, submit, and store the ETA UUID, status and QR on the document. E-receipts for cash sales if needed.
+2. **Withholding tax:** Apply the WHT rate from `taxRates.ts` on vendor payments and customer receipts, post to WHT payable / receivable, and produce the quarterly Form 41 report.
+3. **Nafeza manifest file:** Generate the cargo manifest / ACI data in the format Nafeza accepts (CUSCAR-style or the portal's XML/Excel template), including ACID per B/L line, HS codes and container details, and record the submission reference.
+4. **Demurrage & detention:** Tariff tables by container type, direction and port (free days, tiered daily rates, combined or separate D&D), calculated from gate-out / gate-in moves in Container storage, invoiced through the normal invoice flow and included in the release gate.
+5. **EDI messages:** VERMAS for VGM, IFTMIN for SI, CODECO / COARRI from gate and load moves, BAPLIE import for bay plans. Start with file export/import; move to an EDI gateway later.
+6. **FX revaluation and CBE rates:** Fetch CBE daily rates into `rate_history`; month-end revaluation journal for open foreign-currency receivables, payables and bank balances, reversed on day 1.
+7. **IMDG checks:** Warn on segregation conflicts for DG bookings on the same voyage and require UN number, class, packing group and EmS on DG lines.
 
----
+## Phase 4: Platform (6–10 weeks)
 
-## Phase 3: Backend Architecture, Security & Real Persistence (Sprints 3–4 — 3–4 Weeks)
+1. **Backend and multi-user:** Node/Express (already in `package.json`) or a hosted database with row-level security; server-side authentication and sessions, journal numbering, period lock and audit. Use the endpoints listed in [API-DOCUMENTATION.md](./API-DOCUMENTATION.md) section 7.
+2. **Migration:** One-time import of an existing `shiperp.v1` JSON into the server.
+3. **Payroll:** Salaries, allowances, social insurance and payroll tax, posted to the ledger.
+4. **Bank statement import:** MT940 / CSV import with auto-matching in Bank reconciliation.
+5. **Voyage P&L and allocation:** Profit per voyage and service, slot allocation per customer with overbooking warnings.
+6. **eBL:** DCSA-standard electronic B/L through a provider.
 
-**Goal:** Move from single-browser prototype to multi-user production ERP.
+## Tooling (ongoing)
 
-1. **Create Express Server (`server.ts`) & Persistent Database:**
-   - Leverage the installed `express` and `dotenv` packages in `server.ts` (mounting `vite.middlewares` in dev), backed by PostgreSQL or Cloud SQL / Firestore.
-   - Remove plaintext password hashes and seed credentials from client memory (`src/services/db.ts`), replacing SHA-256 client hashing with server-side `argon2`/`bcrypt` + signed HTTP-only session cookies or JWTs.
-2. **Enforce Server-Side & Complete Client-Side RBAC (`CRIT-02`):**
-   - Enforce `user.role` and `user.branches` authorization on every backend route and hide write controls across legacy views (`OperationsViews`, `CostsView`, `InvLayoutView`, `HrView`) for `viewer` users.
-3. **Immutable Audit & State Mutations (`MED-08`):**
-   - Migrate to immutable state updates backed by backend audit logging without the 200-entry array cap.
-4. **Optional AI & Customs Integrations:**
-   - If utilizing `@google/genai` and `GEMINI_API_KEY` (declared in `metadata.json`), implement server-side `/api/*` endpoints (e.g., unstructured PDF/Word SI parsing or HS-code classification) strictly behind authenticated backend routes.
-   - Explore Nafeza ACI API integration to automate 19-digit ACID verification and manifest status sync.
+- Add `"test": "tsx --test src/utils/*.test.ts"` to `package.json` and a CI workflow running `lint`, `test` and `build`.
+- Fix the esbuild pin so `npm install` works (`LOW-05`).
+- Code-split large views with `React.lazy` (`LOW-06`).
+- Add Playwright smoke tests for the flows in [USER-FLOWS](./USER-FLOWS/README.md).
+- Remove unused dependencies and the prototype HTML in `public/` (`LOW-02`).
+- Keep more than 200 audit entries, or archive older ones (`LOW-07`).
 
 ---
 
-## Phase 4: Testing Automation, Cleanup & CI/CD (Ongoing)
+## Done since the previous roadmap
 
-1. Add `"test": "npx tsx --test src/utils/calculations.test.ts"` to `package.json` and expand unit tests to cover `getRateOfForDate`, `convertToEgp`, `docxHelper.ts` round-trip generation/parsing, and `src/services/db.ts`.
-2. Add Vitest + React Testing Library tests for `ShippingInstructionView`, `BookingsView` (`.docx` upload, Submit/Approve, VGM modal), `BlsView` (cargo release gate), `InvoicesView`, `BillsView` (`PV-*` posting), and `FinancialReportsView`.
-3. Add ESLint configuration alongside `tsc --noEmit`.
-4. Remove unused prototype file `/public/assets/aistudio/ShipERP_4_66db9365.html` and unused npm dependencies (`motion`, etc. if not adopted).
-5. Add GitHub Actions / Cloud Build CI pipeline running `npm run lint`, `npm test`, and `npm run build`.
+- Legacy CSS migrated to Tailwind (`CRIT-01`).
+- ACID details sheet prints (`HIGH-01`); KPI scorecards use real settings (`HIGH-03`); fees use tariffs and raise invoices (`HIGH-04`).
+- Double-entry ledger with 19 system accounts; invoices, receipts, debit/credit notes, bills, payments, cheques, bank and treasury movements, custodies, commissions and depreciation post journals (`HIGH-06`).
+- Dashboards and aging convert currencies (`HIGH-07`); department dashboards with charts.
+- Credit-check bug, manifest print voyage data, company logo save and font restore fixed (`MED-01`, `MED-04`, `MED-05`, `MED-06`).
+- All categories master-data catalogue with "+ Add new" (`MED-11`).
+- Department access in `roles.ts`, including direct-URL protection for HR.
+- B/L container lines, fillable PDF SI, Containers & VGM window, dd/mm/yyyy dates, A4 finance documents, print layouts A/B/C, downloads inside sandboxed viewers.

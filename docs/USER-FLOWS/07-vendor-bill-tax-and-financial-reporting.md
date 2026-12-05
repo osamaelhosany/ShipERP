@@ -1,60 +1,50 @@
-# WF-07: Vendor Bills, Payment Vouchers, Taxes & Financial Statements
+# WF-07: Vendor Bills, Payments, VAT and Financial Statements
 
 ## 1. Business Purpose
-Execute the Accounts Payable and Statutory Reporting cycle: register suppliers, record multi-currency Vendor Bills with date-specific FX rates and Input VAT, settle bills via Bank & Boxes Payment Vouchers (`PV-*`), reconcile Tax filings (Output VAT vs Input VAT), and generate consolidated EGP Financial Statements.
+Record vendor invoices (terminal, stevedoring, haulage, slot, agency, overheads) against the right cost accounts and references, pay vendors, and produce the monthly VAT figures and management statements.
 
 ## 2. Starting Point
-Finance user (`finance` or `admin`) opens Accounting modules **1. Vendors**, **5. Create & list bills**, **6. Currencies & FX rates**, **7. Taxes reports**, or **8. Financial reports**.
+A `finance` or `admin` user. Screens: **Accounting → Bills & payments**, **Cheques**, **Vendor reports**, **Tax rates**, **Tax reports**, **Financial reports**.
 
 ## 3. Sequence Diagram
 
 ```mermaid
 sequenceDiagram
-    actor Fin as Finance User
-    participant VND as VendorsView
-    participant BILL as BillsView
-    participant ACC as AccountingView
-    participant TAX as TaxesReportView
-    participant FIN as FinancialReportsView
-    participant DB as services/db.ts
+    actor Fin as Finance (finance/admin)
+    participant BILL as Bills & payments
+    participant CHQ as Cheques
+    participant AP as Vendor reports
+    participant TAX as Tax reports
+    participant FS as Financial reports
+    participant GL as Ledger
 
-    Fin->>VND: Create Vendor (category from VENDOR_TYPES, Tax ID, terms, IBAN)
-    VND->>DB: Save vendor in db.m.vendors
+    Fin->>BILL: Vendor, bill date, due date, currency, reference
+    Fin->>BILL: Lines from service items (cost account), VAT at rate in force
+    BILL->>GL: syncBills: Dr cost accounts + Dr 1510 VAT input / Cr 2110 (vendor)
 
-    Fin->>BILL: Select Vendor, Bill Date, Currency & Reference
-    BILL->>BILL: Lookup rate on Bill Date via getRateOfForDate()
-    Fin->>BILL: Enter line items & Input VAT -> Save & Post Vendor Bill
-    BILL->>DB: Save VendorBill (BILL-*, status: 'unpaid')
+    alt Transfer or cash
+        Fin->>BILL: Payments tab: bank / cash, allocate to bills
+        BILL->>GL: Dr 2110 at bill rate / Cr bank, FX diff to 4900
+    else Cheque
+        Fin->>CHQ: Issue cheque (next serial from cheque book), allocate to bills
+        CHQ->>GL: Dr 2110 / Cr 2120 cheques payable
+        Fin->>CHQ: Paid by bank
+        CHQ->>GL: Dr 2120 / Cr bank
+    end
 
-    Fin->>BILL: Click 'Pay Bill' -> Pick Bank / Box Account -> Confirm Payment
-    BILL->>DB: Bill -> 'paid' + Post Payment Voucher (PV-*, dir: 'out') in db.txns
-    DB-->>ACC: Reflect outflow in Chart of Accounts & Bank Reconciliation
-
-    Fin->>TAX: Open 7. Taxes reports (filter date range)
-    TAX-->>Fin: Output VAT (Invoices) - Input VAT (Bills) = Net VAT Payable + Est. Corp Tax
-
-    Fin->>FIN: Open 8. Financial reports
-    FIN-->>Fin: Income Statement (P&L), Balance Sheet, Trial Balance, Ref Profitability
+    Fin->>AP: Balances, aging by due date, vendor statement
+    Fin->>TAX: Period: output VAT - input VAT = net VAT payable
+    Fin->>FS: Income statement, balance sheet, trial balance, reference profitability
 ```
 
 ## 4. Detailed Steps & System Responses
-1. **Vendor Onboarding (`VendorsView`):** Create supplier profiles with `VENDOR_TYPES` category, Tax ID, contact details, default currency, credit/cash terms, and IBAN/bank details; inspect historical EGP spend and unpaid payables in **Vendors Reports**.
-2. **Chart of Accounts & Dated FX Setup (`AccountingView` & `RatesView`):** Ensure `bank_boxes`, `expenses`, `accounts_payable`, `accounts_receivable`, `fixed_assets`, and `equities` accounts exist in COA, and daily currency rates are logged in `Exchange Rates (Date by Date)`.
-3. **Vendor Bill Recording (`BillsView`):**
-   - Selecting a vendor pre-fills name and currency; changing `Bill Date` or `Currency` automatically resolves `rate` via `getRateOfForDate`.
-   - Line items compute Subtotal, Input VAT (`tax`), and Total (`amount`), persisted in `db.bills` (`BILL-{BRANCH}-{YYYY}-{SEQ}`).
-4. **Bill Settlement & Automatic Payment Voucher (`BillsView:handleConfirmPayBill`):**
-   - Clicking **Pay Bill** lets Finance select a `Bank and Boxes` account.
-   - Confirming sets `status = 'paid'`, converts the bill total into the payment account's currency if different, and posts an outflow `JournalTransaction` (`PV-{BRANCH}-{YYYY}-{SEQ}`) to `db.txns` (`dir: 'out'`), immediately updating account book balances in `AccountingView` and Trial Balance.
-5. **VAT & Corporate Tax Compliance (`TaxesReportView`):**
-   - Aggregates `db.invoices` (Output VAT), `db.bills` (Input VAT), and `db.costs` in EGP across branch & date filters, computing `Net VAT Payable / (Credit)` and estimated corporate tax (`db.rpt.tax`).
-   - **Print Tax Report** exports the register via `PrintModal`.
-6. **Financial Statements (`FinancialReportsView`):**
-   - **Income Statement (P&L):** Revenue minus Vendor Bills, Direct Costs, Expense account JVs, Overhead (`db.rpt.oh`), and Corporate Tax.
-   - **Balance Sheet:** Bank & Boxes + AR (Open Invoices + AR control) + Fixed Assets vs AP (Unpaid Bills + AP control) + Equities + Net Profit.
-   - **Trial Balance:** Consolidated EGP opening, debits, credits, and closing balance per COA account.
-   - **Reference Profitability:** Per-file EGP margin combining invoices, bills, and direct costs.
+1. **Bill:** each line posts to its service item's cost account; without one, to the bill account, `5110 Direct voyage costs` when the bill has a reference, else `6110 G&A`. Edits re-post, deletes reverse.
+2. **Payment:** `recordBillPayment` with allocation; unallocated amounts are vendor advances. **Void** reverses with a reason.
+3. **Cheques issued:** `issueCheque` takes the next serial from the bank account's active cheque book; spoiled leaves are recorded with `spoilChequeLeaf`.
+4. **Tax report:** VAT rate per document comes from Tax rates (FEAT-34); the income tax estimate uses the income tax rate in force on the period end.
+5. **Statements:** see the limits in FEAT-28; use the trial balance as the control.
 
 ## 5. Error & Recovery Scenarios
-- **Cross-Currency Bill Payment:** If a USD Vendor Bill is settled from an EGP Bank Box, `handleConfirmPayBill` converts the USD bill EGP equivalent using today's account currency FX rate before posting the `PV-*` transaction.
-- **No Journal Entry Option:** Selecting `-- Mark paid without journal entry --` marks the bill `paid` in `db.bills` without affecting cash/bank balances in `db.txns`.
+- **Bill with payments:** reduce it with care; payments stay allocated. Void the payment first if the bill is wrong.
+- **Legacy bills:** post them from the banner on Bills & payments › Payments; their old single-sided bank movement is replaced by the payment.
+- **VAT on notes and custody receipts** is not in the tax report yet (FEAT-28); check `1510` and `2210` balances in the trial balance before filing.

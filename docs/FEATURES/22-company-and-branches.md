@@ -23,8 +23,8 @@
 
 ## Feature Dependencies
 - `db.brand` feeds `LoginScreen`, `Sidebar`, `BillOfLadingDoc`, `InvoiceDoc`, `BookingConfirmationDoc`, `ManifestDoc`, `StatementDoc`.
-- `db.branches` feeds `Header` branch switcher, `seq()` document prefixes, and branch filtering across views.
+- `db.branches` feeds `seq()` document prefixes, user branch lists and branch filtering. The header branch selector was removed; screens now work on all branches the user may see.
 
 ## Developer Notes
-- **Logo Preservation Bug (`AdminViews.tsx:45-52`):** `nextBrand` should spread `...db.brand` so `logo`, `logo_h`, and `show_doc_logo` are not dropped when saving company profile text fields.
+- **Resolved:** saving the company profile keeps the existing logo, logo size and document-logo setting.
 - **Branch Currency Input:** `currency` state exists (`useState('EGP')`) without an input/select in `BranchesView`, and there is no toggle to deactivate (`active: false`) a branch.

@@ -43,3 +43,9 @@
 - **Known Print Issues:**
   1. In `App.tsx`, `PrintModal` is rendered outside `<main>` inside `#root`. `.print-dialog` uses `position: absolute; top: 0; left: 0`, which can clip multi-page printouts on some browsers if parent containers enforce `overflow-hidden` / `max-h-[92vh]`.
   2. `InvoiceDoc` does not apply `tpl.paper`, `tpl.tstyle`, `tpl.fsize`, or `tpl.footer` even though `.bl.inv .ts-striped` / `.ts-plain` CSS rules exist in `src/index.css`.
+
+## Updates (December 2026)
+- **Selectable layouts:** booking confirmation, B/L and manifest print in layout A, B or C chosen in Admin › Appearance (`BookingLayoutDoc`, `BlLayoutDoc`, `ManifestLayoutDoc`). They print every container, seal and VGM from the booking's container list or the B/L's container lines, and are English only.
+- **A4 finance documents:** invoices (titled *Invoice* or *Statement*), receipt vouchers, debit / credit notes and cheque vouchers (amount in words) print on true A4 through `A4Sheet` (`src/components/documents/FinanceDocs.tsx`).
+- **More printable reports:** treasury day book and account ledger (FEAT-31), bank statement (FEAT-32), client / agent and vendor statements (FEAT-29, FEAT-27), manifest reports (FEAT-05), reference profitability (FEAT-15).
+- **Downloads (`src/utils/saveFile.ts`):** blank and filled SI / Declaration PDFs, `.docx` files and CSV exports go through one `saveFile()` helper. Inside a sandboxed viewer that blocks direct downloads (such as the published preview) it uses the host's `downloads` capability, which asks the user to confirm the save; elsewhere it is a normal browser download. `saveCsv` adds a UTF-8 BOM so Excel opens Arabic text correctly. PDF errors are shown instead of failing silently.

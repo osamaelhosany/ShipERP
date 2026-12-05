@@ -39,3 +39,7 @@ Legacy rows (`type` = booking / bl / manifest / cancel) are read through `normal
 - `src/views/FeesView.tsx` (screen), re-exported from `src/views/OperationsViews.tsx`.
 - `src/utils/fees.ts`: `FEE_KINDS`, `normalizeKind`, `feeTiming`, `tariffFor`, `feeTotals`, `feeState`, `feeInvoice`; tests in `src/utils/fees.test.ts`.
 - `src/App.tsx`: `handleNavigateToFee` stores the clicked document as `feePrefill`.
+
+## Access note (December 2026)
+- Since department access was introduced (FEAT-23), Amend & cancel fees is an **Operations** screen: `finance` users can no longer open it, although the code still lets `finance` record and approve fees (`canApprove = admin || finance`). Today only an admin can approve discounted, waived or above-limit fees. Add `fees` to `FINANCE_VIEWS` in `src/utils/roles.ts`, or give finance an approvals list, to restore the intended four-eyes control.
+- The Finance dashboard shows *Unbilled amend fees* and links to this screen only for roles that can open it.
