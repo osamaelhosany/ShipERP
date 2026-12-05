@@ -786,7 +786,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
       booking_id: bkgId,
       ref_id: ref.id,
       seal: 'EG-99201',
-      cond: 'sound',
+      cond: 'normal',
       note: 'Gate-in verified under booking ' + bkgNo,
       by: adminUser.email,
       created_at: nowIso(),
@@ -838,6 +838,18 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
 
 let cachedDb: ShipERPDatabase | null = null;
 
+/** Container condition "sound" was renamed to "normal": update saved moves. Returns true when anything changed. */
+export function migrateMoveConditions(db: Pick<ShipERPDatabase, 'cmoves'>): boolean {
+  let changed = false;
+  for (const m of db.cmoves || []) {
+    if ((m.cond as string | undefined) === 'sound') {
+      m.cond = 'normal';
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export async function loadDatabase(): Promise<ShipERPDatabase> {
   if (cachedDb) return cachedDb;
 
@@ -863,9 +875,10 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
         ensureLedger(parsed);
         // Single-container B/Ls saved before container lines existed become one line each.
         const migratedBls = migrateBlLines(parsed.bls);
+        const migratedConds = migrateMoveConditions(parsed);
         const seeded = await seedDemoUsers(parsed);
         cachedDb = parsed;
-        if (seeded || migratedBls) saveDatabase(parsed);
+        if (seeded || migratedBls || migratedConds) saveDatabase(parsed);
         return parsed;
       }
     }

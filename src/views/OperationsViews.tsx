@@ -48,7 +48,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
     date: today,
     loc: masterOptions(db, 'storage_locations')[0]?.value || '',
     seal: '',
-    cond: 'sound',
+    cond: 'normal',
     note: '',
   });
 

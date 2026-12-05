@@ -163,7 +163,7 @@ export function opsDashboard(db: ShipERPDatabase, s: Scope): OpsDashboard {
   let damaged = 0;
   for (const v of last.values()) {
     if (!['gate_out', 'load_vessel'].includes(v.event)) inYard += 1;
-    if (v.cond && v.cond !== 'sound') damaged += 1;
+    if (v.cond && v.cond !== 'normal' && v.cond !== 'sound') damaged += 1;
   }
 
   // Nafeza: ACID gate, ACID validity, e-manifest 48h deadline.

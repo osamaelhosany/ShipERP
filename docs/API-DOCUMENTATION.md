@@ -31,7 +31,7 @@ Domain modules follow one convention: `fn(db, input, user) => { db: nextDb, ... 
 ### 2.2 Lifecycle & Persistence Functions
 
 #### `loadDatabase(): Promise<ShipERPDatabase>`
-- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, runs `ensureLedger` (system accounts, tax rates, journal arrays), migrates single-container B/Ls to container lines (`migrateBlLines`), adds the demo department users once in a demo build only (`seedDemoUsers`), caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
+- **Behavior:** Returns an in-memory `cachedDb` reference if already loaded. Otherwise reads `localStorage.getItem('shiperp.v1')`, validates `parsed.schema_version === 1 && parsed.branches && parsed.users`, backfills missing `bills`, `rate_history`, and `shipping_instructions` arrays on older payloads, runs `ensureLedger` (system accounts, tax rates, journal arrays), migrates single-container B/Ls to container lines (`migrateBlLines`), renames the old container condition `sound` to `normal` on saved moves (`migrateMoveConditions`), adds the demo department users once in a demo build only (`seedDemoUsers`), caches and returns it. If missing, corrupt, or invalid, calls `createInitialDatabase()`, persists it via `saveDatabase()`, and returns the seeded database.
 - **Errors:** Logs `console.warn` on `JSON.parse` failure and falls back to re-seeding.
 
 #### `saveDatabase(db: ShipERPDatabase): void`

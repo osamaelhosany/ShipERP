@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateMove, moveBillingLinks, moveSoftLinks, moveFromDraft, diffMove, locationName, MoveDraft } from './containerMoves';
+import { validateMove, moveBillingLinks, moveSoftLinks, moveFromDraft, diffMove, locationName, normCond, MoveDraft } from './containerMoves';
 import type { ContainerMove, ShipERPDatabase } from '../types/erp';
 
 const db = (extra: Partial<ShipERPDatabase> = {}): ShipERPDatabase =>
@@ -16,7 +16,7 @@ const db = (extra: Partial<ShipERPDatabase> = {}): ShipERPDatabase =>
 
 const draft = (o: Partial<MoveDraft> = {}): MoveDraft => ({
   cno: 'MSKU9281727', ctype: '40HC', event: 'gate_in', date: '2026-12-01', loc: 'Alexandria Old Yard',
-  seal: '', cond: 'sound', note: '', ...o,
+  seal: '', cond: 'normal', note: '', ...o,
 });
 const move = (o: Partial<ContainerMove>): ContainerMove =>
   ({ id: 'x', cno: 'MSKU9281727', event: 'gate_in', date: '2026-12-01', loc: 'Alexandria Old Yard', created_at: '', ...o }) as ContainerMove;
@@ -55,4 +55,11 @@ test('edit keeps identity and stamps; diff and legacy location ids', () => {
   assert.equal((after as any).updated_by, 'b@x');
   assert.equal(locationName(db(), 'L1'), 'Alexandria Old Yard');
   assert.match(diffMove(db(), before, after), /location: Alexandria Old Yard → Damietta Quay Depot/);
+});
+
+test('normCond maps the old "sound" condition and blanks to "normal"', () => {
+  assert.equal(normCond('sound'), 'normal');
+  assert.equal(normCond(undefined), 'normal');
+  assert.equal(normCond('damaged'), 'damaged');
+  assert.equal(normCond('needs repair'), 'needs repair');
 });
