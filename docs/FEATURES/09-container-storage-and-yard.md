@@ -10,7 +10,7 @@
 
 ## User Experience
 - **Accessibility:** Sidebar → **Operations** → **Container storage** (`currentView === 'storage'`); Operations dashboard *Export containers by stage* card.
-- **Form:** container no., type (container types master), event, location (must come from the **Storage locations** category), move date, seal, EIR condition (sound / damaged / needs repair) and remarks.
+- **Form:** container no., type (container types master), event, location (must come from the **Storage locations** category), move date, seal, EIR condition (normal / damaged / needs repair) and remarks.
 - **Rules:**
   - ISO 6346 check digit on the container number.
   - No future dates; gate-out not before the container's gate-in.

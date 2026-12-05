@@ -16,7 +16,12 @@ export const MOVE_EVENTS: Array<{ value: ContainerMove['event']; label: string }
   { value: 'survey', label: 'Survey / Inspection' },
 ];
 
-export const MOVE_CONDITIONS: Array<NonNullable<ContainerMove['cond']>> = ['sound', 'damaged', 'needs repair'];
+export const MOVE_CONDITIONS: Array<NonNullable<ContainerMove['cond']>> = ['normal', 'damaged', 'needs repair'];
+
+/** EIR condition, mapping the old "sound" value (renamed to "normal") and blanks to "normal". */
+export function normCond(c?: string): NonNullable<ContainerMove['cond']> {
+  return c === 'damaged' || c === 'needs repair' ? c : 'normal';
+}
 
 export interface MoveDraft {
   cno: string;
@@ -49,7 +54,7 @@ export function draftFromMove(db: ShipERPDatabase, m: ContainerMove): MoveDraft 
     date: m.date,
     loc: locationName(db, m.loc),
     seal: m.seal || '',
-    cond: m.cond || 'sound',
+    cond: normCond(m.cond),
     note: m.note || '',
   };
 }

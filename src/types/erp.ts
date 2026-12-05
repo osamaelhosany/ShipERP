@@ -963,7 +963,7 @@ export interface ContainerMove extends BaseEntity {
   booking_id?: string;
   ref_id?: string;
   seal?: string;
-  cond?: 'sound' | 'damaged' | 'needs repair';
+  cond?: 'normal' | 'damaged' | 'needs repair';
   note?: string;
   by?: string;
 }
