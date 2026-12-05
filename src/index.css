@@ -284,3 +284,36 @@ body {
     display: none !important;
   }
 }
+
+/* Dashboard charts (validated with the dataviz palette checks: categorical slots 1-4, ordinal blue ramp). */
+:root,
+:root[data-theme="ocean"] {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-3: #00b894;
+  --viz-4: #f2a600;
+  --viz-o1: #84b9f3;
+  --viz-o2: #519ced;
+  --viz-o3: #2370cd;
+  --viz-o4: #1757ac;
+  --viz-o5: #0e3d7e;
+  --viz-grid: #e7edf2;
+  --viz-axis: #c2ccd4;
+  --viz-good: #0aac23;
+  --viz-warn: #fbb315;
+  --viz-serious: #f18a59;
+  --viz-crit: #dc3c3d;
+}
+:root[data-theme="harbor"] {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-3: #00a888;
+  --viz-4: #d28e05;
+  --viz-o1: #1757ac;
+  --viz-o2: #2370cd;
+  --viz-o3: #338ced;
+  --viz-o4: #6aabf1;
+  --viz-o5: #b6d5f8;
+  --viz-grid: #22384a;
+  --viz-axis: #3a5266;
+}

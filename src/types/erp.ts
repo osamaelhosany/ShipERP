@@ -1279,4 +1279,6 @@ export interface ShipERPDatabase {
   m: Record<string, MasterGenericItem[]>;
   audit: AuditEntry[];
   seeded_items?: number;
+  /** Demo department users (ops / finance / hr) were added once. */
+  demo_users_seeded?: boolean;
 }

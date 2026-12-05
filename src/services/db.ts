@@ -207,6 +207,25 @@ export function createNewUcr(
   return ucr;
 }
 
+/** One demo sign-in per department, so each department dashboard can be tried. Disable or delete them in production. */
+export const DEMO_USERS: Array<{ name: string; email: string; password: string; role: User['role'] }> = [
+  { name: 'Omar Operations', email: 'ops@shiperp.local', password: 'Ops@123', role: 'ops' },
+  { name: 'Fatma Finance', email: 'finance@shiperp.local', password: 'Finance@123', role: 'finance' },
+  { name: 'Hana HR', email: 'hr@shiperp.local', password: 'Hr@123', role: 'hr' },
+];
+
+/** Adds the demo department users once (skips any email already registered). */
+export async function seedDemoUsers(db: ShipERPDatabase): Promise<boolean> {
+  if (db.demo_users_seeded) return false;
+  const branches = db.branches.map((b) => b.id);
+  for (const d of DEMO_USERS) {
+    if (db.users.some((u) => u.email.toLowerCase() === d.email)) continue;
+    db.users.push({ id: uid(), name: d.name, email: d.email, pass: await hashPassword(d.password), role: d.role, branches, active: true, must_change: false, created_at: nowIso(), created_by: 'system' });
+  }
+  db.demo_users_seeded = true;
+  return true;
+}
+
 export async function createInitialDatabase(): Promise<ShipERPDatabase> {
   const b1: Branch = {
     id: uid(),
@@ -805,6 +824,7 @@ export async function createInitialDatabase(): Promise<ShipERPDatabase> {
   db.bills = [sampleBill];
 
   ensureLedger(db);
+  await seedDemoUsers(db);
   logAudit(db, 'system.init', 'ShipERP initialized with sample data', adminUser.email);
 
   return db;
@@ -835,7 +855,9 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
         }
         if (!parsed.shipping_instructions) parsed.shipping_instructions = [];
         ensureLedger(parsed);
+        const seeded = await seedDemoUsers(parsed);
         cachedDb = parsed;
+        if (seeded) saveDatabase(parsed);
         return parsed;
       }
     }
