@@ -3,6 +3,7 @@ import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
 import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
 import { applyFont } from '../utils/appearance';
+import { DocHeadersPanel } from '../components/documents/DocHeadersPanel';
 import { DesignThumb } from '../components/documents/InvoiceDesignDoc';
 import { PRESETS, resolveDesignStore, sampleCtx } from '../components/documents/invoiceDesign';
 import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
@@ -712,6 +713,8 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
           </div>
         ))}
       </div>
+      <DocHeadersPanel db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} />
+
       <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
@@ -730,7 +733,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
         </div>
         <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
           {invStore.items.map((d) => {
-            const active = (invStore.active || invStore.items[0].id) === d.id && !!db.inv_designs;
+            const active = invStore.active === d.id;
             return (
               <button
                 key={d.id}
@@ -753,7 +756,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
             );
           })}
         </div>
-        {!db.inv_designs && (
+        {!invStore.active && (
           <p className="text-[11px] text-[var(--mut)] m-0">No design picked yet: invoices print with the standard layout until you choose one.</p>
         )}
       </div>

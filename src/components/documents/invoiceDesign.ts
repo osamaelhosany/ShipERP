@@ -565,13 +565,13 @@ export const resolveDesignStore = (db: ShipERPDatabase): InvoiceDesignStore => {
   const s = db.inv_designs;
   if (s && s.items && s.items.length) return { ...s, company: s.company || defaultCompany(db.brand, db) };
   const items = PRESETS.map((p) => designFromPreset(p.key));
-  return { active: items[0].id, items, company: defaultCompany(db.brand, db) };
+  return { active: undefined, items, company: defaultCompany(db.brand, db) };
 };
 
 export const activeDesign = (db: ShipERPDatabase): InvoiceDesign | undefined => {
-  if (!db.inv_designs?.items?.length) return undefined; // never customised: keep the original invoice print
   const s = db.inv_designs;
-  return s.items.find((d) => d.id === s.active) || s.items[0];
+  if (!s?.active || !s.items?.length) return undefined; // no design picked: keep the original invoice print
+  return s.items.find((d) => d.id === s.active);
 };
 
 /** Builds the data context for one invoice from the database. */

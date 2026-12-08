@@ -87,6 +87,8 @@ export interface GenerateSiPdfOptions {
   data?: SiData;
   /** Read-only booking particulars (vessel, routing, equipment...) printed under the booking reference. */
   bookingSummary?: Array<[string, string]>;
+  /** Letterhead from Admin > Appearance > Document headers: logo (PNG/JPEG data URL) and company detail lines. */
+  header?: { logo?: string; showLogo?: boolean; logoH?: number; lines?: string[] };
   /** Blank container rows in the customer form. */
   containerRows?: number;
 }
@@ -200,20 +202,43 @@ export async function generateSiPdf(opts: GenerateSiPdfOptions): Promise<Uint8Ar
 
   // ------------------------------------------------------------------ header
   newPage();
-  page.drawRectangle({ x: MARGIN, y: y - 46, width: CONTENT_W, height: 46, color: accent });
-  page.drawText(company, { x: MARGIN + 10, y: y - 18, size: 13, font: bold, color: rgb(1, 1, 1) });
+  const hLines = (opts.header?.lines || []).map((l) => latin(l)).filter(Boolean).slice(0, 5);
+  const bandH = Math.max(46, 40 + hLines.length * 8.5);
+  page.drawRectangle({ x: MARGIN, y: y - bandH, width: CONTENT_W, height: bandH, color: accent });
+  let textX = MARGIN + 10;
+  const logoUrl = opts.header?.showLogo !== false ? opts.header?.logo || '' : '';
+  const m = /^data:image\/(png|jpe?g);base64,(.+)$/i.exec(logoUrl);
+  if (m) {
+    try {
+      const bytes = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+      const img = /png/i.test(m[1]) ? await pdf.embedPng(bytes) : await pdf.embedJpg(bytes);
+      const maxH = Math.min(bandH - 10, Math.max(20, (opts.header?.logoH || 44) * 0.75));
+      const sc = Math.min(maxH / img.height, 110 / img.width);
+      const w = img.width * sc;
+      const h = img.height * sc;
+      page.drawRectangle({ x: MARGIN + 6, y: y - 5 - h - 4, width: w + 8, height: h + 8, color: rgb(1, 1, 1) });
+      page.drawImage(img, { x: MARGIN + 10, y: y - 5 - h, width: w, height: h });
+      textX = MARGIN + 10 + w + 14;
+    } catch {
+      /* unreadable logo: print the name only */
+    }
+  }
+  page.drawText(company, { x: textX, y: y - 18, size: 13, font: bold, color: rgb(1, 1, 1) });
   page.drawText(`${docTitle(docType)} - EXPORT SHIPMENT`, {
-    x: MARGIN + 10,
-    y: y - 35,
-    size: 10,
+    x: textX,
+    y: y - 31,
+    size: 9,
     font: bold,
     color: rgb(0.85, 0.92, 0.98),
   });
+  hLines.forEach((l, i) =>
+    page.drawText(fit(l, font, 6.8, PAGE_W - MARGIN - 175 - textX), { x: textX, y: y - 42 - i * 8.5, size: 6.8, font, color: rgb(0.85, 0.92, 0.98) })
+  );
   const refLabel = 'REF:';
   page.drawText(refLabel, { x: PAGE_W - MARGIN - 160, y: y - 18, size: 8, font: bold, color: rgb(1, 1, 1) });
-  y -= 46;
+  y -= bandH;
   // Reference box inside header (read only, filled by the line)
-  addText('meta.ref', PAGE_W - MARGIN - 135, y + 34, 125, 14, String(data.no || ''), false, true);
+  addText('meta.ref', PAGE_W - MARGIN - 135, y + bandH - 12, 125, 14, String(data.no || ''), false, true);
   // Hidden doc-type marker
   const marker = form.createTextField('meta.doc_type');
   marker.setText(docType);

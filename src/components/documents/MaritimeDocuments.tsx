@@ -13,7 +13,7 @@ import { fmtDate, fmtDateOr } from '../../utils/dates';
 import { A4Sheet } from './A4Sheet';
 
 interface DocHeaderProps {
-  brand?: Partial<CompanyBrand>;
+  brand?: Partial<CompanyBrand> & { lines?: string[] };
   title: string;
   customLogo?: string;
   color?: string;
@@ -35,6 +35,12 @@ export const DocHeader: React.FC<DocHeaderProps> = ({ brand, title, customLogo, 
           <span className="lg font-black text-2xl tracking-tighter" style={{ color }}>
             {brand?.name || 'ShipERP LINES'}
           </span>
+        )}
+        {brand?.lines && (
+          <div className="text-[9px] leading-tight text-gray-700">
+            {logo && brand.show_doc_logo !== false && <div className="font-bold text-[11px] text-black">{brand.name}</div>}
+            {brand.lines.map((l, i) => <div key={i}>{l}</div>)}
+          </div>
         )}
       </div>
       <div className="tt text-right font-black text-lg tracking-tight leading-tight uppercase">

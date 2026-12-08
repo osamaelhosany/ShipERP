@@ -1,3 +1,4 @@
+import { docBrand } from './components/documents/docHeaders';
 import { InvoiceDesignerView } from './views/InvoiceDesignerView';
 import { InvoiceDesignDoc } from './components/documents/InvoiceDesignDoc';
 import { activeDesign, buildCtx } from './components/documents/invoiceDesign';
@@ -223,7 +224,7 @@ export default function App() {
           layout={layoutsFor(db).booking}
           booking={booking}
           bl={bl}
-          brand={db.brand}
+          brand={docBrand(db, 'booking')}
           branch={branch}
         />
       ),
@@ -241,7 +242,7 @@ export default function App() {
           layout={layoutsFor(db).bl}
           bl={bl}
           booking={db.bookings.find((b) => b.id === bl.booking_id)}
-          brand={db.brand}
+          brand={docBrand(db, 'bl')}
           branch={branch}
           ucrNo={ucr}
           mode={mode}
@@ -290,7 +291,7 @@ export default function App() {
             bls={voyageBls}
             isDgOnly
             voyData={db.voy?.[voyageKey]}
-            brand={db.brand}
+            brand={docBrand(db, 'manifest')}
           />
         ) : (
           <ManifestLayoutDoc
@@ -301,7 +302,7 @@ export default function App() {
             acids={db.acids}
             invoices={db.invoices}
             voyData={db.voy?.[voyageKey]}
-            brand={db.brand}
+            brand={docBrand(db, 'manifest')}
             branch={db.branches.find((b) => b.id === voyageBls[0]?.branch_id)}
           />
         )
