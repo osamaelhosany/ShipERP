@@ -19,7 +19,8 @@ import {
 import { ReceiptForm } from './ReceivablesView';
 import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/receivables';
 import { fmtMoney } from '../utils/ledger';
-import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt } from 'lucide-react';
+import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt, FileSpreadsheet } from 'lucide-react';
+import { exportInvoiceListXlsx, exportInvoiceXlsx } from '../utils/xlsxExport';
 import { DateInput } from '../components/DateInput';
 import { serviceItemsFor } from '../utils/masterData';
 import { fmtDate } from '../utils/dates';
@@ -566,9 +567,18 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
           <h3 className="text-base font-bold text-[var(--ink)] m-0">
             Invoices & Receivables ({filteredInvoices.length})
           </h3>
-          <span className="text-xs text-[var(--mut)]">
-            Invoices are created automatically when bookings are confirmed or manually via the form above.
-          </span>
+          <div className="flex items-center gap-3">
+            <span className="text-xs text-[var(--mut)]">
+              Invoices are created automatically when bookings are confirmed or manually via the form above.
+            </span>
+            <button
+              onClick={() => exportInvoiceListXlsx(db, filteredInvoices)}
+              disabled={!filteredInvoices.length}
+              className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-xs font-semibold text-[var(--ink)] whitespace-nowrap disabled:opacity-40"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" /> Export to Excel
+            </button>
+          </div>
         </div>
 
         <div className="overflow-x-auto">
@@ -634,6 +644,14 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       >
                         <Printer className="w-3.5 h-3.5" />
                         <span>Print</span>
+                      </button>
+                      <button
+                        onClick={() => exportInvoiceXlsx(db, inv)}
+                        title="Download this invoice as an Excel file (.xlsx)"
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-xs font-semibold text-[var(--ink)]"
+                      >
+                        <FileSpreadsheet className="w-3.5 h-3.5" />
+                        <span>Excel</span>
                       </button>
 
                       {canWrite && inv.status === 'unpaid' && (
