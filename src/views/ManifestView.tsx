@@ -12,6 +12,7 @@ import {
   containerNumbers,
 } from '../utils/manifest';
 import { ManifestLayoutDoc, layoutsFor } from '../components/documents/PrintLayoutDocs';
+import { docBrand } from '../components/documents/docHeaders';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 
@@ -415,7 +416,7 @@ export const ManifestView: React.FC<ManifestViewProps> = ({
                 acids={db.acids}
                 invoices={db.invoices}
                 voyData={vInfo}
-                brand={db.brand}
+                brand={docBrand(db, 'manifest')}
                 branch={db.branches.find((b) => b.id === blsInVoyage[0]?.branch_id)}
               />
             </div>

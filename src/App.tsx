@@ -1,3 +1,7 @@
+import { docBrand } from './components/documents/docHeaders';
+import { InvoiceDesignerView } from './views/InvoiceDesignerView';
+import { InvoiceDesignDoc } from './components/documents/InvoiceDesignDoc';
+import { activeDesign, buildCtx } from './components/documents/invoiceDesign';
 import React, { useState, useEffect } from 'react';
 import {
   ShipERPDatabase,
@@ -56,7 +60,7 @@ import {
 import { UcrView } from './views/UcrView';
 import { ucrDisplay } from './utils/ucr';
 import { 
-  CostsView, RatesView, InvLayoutView 
+  CostsView, RatesView 
 } from './views/FinanceExtraViews';
 import { 
   ClientsView, VendorsView, HrView 
@@ -220,7 +224,7 @@ export default function App() {
           layout={layoutsFor(db).booking}
           booking={booking}
           bl={bl}
-          brand={db.brand}
+          brand={docBrand(db, 'booking')}
           branch={branch}
         />
       ),
@@ -238,7 +242,7 @@ export default function App() {
           layout={layoutsFor(db).bl}
           bl={bl}
           booking={db.bookings.find((b) => b.id === bl.booking_id)}
-          brand={db.brand}
+          brand={docBrand(db, 'bl')}
           branch={branch}
           ucrNo={ucr}
           mode={mode}
@@ -254,7 +258,12 @@ export default function App() {
     const booking = db.bookings.find((b) => b.id === inv.booking_id);
     setPrintDoc({
       title: `${inv.doc_title === 'statement' ? 'Statement' : 'Commercial Tax Invoice'} — ${inv.no}`,
-      content: (
+      content: activeDesign(db) ? (
+        <InvoiceDesignDoc
+          design={activeDesign(db)!}
+          ctx={buildCtx(db, inv, ucrDisplay(db.ucrs?.find((u) => u.id === (inv.ucr_id || booking?.ucr_id))))}
+        />
+      ) : (
         <InvoiceDoc
           invoice={inv}
           booking={booking}
@@ -282,7 +291,7 @@ export default function App() {
             bls={voyageBls}
             isDgOnly
             voyData={db.voy?.[voyageKey]}
-            brand={db.brand}
+            brand={docBrand(db, 'manifest')}
           />
         ) : (
           <ManifestLayoutDoc
@@ -293,7 +302,7 @@ export default function App() {
             acids={db.acids}
             invoices={db.invoices}
             voyData={db.voy?.[voyageKey]}
-            brand={db.brand}
+            brand={docBrand(db, 'manifest')}
             branch={db.branches.find((b) => b.id === voyageBls[0]?.branch_id)}
           />
         )
@@ -718,12 +727,12 @@ export default function App() {
           )}
 
           {currentView === 'invlayout' && (
-            <InvLayoutView
+            <InvoiceDesignerView
               db={db}
               user={currentUser}
-              selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onPrint={(title, content) => setPrintDoc({ title, content })}
             />
           )}
 
@@ -822,6 +831,7 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
               onThemeChange={handleThemeChange}
+              onOpenInvoiceDesigner={() => setCurrentView('invlayout')}
             />
           )}
         </div>

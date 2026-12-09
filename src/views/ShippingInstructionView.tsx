@@ -1,3 +1,5 @@
+import { docBrand } from '../components/documents/docHeaders';
+import { resolveDesignStore } from '../components/documents/invoiceDesign';
 import React, { useMemo, useRef, useState } from 'react';
 import { ShipERPDatabase, User, ShippingInstructionDoc, SiContainerLine, Booking } from '../types/erp';
 import { legacyFromLines, linesFromBooking } from '../utils/blLines';
@@ -481,7 +483,11 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
   };
 
   // ------------------------------------------------------------------ export
-  const brandName = db.brand?.name || 'ShipERP Lines Ltd.';
+  const brandName = resolveDesignStore(db).company?.name || db.brand?.name || 'ShipERP Lines Ltd.';
+  const pdfHeader = (t: SiDocType) => {
+    const b = docBrand(db, t === 'shipping_declaration' ? 'sd' : 'si');
+    return { logo: b.logo, showLogo: b.show_doc_logo, logoH: b.logo_h, lines: b.lines };
+  };
 
   const runPdf = async (work: () => Promise<'saved' | 'declined'>, okMsg: string) => {
     try {
@@ -497,7 +503,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     runPdf(
       () =>
         downloadSiPdf(
-          { docType: t, companyName: brandName },
+          { docType: t, companyName: brandName, header: pdfHeader(t) },
           t === 'shipping_declaration' ? 'Shipping_Declaration_Form.pdf' : 'Shipping_Instruction_Form.pdf'
         ),
       'Blank PDF form downloaded. Send it to the customer to fill in.'
@@ -508,7 +514,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
     return runPdf(
       () =>
         downloadSiPdf(
-          { docType: data.doc_type, companyName: brandName, data, bookingSummary: bookingSummaryRows(data) },
+          { docType: data.doc_type, companyName: brandName, header: pdfHeader(data.doc_type), data, bookingSummary: bookingSummaryRows(data) },
           `${data.doc_type === 'shipping_declaration' ? 'Shipping_Declaration' : 'Shipping_Instruction'}_${data.no || 'DRAFT'}.pdf`
         ),
       'PDF downloaded.'

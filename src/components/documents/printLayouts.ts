@@ -29,7 +29,8 @@ import {
 } from '../../utils/printData.ts';
 import { originalsText } from '../../utils/blLines.ts';
 
-type Brand = Partial<CompanyBrand> | undefined;
+/** Company brand; `lines` are the letterhead details chosen in Admin > Appearance > Document headers. */
+type Brand = (Partial<CompanyBrand> & { lines?: string[] }) | undefined;
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                          */
@@ -41,15 +42,16 @@ const MARK = (bg = '#0e3a5b', fg = '#fff') =>
 const brandName = (b: Brand) => b?.name || 'ShipERP Lines';
 
 const logoImg = (b: Brand, onDark = false) => {
+  if (b?.show_doc_logo === false && b.lines) return '';
   if (b?.logo && b.show_doc_logo !== false) {
-    const h = Math.min(Math.max(b.logo_h || 40, 20), 70);
+    const h = Math.min(Math.max(b.logo_h || 40, 20), 90);
     return `<img src="${esc(b.logo)}" alt="" style="max-height:${h}px;max-width:180px;object-fit:contain${onDark ? ';background:#fff;padding:3px;border-radius:4px' : ''}">`;
   }
   return onDark ? MARK('#fff', '#0e3a5b') : MARK();
 };
 
 const brandLines = (b: Brand) =>
-  [
+  b?.lines ? b.lines.map(esc).join('<br>') : [
     [b?.address].filter(Boolean).join(''),
     [b?.tax_no ? `Tax ID ${b.tax_no}` : '', b?.phone, b?.email].filter(Boolean).join(' · '),
   ]
@@ -60,7 +62,7 @@ const brandLines = (b: Brand) =>
 /** Full letterhead block. */
 const BRAND = (b: Brand, onDark = false) => `<div class="logo">${logoImg(b, onDark)}<div><div class="nm"${onDark ? ' style="color:#fff"' : ''}>${esc(brandName(b))}</div><div class="sb"${onDark ? ' style="color:#b9cde0"' : ''}>${brandLines(b)}</div></div></div>`;
 /** Small logo + name only. */
-const MINI = (b: Brand, city?: string) => `<div class="logo">${logoImg(b)}<div><div class="nm">${esc(brandName(b))}</div><div class="sb">${esc(city || '')}</div></div></div>`;
+const MINI = (b: Brand, city?: string) => `<div class="logo">${logoImg(b)}<div><div class="nm">${esc(brandName(b))}</div><div class="sb">${b?.lines ? brandLines(b) : esc(city || '')}</div></div></div>`;
 
 const dash = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? '-' : esc(v));
 const kg = (v: unknown) => (num(v) ? fmtNum(num(v)) : '');

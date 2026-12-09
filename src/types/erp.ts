@@ -1300,6 +1300,10 @@ export interface ShipERPDatabase {
   shipping_instructions?: ShippingInstructionDoc[];
   brand?: Partial<CompanyBrand>;
   tpl?: Partial<InvoiceLayoutTpl>;
+  /** Invoice print designs (Finance > Invoice layout, Admin > Appearance). */
+  inv_designs?: import('../components/documents/invoiceDesign').InvoiceDesignStore;
+  /** Company letterhead per printed document (Admin > Appearance > Document headers). */
+  doc_headers?: Partial<Record<import('../components/documents/docHeaders').DocHeaderKey, import('../components/documents/docHeaders').DocHeaderCfg>>;
   rpt?: {
     oh?: string | number;
     tax?: string | number;

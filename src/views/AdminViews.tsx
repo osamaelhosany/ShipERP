@@ -3,6 +3,9 @@ import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
 import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
 import { applyFont } from '../utils/appearance';
+import { DocHeadersPanel } from '../components/documents/DocHeadersPanel';
+import { DesignThumb } from '../components/documents/InvoiceDesignDoc';
+import { PRESETS, resolveDesignStore, sampleCtx } from '../components/documents/invoiceDesign';
 import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
 import { resolveLayouts, type LayoutKey, type PrintLayouts } from '../utils/printData';
 import { 
@@ -19,6 +22,7 @@ interface AdminViewProps {
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
   onThemeChange?: (theme: string) => void;
+  onOpenInvoiceDesigner?: () => void;
 }
 
 /* ----------------------------------------------------
@@ -549,8 +553,15 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
   onSaveDb,
   onNotify,
   onThemeChange,
+  onOpenInvoiceDesigner,
 }) => {
   const layouts = resolveLayouts(db.print_layouts);
+  const invStore = resolveDesignStore(db);
+  const invCtx = sampleCtx(db);
+  const selectInvoiceDesign = (id: string) => {
+    onSaveDb({ ...db, inv_designs: { ...invStore, active: id } });
+    onNotify?.(`Invoices will print with the "${invStore.items.find((d) => d.id === id)?.name}" design`);
+  };
   const docGroups: Array<{ key: keyof PrintLayouts; title: string; hint: string }> = [
     { key: 'booking', title: 'Booking confirmation', hint: 'Printed from Bookings > Print confirmation.' },
     { key: 'bl', title: 'Bill of lading / sea waybill', hint: 'Used for drafts, originals and copies. Containers and seals come from the booking container list.' },
@@ -701,6 +712,53 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
             </div>
           </div>
         ))}
+      </div>
+      <DocHeadersPanel db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} />
+
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
+              <Printer className="w-5 h-5 text-[var(--ac)]" /> Invoice designs
+            </h3>
+            <p className="text-xs text-[var(--mut)] mt-1 mb-0">
+              Pick the design every tax invoice prints with. Open the designer to move elements, choose the data to print, add labels and tables, and type the company details.
+            </p>
+          </div>
+          {onOpenInvoiceDesigner && (
+            <button onClick={onOpenInvoiceDesigner} className="px-3 py-1.5 text-xs rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer">
+              Open invoice designer
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+          {invStore.items.map((d) => {
+            const active = invStore.active === d.id;
+            return (
+              <button
+                key={d.id}
+                onClick={() => selectInvoiceDesign(d.id)}
+                aria-pressed={active}
+                className={`p-2.5 rounded-xl border text-left transition cursor-pointer flex flex-col gap-2 items-center ${
+                  active ? 'border-[var(--ac)] ring-2 ring-[var(--ac)]/40' : 'border-[var(--ln)] hover:border-[var(--mut)]'
+                } bg-[var(--sf)]`}
+              >
+                <DesignThumb design={d} ctx={invCtx} width={170} />
+                <span className="w-full">
+                  <span className="flex items-center gap-1.5 text-xs font-bold text-[var(--ink)]">
+                    {d.name} {active && <Check className="w-3.5 h-3.5 text-[var(--ac)]" />}
+                  </span>
+                  <span className="block text-[11px] text-[var(--mut)] leading-snug">
+                    {PRESETS.find((p) => p.key === d.preset)?.desc}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {!invStore.active && (
+          <p className="text-[11px] text-[var(--mut)] m-0">No design picked yet: invoices print with the standard layout until you choose one.</p>
+        )}
       </div>
     </div>
   );
