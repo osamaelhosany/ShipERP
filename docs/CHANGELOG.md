@@ -1,5 +1,9 @@
 # Documentation Changelog
 
+## 2026-12-11 — Docs for PR 36 (print designer, letterheads, Excel export)
+
+PR 36 changed code only. Documented now: FEAT-17 (Invoice layout is the A4 invoice designer; company print profile; five designs), FEAT-24 (Invoice designs and Document headers in Appearance), FEAT-25 (letterheads on booking, B/L, manifest and SI / declaration prints), FEAT-11 (Excel export of one invoice or the filtered list).
+
 ## 2026-12-05 — Docs review after PRs 33 and 34
 
 - Test counts brought to 29 files / 147 tests in the overview, README, onboarding, configuration, structure and assessment.

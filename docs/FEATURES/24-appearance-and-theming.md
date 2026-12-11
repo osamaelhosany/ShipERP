@@ -42,3 +42,8 @@
 
 ## Dates
 - Every date is shown and typed as **dd/mm/yyyy** without time, whatever the browser locale (`src/utils/dates.ts`: `fmtDate`, `fmtDateOr`, `parseDmy`, `toIsoDate`, `isoDay`; `src/components/DateInput.tsx`). Storage stays ISO `YYYY-MM-DD`.
+
+## Updates (8 December 2026)
+
+- **Invoice designs:** pick which of the five presets or saved invoice designs prints invoices, or none (standard print); open the invoice designer (FEAT-17).
+- **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest) print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.
