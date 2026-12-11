@@ -44,6 +44,10 @@ export type ViewKey =
   | 'refs'
   | 'storage'
   | 'fees'
+  | 'imp_files'
+  | 'imp_do'
+  | 'imp_dnd'
+  | 'imp_reports'
   | 'invoices'
   | 'receipts'
   | 'arreports'
@@ -115,7 +119,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } catch (e) {
       // ignore
     }
-    return { Operations: true, Accounting: true, Admin: true };
+    return { Operations: true, Import: true, Accounting: true, Admin: true };
   });
 
   const toggleDept = (deptName: string) => {
@@ -138,6 +142,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
       setOpenDepts((prev) => ({ ...prev, Operations: true }));
+    } else if (currentView.startsWith('imp_') && !openDepts.Import) {
+      setOpenDepts((prev) => ({ ...prev, Import: true }));
     } else if (accKeys.includes(currentView) && !openDepts.Accounting) {
       setOpenDepts((prev) => ({ ...prev, Accounting: true }));
     } else if (admKeys.includes(currentView) && !openDepts.Admin) {
@@ -164,6 +170,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'refs', label: 'References', icon: <Layers className="w-4 h-4" /> },
         { key: 'storage', label: 'Container storage', icon: <Boxes className="w-4 h-4" /> },
         { key: 'fees', label: 'Amend & cancel fees', icon: <Percent className="w-4 h-4" /> },
+      ],
+    },
+    {
+      name: 'Import',
+      icon: '📥',
+      items: [
+        { key: 'imp_files', label: 'Import files', icon: <Ship className="w-4 h-4" /> },
+        { key: 'imp_do', label: 'Delivery orders & release', icon: <ShieldCheck className="w-4 h-4" /> },
+        { key: 'imp_dnd', label: 'Demurrage & detention', icon: <Boxes className="w-4 h-4" /> },
+        { key: 'imp_reports', label: 'Import dashboard', icon: <BarChart3 className="w-4 h-4" /> },
       ],
     },
     {

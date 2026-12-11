@@ -1298,6 +1298,8 @@ export interface ShipERPDatabase {
   rates?: ExchangeRate[];
   rate_history?: ExchangeRateHistoryEntry[];
   shipping_instructions?: ShippingInstructionDoc[];
+  /** Import operations files (Import department). */
+  imports?: import('../utils/imports').ImportFile[];
   brand?: Partial<CompanyBrand>;
   tpl?: Partial<InvoiceLayoutTpl>;
   /** Invoice print designs (Finance > Invoice layout, Admin > Appearance). */

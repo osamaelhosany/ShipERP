@@ -39,7 +39,7 @@ export function dashboardsFor(role: UserRole | string): Department[] {
   }
 }
 
-export const OPS_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
+export const OPS_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees', 'imp_files', 'imp_do', 'imp_dnd', 'imp_reports'];
 export const FINANCE_VIEWS = [
   'accounting', 'clients', 'invoices', 'receipts', 'stmt', 'agstmt', 'arreports', 'vendors', 'bills', 'apreports', 'custody',
   'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout',

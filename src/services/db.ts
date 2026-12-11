@@ -1,3 +1,5 @@
+import { ensureImports } from '../utils/imports';
+import { isoDay } from '../utils/dates';
 import {
   ShipERPDatabase,
   User,
@@ -877,8 +879,9 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
         const migratedBls = migrateBlLines(parsed.bls);
         const migratedConds = migrateMoveConditions(parsed);
         const seeded = await seedDemoUsers(parsed);
+        const seededImports = ensureImports(parsed, isoDay());
         cachedDb = parsed;
-        if (seeded || migratedBls || migratedConds) saveDatabase(parsed);
+        if (seeded || migratedBls || migratedConds || seededImports) saveDatabase(parsed);
         return parsed;
       }
     }
@@ -887,6 +890,7 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
   }
 
   const initial = await createInitialDatabase();
+  ensureImports(initial, isoDay());
   cachedDb = initial;
   saveDatabase(initial);
   return initial;
@@ -905,6 +909,7 @@ export function saveDatabase(db: ShipERPDatabase): void {
 export async function resetDatabase(): Promise<ShipERPDatabase> {
   localStorage.removeItem(KEY);
   const initial = await createInitialDatabase();
+  ensureImports(initial, isoDay());
   saveDatabase(initial);
   return initial;
 }
