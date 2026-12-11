@@ -5,10 +5,11 @@ import type { UserRole } from '../types/erp';
  * admin sees every department; ops / finance / hr see only their own department's dashboard and menus;
  * viewer keeps read-only access to the working screens and gets the operations dashboard.
  */
-export type Department = 'ops' | 'finance' | 'hr';
+export type Department = 'ops' | 'import' | 'finance' | 'hr';
 
 export const DEPARTMENT_LABELS: Record<Department, string> = {
   ops: 'Operations',
+  import: 'Import operations',
   finance: 'Accounting & finance',
   hr: 'HR & personnel',
 };
@@ -27,7 +28,7 @@ export const roleLabel = (r: UserRole | string): string => ROLE_OPTIONS.find((o)
 export function dashboardsFor(role: UserRole | string): Department[] {
   switch (role) {
     case 'admin':
-      return ['ops', 'finance', 'hr'];
+      return ['ops', 'import', 'finance', 'hr'];
     case 'finance':
       return ['finance'];
     case 'hr':
@@ -35,7 +36,7 @@ export function dashboardsFor(role: UserRole | string): Department[] {
     case 'ops':
     case 'viewer':
     default:
-      return ['ops'];
+      return ['ops', 'import'];
   }
 }
 

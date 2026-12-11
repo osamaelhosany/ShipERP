@@ -569,3 +569,52 @@ export function ensureImports(db: ShipERPDatabase, today: string): boolean {
   db.imports = files;
   return true;
 }
+
+/** Figures for the main dashboard's Import operations tab (amounts in USD cents). */
+export function importDashboard(db: ShipERPDatabase, today: string, branchIds: string[] | undefined, open: OpenFn) {
+  const all = (db.imports || []).filter((f) => !branchIds || !f.branch_id || branchIds.includes(f.branch_id));
+  const openFiles = all.filter((f) => f.stage !== 'closed');
+  const teuOf = (f: ImportFile) => f.containers.reduce((a, c) => a + (sizeKey(c.type).includes('40') ? 2 : 1), 0);
+  const inv = (id?: string) => (id ? (db.invoices || []).find((i) => i.id === id) : undefined);
+  const in7 = new Date(today + 'T00:00:00Z');
+  in7.setUTCDate(in7.getUTCDate() + 7);
+  const lim = in7.toISOString().slice(0, 10);
+  const arriving = openFiles.filter((f) => !f.ata && f.eta >= today && f.eta <= lim).sort((a, b) => a.eta.localeCompare(b.eta));
+  const awaiting = openFiles.filter((f) => stageIndex(f.stage) >= stageIndex('discharged') && !f.do_no);
+  const dnd = openFiles.flatMap((f) => dndFor(f, today).map((l) => ({ f, l })));
+  const dwell = all.flatMap((f) => f.containers.filter((c) => c.discharge_on && c.gate_out_on).map((c) => daysBetween(c.discharge_on, c.gate_out_on)));
+  const ports: Record<string, { port: string; teu: number; files: number }> = {};
+  for (const f of all) {
+    const p = (ports[f.pod] = ports[f.pod] || { port: f.pod, teu: 0, files: 0 });
+    p.teu += teuOf(f);
+    p.files++;
+  }
+  let billed = 0;
+  let arOpen = 0;
+  for (const f of all) for (const id of [f.invoice_id, f.dnd_invoice_id]) {
+    const i = inv(id);
+    if (!i) continue;
+    billed += Math.round(Number(i.amount) * 100);
+    arOpen += Math.max(0, open(i));
+  }
+  return {
+    open: openFiles.length,
+    teu: openFiles.reduce((s, f) => s + teuOf(f), 0),
+    closedMonth: all.filter((f) => f.closed_on && f.closed_on.slice(0, 7) === today.slice(0, 7)).length,
+    arriving,
+    manifestDue: arriving.filter((f) => !f.manifest_ref).length,
+    awaitingDo: awaiting.length,
+    doReady: awaiting.filter((f) => doChecks(f, db, open).every((c) => c.ok)).length,
+    inPort: openFiles.reduce((s, f) => s + f.containers.filter((c) => c.discharge_on && !c.gate_out_on).length, 0),
+    outside: openFiles.reduce((s, f) => s + f.containers.filter((c) => c.gate_out_on && !c.empty_return_on).length, 0),
+    avgDwell: dwell.length ? (dwell.reduce((a, b) => a + b, 0) / dwell.length).toFixed(1) : '—',
+    overFree: dnd.filter((x) => x.l.running && x.l.chargeable > 0).length,
+    dndAccrued: dnd.filter((x) => !x.f.dnd_invoice_id).reduce((s, x) => s + x.l.amount, 0),
+    deposits: all.filter((f) => f.deposit_received_on && !f.deposit_refunded_on).reduce((s, f) => s + Math.round(Number(f.deposit_amount || 0) * 100), 0),
+    billed,
+    arOpen,
+    stages: IMPORT_STAGES.filter((s) => s.key !== 'closed').map((s) => ({ label: s.label, n: openFiles.filter((f) => f.stage === s.key).length })),
+    ports: Object.values(ports).sort((a, b) => b.teu - a.teu),
+    alerts: importAlerts(all, today),
+  };
+}
