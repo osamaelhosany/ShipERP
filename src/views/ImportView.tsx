@@ -8,6 +8,8 @@ import { getRateOfForDate } from '../utils/calculations';
 import { checkContainerNo } from '../utils/iso6346';
 import { fmtDate, fmtDateOr, isoDay } from '../utils/dates';
 import { DateInput } from '../components/DateInput';
+import { ReceiptForm } from './ReceivablesView';
+import { invoiceParty } from '../utils/receivables';
 import { DocHeader } from '../components/documents/MaritimeDocuments';
 import {
   ImportFile, ImportContainer, ImportStage, IMPORT_STAGES, RELEASE_TYPES, IMPORT_TARIFF, DND_TARIFF, DEPOSIT_PER_CONTAINER,
@@ -82,6 +84,10 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   const [q, setQ] = useState('');
   const [stageF, setStageF] = useState<ImportStage | 'all' | 'active'>('active');
   const sel = files.find((f) => f.id === selId) || null;
+  const [msg, setMsg] = useState<{ tone: 'bad' | 'ok'; text: string } | null>(null);
+  const [payInvId, setPayInvId] = useState<string | null>(null);
+  const [armed, setArmed] = useState<string | null>(null);
+  const say = (text: string, tone: 'bad' | 'ok' = 'bad') => setMsg({ tone, text });
   const alerts = useMemo(() => importAlerts(files, today), [files, today]);
 
   const commit = (f: ImportFile, what: string, extra?: (d: ShipERPDatabase) => void) => {
@@ -94,6 +100,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     // the extra step may have changed the record (invoice ids)
     logAudit(d, 'import.' + what.split(' ')[0].toLowerCase(), `${rec.no}: ${what}`, user.email);
     onSaveDb(d);
+    setMsg(null);
     onNotify?.(`${rec.no}: ${what}`);
   };
 
@@ -112,7 +119,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     const dup = files.find((f) => f.id !== draft.id && f.bl_no.trim().toUpperCase() === draft.bl_no.trim().toUpperCase());
     if (dup) errs.push(`a unique B/L (already on ${dup.no})`);
     if (errs.length) {
-      alert('Please enter: ' + errs.join('; '));
+      say('Please enter: ' + errs.join('; '));
       return;
     }
     const isNew = !files.some((f) => f.id === draft.id);
@@ -132,7 +139,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     if (!n) return;
     const b = stageBlockers(f, db, open, today);
     if (b.length) {
-      alert('Cannot move on yet:\n• ' + b.join('\n• '));
+      say('Cannot move on yet: ' + b.join('; '));
       return;
     }
     const upd: ImportFile = { ...f, stage: n };
@@ -177,14 +184,21 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
 
   const markPaid = (invId?: string) => {
     if (!invId) return;
-    alert('Record the receipt in Accounting › Receipts and allocate it to this invoice. The release checklist updates automatically.');
-    onNavigate?.('receipts');
+    const inv = invOf(invId);
+    if (inv?.legacy_gl) {
+      const f = files.find((x) => x.invoice_id === invId || x.dnd_invoice_id === invId)!;
+      commit({ ...f }, `Invoice ${inv.no} marked paid`, (d) => {
+        d.invoices = d.invoices.map((i) => (i.id === invId ? { ...i, status: 'paid', paid_on: today } : i));
+      });
+      return;
+    }
+    setPayInvId(invId);
   };
 
   const issueDo = (f: ImportFile) => {
     const fails = doChecks(f, db, open).filter((c) => !c.ok);
     if (fails.length) {
-      alert('Delivery order blocked:\n• ' + fails.map((c) => c.label).join('\n• '));
+      say('Delivery order blocked: ' + fails.map((c) => c.label).join('; '));
       return;
     }
     const d0 = { ...db };
@@ -199,10 +213,15 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     const lines = dndFor(f, today).filter((l) => l.amount > 0);
     const dmg = f.containers.filter((c) => Number(c.damage_amount) > 0);
     if (!lines.length && !dmg.length) {
-      alert('No demurrage, detention or damage to invoice.');
+      say('No demurrage, detention or damage to invoice.');
       return;
     }
-    if (lines.some((l) => l.running) && !confirm('Some clocks are still running. Invoice up to today anyway?')) return;
+    if (lines.some((l) => l.running) && armed !== 'dnd' + f.id) {
+      setArmed('dnd' + f.id);
+      say('Some clocks are still running. Click Invoice D&D again to invoice up to today.');
+      return;
+    }
+    setArmed(null);
     const rate = getRateOfForDate('USD', today, db.rates || [], db.rate_history || []);
     const invLines = [
       ...lines.map((l) => ({ item: l.kind === 'demurrage' ? 'DEM' : 'DET', desc: `${l.kind === 'demurrage' ? 'Demurrage' : 'Detention'} ${l.cno} ${fmtDate(l.from)}-${fmtDate(l.to)}: ${l.days} d, ${l.free} free, ${l.chargeable} chargeable`, qty: 1, unit: (l.amount / 100).toFixed(2), tx: false })),
@@ -294,7 +313,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   };
 
   /* ---------------- shared pieces ---------------- */
-  const Stepper: React.FC<{ f: ImportFile }> = ({ f }) => (
+  const Stepper = ({ f }: { f: ImportFile }): React.ReactElement => (
     <div className="flex flex-wrap gap-1">
       {IMPORT_STAGES.map((s, i) => {
         const done = i < stageIndex(f.stage);
@@ -308,7 +327,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     </div>
   );
 
-  const Checks: React.FC<{ f: ImportFile }> = ({ f }) => (
+  const Checks = ({ f }: { f: ImportFile }): React.ReactElement => (
     <ul className="space-y-1">
       {doChecks(f, db, open).map((c, i) => (
         <li key={i} className={`flex items-center gap-2 text-xs ${c.ok ? 'text-[var(--ok)]' : 'text-[var(--ink)]'}`}>
@@ -395,7 +414,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   };
 
   /* ---------------- file detail ---------------- */
-  const Detail: React.FC<{ f: ImportFile }> = ({ f }) => {
+  const Detail = ({ f }: { f: ImportFile }): React.ReactElement => {
     const n = nextStage(f);
     const blockers = stageBlockers(f, db, open, today);
     const inv = invOf(f.invoice_id);
@@ -407,7 +426,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
       <DateInput disabled={dis || locked} className={`${inp} !mt-0 !p-1`} value={v || ''} onChange={(e) => e.target.value !== (v || '') && onSet(e.target.value)} />
     );
     return (
-      <div className={`${card} space-y-4`}>
+      <div key={f.id} className={`${card} space-y-4`}>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="text-lg font-bold text-[var(--ink)] font-mono">{f.no} <Badge s={f.stage} /></div>
@@ -420,7 +439,18 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             <button className={btn} onClick={() => setSelId(null)}><X className="w-3.5 h-3.5" /></button>
           </div>
         </div>
-        <Stepper f={f} />
+        {msg && (
+          <div className={`flex items-start gap-2 p-3 rounded-xl border text-xs text-[var(--ink)] ${msg.tone === 'bad' ? 'border-red-500/50 bg-red-500/10' : 'border-[var(--ok)]/50 bg-[var(--ok)]/10'}`}>
+            <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" /><span className="flex-1">{msg.text}</span>
+            <button className={btn} onClick={() => setMsg(null)}><X className="w-3 h-3" /></button>
+          </div>
+        )}
+        {Stepper({ f })}
+        {payInvId && invOf(payInvId) && (
+          <div className="p-3 rounded-xl border border-[var(--ac)]/50">
+            <ReceiptForm db={db} user={user} selectedBranch="all" onSaveDb={onSaveDb} onNotify={onNotify} initialParty={`${invoiceParty(db, invOf(payInvId)!).kind}|${invoiceParty(db, invOf(payInvId)!).id}`} initialDocId={payInvId} onDone={() => setPayInvId(null)} />
+          </div>
+        )}
         {n && !readOnly && (
           <div className={`flex flex-wrap items-center gap-3 p-3 rounded-xl border ${blockers.length ? 'border-amber-500/50 bg-amber-500/10' : 'border-[var(--ok)]/50 bg-[var(--ok)]/10'}`}>
             <div className="flex-1 text-xs text-[var(--ink)]">
@@ -430,9 +460,9 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             {n === 'invoiced' && !f.invoice_id ? (
               <button className={btnP} onClick={() => issueInvoice(f)}><Receipt className="w-3.5 h-3.5" /> Issue import charges invoice</button>
             ) : n === 'do_released' ? (
-              <button className={btnP} disabled={blockers.length > 0} onClick={() => issueDo(f)}><ShieldCheckIcon /> Issue delivery order</button>
+              <button className={btnP} onClick={() => issueDo(f)}><ShieldCheckIcon /> Issue delivery order</button>
             ) : (
-              <button className={btnP} disabled={blockers.length > 0} onClick={() => advance(f)}>Move to {stageLabel(n)} <ArrowRight className="w-3.5 h-3.5" /></button>
+              <button className={btnP} onClick={() => advance(f)}>Move to {stageLabel(n)} <ArrowRight className="w-3.5 h-3.5" /></button>
             )}
           </div>
         )}
@@ -453,7 +483,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           </div>
           <div className="space-y-2 text-xs">
             <div className="text-[11px] font-bold uppercase text-[var(--mut)]">Release (D/O)</div>
-            <Checks f={f} />
+            {Checks({ f })}
             {f.release_type === 'original' && (
               <label className="block">Originals surrendered
                 <select disabled={locked} className={inp} value={f.obl_received || 0} onChange={(e) => setField(f, { obl_received: Number(e.target.value) }, `${e.target.value}/3 original B/L surrendered`)}>{[0, 1, 2, 3].map((x) => <option key={x} value={x}>{x}/3</option>)}</select>
@@ -461,6 +491,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             )}
             {f.release_type === 'telex' && <label className="block">Telex release received{dateIn(f.telex_on, (v) => setField(f, { telex_on: v }, 'Telex release received'))}</label>}
             <label className="block">Deposit received (USD {requiredDeposit(f).toLocaleString()} required){dateIn(f.deposit_received_on, (v) => setField(f, { deposit_received_on: v, deposit_amount: String(requiredDeposit(f)), deposit_currency: 'USD' }, 'Container deposit received'))}</label>
+            {!f.deposit_received_on && !locked && <button className={btn} onClick={() => setField(f, { deposit_received_on: today, deposit_amount: String(requiredDeposit(f)), deposit_currency: 'USD' }, 'Container deposit received')}>Deposit received today</button>}
             {f.do_no && <div className="p-2 rounded-lg border border-[var(--ln)]">D/O <b className="font-mono">{f.do_no}</b> issued {fmtDate(f.do_on)}, valid until{dateIn(f.do_valid_until, (v) => setField(f, { do_valid_until: v }, `D/O extended to ${fmtDate(v)}`))}</div>}
           </div>
           <div className="space-y-2 text-xs">
@@ -473,13 +504,15 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             ) : <div className="text-[var(--mut)]">Invoice after discharge. Estimate: USD {importChargeLines(f).reduce((s, l) => s + Number(l.unit) * l.qty, 0).toFixed(2)} + VAT</div>}
             <div>D&D accrued: <b>{usd(dndTotal)}</b>{dnd.some((l) => l.running) && <span className="text-amber-600"> (running)</span>}</div>
             {dinv ? (
-              <div className="p-2 rounded-lg border border-[var(--ln)]">D&D <b className="font-mono">{dinv.no}</b>: USD {dinv.amount} — {open(dinv) <= 0 ? <span className="text-[var(--ok)] font-bold">PAID</span> : <span className="text-amber-600 font-bold">OPEN</span>}</div>
+              <div className="p-2 rounded-lg border border-[var(--ln)]">D&D <b className="font-mono">{dinv.no}</b>: USD {dinv.amount} — {open(dinv) <= 0 ? <span className="text-[var(--ok)] font-bold">PAID</span> : <span className="text-amber-600 font-bold">OPEN</span>}
+                {open(dinv) > 0 && !readOnly && <button className={`${btn} mt-1`} onClick={() => markPaid(dinv.id)}>Record receipt</button>}</div>
             ) : stageIndex(f.stage) >= stageIndex('gate_out') && !readOnly && <button className={btn} onClick={() => invoiceDnd(f)}><Receipt className="w-3.5 h-3.5" /> Invoice D&D</button>}
             {f.deposit_received_on && (
               <div>Deposit USD {Number(f.deposit_amount || 0).toLocaleString()} {f.deposit_refunded_on ? `refunded ${fmtDate(f.deposit_refunded_on)}` : 'held'}
                 {!f.deposit_refunded_on && stageIndex(f.stage) >= stageIndex('empty_returned') && !readOnly && (
                   <button className={`${btn} mt-1`} onClick={() => {
-                    if (dinv && open(dinv) > 0 && !confirm('The D&D invoice is still open. Set it off against the deposit? (record the set-off as a receipt in Accounting)')) return;
+                    if (dinv && open(dinv) > 0 && armed !== 'dep' + f.id) { setArmed('dep' + f.id); say('The D&D invoice is still open. Click Refund deposit again to set it off against the deposit.'); return; }
+                    setArmed(null);
                     setField(f, { deposit_refunded_on: today }, 'Container deposit refunded');
                   }}>Refund deposit</button>
                 )}
@@ -530,7 +563,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     return [f.no, f.bl_no, f.consignee, f.shipper, f.vessel, f.voyage, f.pol, f.acid, f.do_no, ...f.containers.map((c) => c.cno)].join(' ').toLowerCase().includes(t);
   });
 
-  const FileTable: React.FC<{ rows: ImportFile[]; extra?: (f: ImportFile) => React.ReactNode; extraHead?: string }> = ({ rows, extra, extraHead }) => (
+  const FileTable = ({ rows, extra, extraHead }: { rows: ImportFile[]; extra?: (f: ImportFile) => React.ReactNode; extraHead?: string }): React.ReactElement => (
     <div className={`${card} !p-0 overflow-x-auto`}>
       <table className="w-full">
         <thead className="bg-[var(--bg)]"><tr><th className={th}>File</th><th className={th}>B/L</th><th className={th}>Consignee</th><th className={th}>Vessel / voyage</th><th className={th}>Route</th><th className={th}>ETA</th><th className={th}>Boxes</th><th className={th}>Stage</th>{extraHead && <th className={th}>{extraHead}</th>}</tr></thead>
@@ -579,9 +612,15 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           </select>
           {!readOnly && <button className={btnP} onClick={() => { setDraft(blank(db)); setSelId(null); }}><Plus className="w-3.5 h-3.5" /> New import file</button>}
         </div>
+        {draft && msg && (
+          <div className={`flex items-start gap-2 p-3 rounded-xl border text-xs text-[var(--ink)] ${msg.tone === 'bad' ? 'border-red-500/50 bg-red-500/10' : 'border-[var(--ok)]/50 bg-[var(--ok)]/10'}`}>
+            <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" /><span className="flex-1">{msg.text}</span>
+            <button className={btn} onClick={() => setMsg(null)}><X className="w-3 h-3" /></button>
+          </div>
+        )}
         {draft && Form()}
-        {sel && !draft && <Detail f={sel} />}
-        <FileTable rows={filtered} />
+        {sel && !draft && Detail({ f: sel })}
+        {FileTable({ rows: filtered })}
       </div>
     );
   }
@@ -594,12 +633,12 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           <b>Release desk.</b> A delivery order is issued only when the cargo is discharged, the ACID is valid on Nafeza, the import manifest is filed, the local charges
           {` `}(and collect freight) are paid, the B/L is surrendered (3/3 originals, telex release or sea waybill), the container guarantee is received and no line hold is on. D/Os are valid 14 days and can be extended.
         </div>
-        {sel && rows.some((r) => r.id === sel.id) && <Detail f={sel} />}
-        <FileTable rows={rows} extraHead="Release checks" extra={(f) => {
+        {sel && rows.some((r) => r.id === sel.id) && Detail({ f: sel })}
+        {FileTable({ rows, extraHead: 'Release checks', extra: (f) => {
           const c = doChecks(f, db, open);
           const ok = c.filter((x) => x.ok).length;
           return f.do_no ? <span className="text-[var(--ok)] font-bold">{f.do_no}</span> : <span className={ok === c.length ? 'text-[var(--ok)] font-bold' : 'text-amber-600 font-bold'}>{ok}/{c.length} met</span>;
-        }} />
+        } })}
       </div>
     );
   }
@@ -623,7 +662,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             <tbody>{Object.keys(DND_TARIFF.dem).map((k) => <tr key={k}><td className={td}>{k.replace('RF', "Reefer ")}{k.startsWith('RF') ? '' : "' dry"}</td><td className={td}>{DND_TARIFF.dem[k].join(' / ')}</td><td className={td}>{DND_TARIFF.det[k].join(' / ')}</td><td className={td}>{DEPOSIT_PER_CONTAINER[k]}</td></tr>)}</tbody></table></div>
           <div className="text-[var(--mut)] mt-1">Default free time: {DND_TARIFF.demFree} days demurrage, {DND_TARIFF.detFree} days detention (editable per file). D&D invoiced so far: {usd(billed)}.</div>
         </div>
-        {sel && <Detail f={sel} />}
+        {sel && Detail({ f: sel })}
         <div className={`${card} !p-0 overflow-x-auto`}>
           <table className="w-full">
             <thead className="bg-[var(--bg)]"><tr><th className={th}>File</th><th className={th}>Container</th><th className={th}>Kind</th><th className={th}>From</th><th className={th}>To</th><th className={th}>Last free day</th><th className={th}>Days</th><th className={th}>Chargeable</th><th className={th}>Amount</th><th className={th}>Status</th></tr></thead>
