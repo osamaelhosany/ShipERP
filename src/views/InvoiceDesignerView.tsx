@@ -294,7 +294,7 @@ export const InvoiceDesignerView: React.FC<Props> = ({ db, user, onSaveDb, onNot
         <button className={btnP} onClick={save}><Save className="w-3.5 h-3.5" /> {dirty ? 'Save changes' : 'Saved'}</button>
       </div>
 
-      <div className="grid gap-3" style={{ gridTemplateColumns: '300px minmax(0,1fr) 290px' }}>
+      <div className="grid gap-3 grid-cols-1 xl:grid-cols-[300px_minmax(0,1fr)_290px]">
         {/* Left panel */}
         <div className="rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm p-2.5 flex flex-col gap-2 max-h-[calc(100vh-180px)] overflow-hidden">
           <div className="flex gap-1 p-0.5 rounded-lg bg-[var(--bg)]">

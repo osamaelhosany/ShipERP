@@ -38,8 +38,8 @@ interface Props {
 
 const card = 'p-5 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm';
 const inp = 'w-full mt-1 p-2 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)] text-xs';
-const btn = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/30 disabled:opacity-40';
-const btnP = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--ac)] text-white hover:opacity-90 disabled:opacity-40';
+const btn = 'inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold border border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/30 disabled:opacity-40';
+const btnP = 'inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--ac)] text-white hover:opacity-90 disabled:opacity-40';
 const th = 'py-2 px-3 text-start text-[10px] font-bold uppercase tracking-wide text-[var(--mut)]';
 const td = 'py-2 px-3 text-xs text-[var(--ink)]';
 const usd = (cents: number) => `USD ${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -637,20 +637,20 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             const al = alerts.filter((a) => a.file === f.no);
             return (
               <tr key={f.id} onClick={() => { setSelId(f.id); setDraft(null); }} className={`border-t border-[var(--ln)] cursor-pointer hover:bg-[var(--ln)]/20 ${selId === f.id ? 'bg-[var(--ac)]/10' : ''}`}>
-                <td className={`${td} font-mono font-bold`}>{f.no}{al.length > 0 && <AlertTriangle className={`inline w-3.5 h-3.5 ms-1 ${al.some((a) => a.level === 'bad') ? 'text-red-500' : 'text-amber-500'}`} />}</td>
-                <td className={`${td} font-mono`}>{f.bl_no}</td>
+                <td className={`${td} font-mono font-bold whitespace-nowrap`}>{f.no}{al.length > 0 && <AlertTriangle className={`inline w-3.5 h-3.5 ms-1 ${al.some((a) => a.level === 'bad') ? 'text-red-500' : 'text-amber-500'}`} />}</td>
+                <td className={`${td} font-mono whitespace-nowrap`}>{f.bl_no}</td>
                 <td className={td}>{f.consignee}</td>
                 <td className={td}>{f.vessel} / {f.voyage}</td>
-                <td className={td}>{f.pol} → {f.pod}</td>
-                <td className={td}>{fmtDate(f.ata || f.eta)}</td>
-                <td className={td}>{f.containers.length} × {[...new Set(f.containers.map((c) => c.type))].join('/')}</td>
+                <td className={`${td} whitespace-nowrap`}>{f.pol} → {f.pod}</td>
+                <td className={`${td} whitespace-nowrap`}>{fmtDate(f.ata || f.eta)}</td>
+                <td className={`${td} whitespace-nowrap`}>{f.containers.length} × {[...new Set(f.containers.map((c) => c.type))].join('/')}</td>
                 <td className={td}><Badge s={f.stage} /></td>
                 {extra && <td className={td}>{extra(f)}</td>}
                 {!readOnly && (
                   <td className="py-1 px-3" onClick={(e) => e.stopPropagation()}>
                     <div className="flex justify-end gap-1">
-                      <button className={btn} title="Edit" disabled={f.stage === 'closed'} onClick={() => { setSelId(f.id); setDraft({ ...f, containers: f.containers.map((c) => ({ ...c })) }); }}><FileText className="w-3.5 h-3.5" /> Edit</button>
-                      <button className={`${btn} ${armed === 'del' + f.id ? '!border-red-500 !text-red-500' : ''}`} title="Delete" onClick={() => deleteFile(f)}><Trash2 className="w-3.5 h-3.5" /> {armed === 'del' + f.id ? 'Confirm' : 'Delete'}</button>
+                      <button className={btn} title="Edit" aria-label={`Edit ${f.no}`} disabled={f.stage === 'closed'} onClick={() => { setSelId(f.id); setDraft({ ...f, containers: f.containers.map((c) => ({ ...c })) }); }}><FileText className="w-3.5 h-3.5" /></button>
+                      <button className={`${btn} ${armed === 'del' + f.id ? '!border-red-500 !text-red-500' : ''}`} title="Delete" aria-label={`Delete ${f.no}`} onClick={() => deleteFile(f)}><Trash2 className="w-3.5 h-3.5" />{armed === 'del' + f.id ? ' Confirm' : ''}</button>
                     </div>
                   </td>
                 )}
