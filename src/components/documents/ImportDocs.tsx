@@ -1,5 +1,6 @@
 import React from 'react';
 import { DocHeader } from './MaritimeDocuments';
+import { A4Sheet } from './A4Sheet';
 import type { DocBrand } from './docHeaders';
 import { fmtDate, fmtDateOr } from '../../utils/dates';
 import {
@@ -12,6 +13,15 @@ import {
  * documents), a reference strip, the parties / voyage block and a signature footer, in the same black-on-white
  * style as the B/L and manifest prints.
  */
+
+export type ImportDesign = 'classic' | 'modern' | 'minimal' | 'compact';
+export const IMPORT_DESIGNS: Array<{ key: ImportDesign; label: string; hint: string }> = [
+  { key: 'classic', label: 'Classic', hint: 'Black ruled boxes, like the B/L and manifest' },
+  { key: 'modern', label: 'Modern', hint: 'Brand-colour header band and table heads, soft grey lines' },
+  { key: 'minimal', label: 'Minimal', hint: 'No outer frame, hairline rules, lots of white space' },
+  { key: 'compact', label: 'Compact', hint: 'Smaller type and tighter rows to keep long files on one page' },
+];
+export const DesignCtx = React.createContext<ImportDesign>('classic');
 
 export type ImportDocKey = 'arrival' | 'do' | 'gatepass' | 'eir' | 'dnd' | 'deposit' | 'refund' | 'jobsheet';
 
@@ -34,14 +44,15 @@ const Cell: React.FC<{ k: string; v?: React.ReactNode; className?: string; mono?
   </div>
 );
 
-const Frame: React.FC<{ brand: DocBrand; title: string; refs: Array<[string, React.ReactNode]>; copy?: string; children: React.ReactNode; sign?: string[] }> = ({ brand, title, refs, copy, children, sign }) => (
-  <div className="bl relative max-w-[850px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-[11px] leading-normal" style={{ breakAfter: 'page' }}>
+const FrameInner: React.FC<{ brand: DocBrand; title: string; refs: Array<[string, React.ReactNode]>; copy?: string; children: React.ReactNode; sign?: string[] }> = ({ brand, title, refs, copy, children, sign }) => (
+  <div className="bl imp-doc relative bg-white text-black p-[7mm] font-sans leading-normal flex flex-col">
     {copy && <div className="absolute top-2 end-4 text-[10px] font-bold border border-black px-2 py-0.5 uppercase">{copy}</div>}
     <DocHeader brand={brand} title={title} />
     <div className={`grid ${B} mb-3`} style={{ gridTemplateColumns: `repeat(${refs.length}, minmax(0, 1fr))` }}>
       {refs.map(([k, v], i) => <Cell key={i} k={k} v={v} mono className={i < refs.length - 1 ? 'border-r border-black' : ''} />)}
     </div>
     {children}
+    <div className="flex-1" />
     {sign && (
       <div className="grid gap-4 mt-6" style={{ gridTemplateColumns: `repeat(${sign.length}, minmax(0, 1fr))` }}>
         {sign.map((s) => (
@@ -113,6 +124,15 @@ const money = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 
 
 /* ------------------------------------------------------------------ documents */
 
+const Frame: React.FC<React.ComponentProps<typeof FrameInner>> = (props) => {
+  const design = React.useContext(DesignCtx);
+  return (
+    <A4Sheet className={`imp-${design}`}>
+      <FrameInner {...props} />
+    </A4Sheet>
+  );
+};
+
 export const ArrivalNoticeDoc: React.FC<{ f: ImportFile; brand: DocBrand; vat: number }> = ({ f, brand, vat }) => {
   const lines = importChargeLines(f);
   const sub = lines.reduce((s, l) => s + Number(l.unit) * l.qty, 0);
@@ -172,11 +192,11 @@ const DoCopy: React.FC<{ f: ImportFile; brand: DocBrand; copy: string }> = ({ f,
 );
 
 export const DeliveryOrderDoc: React.FC<{ f: ImportFile; brand: DocBrand }> = ({ f, brand }) => (
-  <div className="space-y-6">{['Terminal copy', 'Customs copy', 'Consignee copy'].map((c) => <DoCopy key={c} f={f} brand={brand} copy={c} />)}</div>
+  <div>{['Terminal copy', 'Customs copy', 'Consignee copy'].map((c) => <DoCopy key={c} f={f} brand={brand} copy={c} />)}</div>
 );
 
 export const GatePassDoc: React.FC<{ f: ImportFile; brand: DocBrand }> = ({ f, brand }) => (
-  <div className="space-y-6">
+  <div>
     {f.containers.map((c, i) => (
       <Frame key={c.cno} brand={brand} title="GATE PASS — FULL CONTAINER OUT" copy={`${i + 1} of ${f.containers.length}`} refs={[['Gate pass no.', `${f.do_no}-${String(i + 1).padStart(2, '0')}`], ['D/O no.', f.do_no], ['Valid until', fmtDate(f.do_valid_until)], ['Customs decl.', f.customs_decl]]} sign={['Line agent', 'Customs officer', 'Gate security']}>
         <div className={`grid grid-cols-4 ${B} mb-3 text-sm`}>
@@ -204,7 +224,7 @@ export const GatePassDoc: React.FC<{ f: ImportFile; brand: DocBrand }> = ({ f, b
 const SIDES = ['Front / doors', 'Rear', 'Left side', 'Right side', 'Roof', 'Floor', 'Interior', 'Understructure'];
 
 export const EirDoc: React.FC<{ f: ImportFile; brand: DocBrand }> = ({ f, brand }) => (
-  <div className="space-y-6">
+  <div>
     {f.containers.filter((c) => c.empty_return_on).map((c, i) => (
       <Frame key={c.cno} brand={brand} title="EQUIPMENT INTERCHANGE RECEIPT (EIR) — EMPTY IN" refs={[['EIR no.', `EIR-${f.no.slice(-5)}-${String(i + 1).padStart(2, '0')}`], ['Container', c.cno], ['Size / type', c.type], ['Date in', fmtDate(c.empty_return_on)], ['Depot', c.return_depot]]} sign={['Depot surveyor', 'Truck driver', 'Line equipment control']}>
         <div className={`grid grid-cols-3 ${B} mb-3`}>

@@ -317,3 +317,21 @@ body {
   --viz-grid: #22384a;
   --viz-axis: #3a5266;
 }
+
+/* Import documents: A4 sheet designs (Import > Print documents). */
+.imp-doc { font-size: 11px; }
+.imp-classic .imp-doc { border: 2px solid #000; }
+.imp-modern .imp-doc { border: 0; }
+.imp-modern .imp-doc .border-black { border-color: #c7d2de; }
+.imp-modern .imp-doc .hd { border-bottom: 0; background: #1d5c8a; color: #fff; padding: 10px 12px; margin: -7mm -7mm 12px; }
+.imp-modern .imp-doc .hd * { color: #fff !important; }
+.imp-modern .imp-doc thead tr, .imp-modern .imp-doc .bg-gray-100 { background: #1d5c8a !important; color: #fff; }
+.imp-modern .imp-doc small { color: #1d5c8a; }
+.imp-minimal .imp-doc { border: 0; }
+.imp-minimal .imp-doc .border-black { border-color: #e2e2e2; }
+.imp-minimal .imp-doc .hd { border-bottom: 1px solid #000; }
+.imp-minimal .imp-doc .bg-gray-100, .imp-minimal .imp-doc .bg-gray-50 { background: transparent !important; }
+.imp-minimal .imp-doc thead th { text-transform: uppercase; font-size: 9px; letter-spacing: 0.05em; color: #555; }
+.imp-compact .imp-doc { border: 1px solid #000; font-size: 9.5px; padding: 5mm !important; }
+.imp-compact .imp-doc td, .imp-compact .imp-doc th { padding-top: 1px !important; padding-bottom: 1px !important; }
+.imp-compact .imp-doc .p-1\.5 { padding: 3px; }

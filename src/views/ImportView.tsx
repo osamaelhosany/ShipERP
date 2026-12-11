@@ -12,7 +12,7 @@ import { ReceiptForm } from './ReceivablesView';
 import { invoiceParty } from '../utils/receivables';
 import { docBrand } from '../components/documents/docHeaders';
 import {
-  IMPORT_DOCS, ImportDocKey, ArrivalNoticeDoc, DeliveryOrderDoc, GatePassDoc, EirDoc, DndStatementDoc, DepositReceiptDoc, DepositRefundDoc, JobSheetDoc,
+  IMPORT_DOCS, IMPORT_DESIGNS, DesignCtx, ImportDesign, ImportDocKey, ArrivalNoticeDoc, DeliveryOrderDoc, GatePassDoc, EirDoc, DndStatementDoc, DepositReceiptDoc, DepositRefundDoc, JobSheetDoc,
 } from '../components/documents/ImportDocs';
 import {
   ImportFile, ImportContainer, ImportStage, IMPORT_STAGES, RELEASE_TYPES, IMPORT_TARIFF, DND_TARIFF, DEPOSIT_PER_CONTAINER,
@@ -259,6 +259,12 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
 
   /* ---------------- prints ---------------- */
   const brand = docBrand(db, 'import');
+  const design: ImportDesign = db.print_layouts?.import || 'classic';
+  const setDesign = (k: ImportDesign) => {
+    if (readOnly) return;
+    onSaveDb({ ...db, print_layouts: { ...(db.print_layouts || {}), import: k } });
+    onNotify?.(`Import documents now print in the ${IMPORT_DESIGNS.find((x) => x.key === k)?.label} design`);
+  };
   const printDoc = (f: ImportFile, key: ImportDocKey) => {
     const meta = IMPORT_DOCS.find((d) => d.key === key)!;
     const vat = Number(vatRateOn(db, today)) || 14;
@@ -279,7 +285,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
       : key === 'deposit' ? <DepositReceiptDoc f={f} brand={brand} />
       : key === 'refund' ? <DepositRefundDoc f={f} brand={brand} today={today} dndOpen={dinv ? open(dinv) : 0} />
       : <JobSheetDoc f={f} brand={brand} invoices={invs} />;
-    onPrint?.(`${meta.label} — ${f.no}`, content);
+    onPrint?.(`${meta.label} — ${f.no} (${IMPORT_DESIGNS.find((x) => x.key === design)?.label} design, A4)`, <DesignCtx.Provider value={design}>{content}</DesignCtx.Provider>);
   };
   const printArrival = (f: ImportFile) => printDoc(f, 'arrival');
   const printDo = (f: ImportFile) => printDoc(f, 'do');
@@ -524,7 +530,18 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
         </div>
 
         <div>
-          <div className="text-[11px] font-bold uppercase text-[var(--mut)] mb-1">Print documents</div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div className="text-[11px] font-bold uppercase text-[var(--mut)]">Print documents · A4</div>
+            <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="Print design">
+              <span className="text-[10px] font-bold uppercase text-[var(--mut)] me-1">Design</span>
+              {IMPORT_DESIGNS.map((d) => (
+                <button key={d.key} role="radio" aria-checked={design === d.key} title={d.hint} onClick={() => setDesign(d.key)}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded-lg border text-[11px] font-bold ${design === d.key ? 'border-[var(--ac)] bg-[var(--ac)] text-white' : 'border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/30'}`}>
+                  <DesignThumb k={d.key} /> {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-2">
             {IMPORT_DOCS.map((d) => {
               const ok = d.ready(f);
@@ -736,3 +753,13 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
 };
 
 const ShieldCheckIcon = () => <CheckCircle2 className="w-3.5 h-3.5" />;
+
+/** Tiny sketch of each import print design for the chooser. */
+const DesignThumb: React.FC<{ k: ImportDesign }> = ({ k }) => (
+  <span className={`inline-flex flex-col gap-[2px] w-4 h-5 p-[2px] bg-white rounded-sm ${k === 'classic' ? 'border border-black' : k === 'compact' ? 'border border-gray-600' : 'border border-gray-300'}`}>
+    <span className={`h-[3px] ${k === 'modern' ? 'bg-[#1d5c8a]' : 'bg-black'}`} />
+    <span className={`h-[2px] ${k === 'minimal' ? 'bg-gray-200' : 'bg-gray-400'}`} />
+    <span className={`h-[2px] ${k === 'minimal' ? 'bg-gray-200' : 'bg-gray-400'}`} />
+    {k === 'compact' && <span className="h-[2px] bg-gray-400" />}
+  </span>
+);
