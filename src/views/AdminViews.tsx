@@ -479,7 +479,7 @@ export const UsersView: React.FC<AdminViewProps> = ({
                   <td className="py-2.5 px-3">
                     <button
                       onClick={() => handleResetPass(u)}
-                      className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)] flex items-center gap-1"
+                      className="px-2 py-1 text-xs rounded border border-[var(--ln)] hover:bg-[var(--bg)] flex items-center gap-1 whitespace-nowrap"
                     >
                       <KeyRound className="w-3 h-3 text-[var(--mut)]" /> Reset Pass
                     </button>

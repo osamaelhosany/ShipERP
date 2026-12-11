@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { canSeeView, dashboardsFor } from './roles.ts';
 
 test('admin sees every department dashboard as tabs', () => {
-  assert.deepEqual(dashboardsFor('admin'), ['ops', 'finance', 'hr']);
+  assert.deepEqual(dashboardsFor('admin'), ['ops', 'import', 'finance', 'hr']);
 });
 
 test('department users see only their own dashboard', () => {
-  assert.deepEqual(dashboardsFor('ops'), ['ops']);
+  assert.deepEqual(dashboardsFor('ops'), ['ops', 'import']);
   assert.deepEqual(dashboardsFor('finance'), ['finance']);
   assert.deepEqual(dashboardsFor('hr'), ['hr']);
 });

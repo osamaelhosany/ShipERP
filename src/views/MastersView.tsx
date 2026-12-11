@@ -25,17 +25,20 @@ interface MastersViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
+  /** Show only this category (e.g. Import › Import rates). */
+  only?: string;
 }
 
 const card = 'p-4 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm';
 
-export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, onNotify }) => {
-  const [catKey, setCatKey] = useState(MASTER_CATEGORIES[0].key);
+export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, onNotify, only }) => {
+  const [catKey, setCatKey] = useState(only || MASTER_CATEGORIES[0].key);
   const category = getCategory(catKey)!;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<MasterGenericItem>(() => emptyDraft(category));
   const [showErrors, setShowErrors] = useState(false);
   const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<{ k: string; d: 1 | -1 }>({ k: '', d: 1 });
   const [showInactive, setShowInactive] = useState(true);
   const [armDelete, setArmDelete] = useState<string | null>(null);
   const [blocked, setBlocked] = useState<{ id: string; uses: string[] } | null>(null);
@@ -60,12 +63,18 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const cmp = (x: any, y: any) => {
+      const a = x?.[sort.k] ?? '';
+      const b = y?.[sort.k] ?? '';
+      const na = Number(a), nb = Number(b);
+      return (a !== '' && b !== '' && !isNaN(na) && !isNaN(nb) ? na - nb : String(a).localeCompare(String(b))) * sort.d;
+    };
     return items.filter(
       (it) =>
         (showInactive || isActive(it)) &&
         (!q || category.fields.some((f) => String(it[f.key] ?? '').toLowerCase().includes(q)))
-    );
-  }, [items, query, showInactive, category]);
+    ).sort((x, y) => (sort.k ? cmp(x, y) : 0));
+  }, [items, query, showInactive, category, sort]);
 
   const displayValue = (it: MasterGenericItem, key: string) => {
     const f = category.fields.find((x) => x.key === key)!;
@@ -142,6 +151,9 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
           <label htmlFor="masters-category" className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
             Category
           </label>
+          {only ? (
+            <div className="text-sm font-bold text-[var(--ink)]">{category.label}<span className="block text-[11px] font-normal text-[var(--mut)]">{category.description} Also in Admin › All categories.</span></div>
+          ) : (
           <select id="masters-category" value={catKey} onChange={(e) => setCatKey(e.target.value)} className={`${masterInputCls} border-[var(--ln)]`}>
             {MASTER_GROUPS.map((g) => (
               <optgroup key={g} label={g}>
@@ -153,6 +165,7 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
               </optgroup>
             ))}
           </select>
+          )}
         </div>
         <div className="min-w-[220px]">
           <label htmlFor="masters-search" className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
@@ -246,8 +259,8 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
             <thead>
               <tr className="border-b border-[var(--ln)] text-[var(--mut)] uppercase tracking-wider text-[10px]">
                 {columns.map((c) => (
-                  <th key={c.key} className="py-2 px-2.5 font-semibold whitespace-nowrap">
-                    {c.label}
+                  <th key={c.key} className="py-2 px-2.5 font-semibold whitespace-nowrap cursor-pointer select-none hover:text-[var(--ink)]" title="Sort" onClick={() => setSort((x) => ({ k: c.key, d: x.k === c.key ? (-x.d as 1 | -1) : 1 }))}>
+                    {c.label} {sort.k === c.key ? (sort.d === 1 ? '▲' : '▼') : ''}
                   </th>
                 ))}
                 <th className="py-2 px-2.5 font-semibold">Status</th>

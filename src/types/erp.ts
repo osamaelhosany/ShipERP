@@ -1298,6 +1298,8 @@ export interface ShipERPDatabase {
   rates?: ExchangeRate[];
   rate_history?: ExchangeRateHistoryEntry[];
   shipping_instructions?: ShippingInstructionDoc[];
+  /** Import operations files (Import department). */
+  imports?: import('../utils/imports').ImportFile[];
   brand?: Partial<CompanyBrand>;
   tpl?: Partial<InvoiceLayoutTpl>;
   /** Invoice print designs (Finance > Invoice layout, Admin > Appearance). */
@@ -1312,7 +1314,7 @@ export interface ShipERPDatabase {
   /** Nafeza onboarding checklist for the line / agency (registration, e-Tokens, EDI tests). */
   nafeza?: { setup?: Record<string, boolean> };
   /** Chosen print layout per document (Admin > Appearance). */
-  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C' };
+  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
   m: Record<string, MasterGenericItem[]>;
   audit: AuditEntry[];
   seeded_items?: number;

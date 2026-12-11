@@ -8,6 +8,8 @@ import { canSeeView, dashboardsFor, Department, DEPARTMENT_LABELS, roleLabel } f
 import { BASE_CCY } from '../utils/ledger';
 import { formatHours } from '../utils/nafeza';
 import { periodLabel } from '../utils/hr';
+import { importDashboard } from '../utils/imports';
+import { invoiceOpen } from '../utils/receivables';
 import { StatTile, ChartCard, ColumnChart, BarList, SegmentedBar, DataTable, StatusChip, SLOTS, ORDINAL, money, nf0, card, Tone } from '../components/DashCharts';
 
 interface DashboardViewProps {
@@ -57,6 +59,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, user, selected
       { view: 'receipts', label: 'Receipts', icon: <Coins className="w-4 h-4" /> },
       { view: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
       { view: 'treasury', label: 'Treasury', icon: <Landmark className="w-4 h-4" /> },
+    ],
+    import: [
+      { view: 'imp_files', label: 'Import files', icon: <Ship className="w-4 h-4" /> },
+      { view: 'imp_do', label: 'Delivery orders', icon: <ShieldCheck className="w-4 h-4" /> },
+      { view: 'imp_dnd', label: 'Demurrage & detention', icon: <Boxes className="w-4 h-4" /> },
     ],
     hr: [
       { view: 'hr', label: 'HR, KPIs & commissions', icon: <Briefcase className="w-4 h-4" /> },
@@ -114,6 +121,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ db, user, selected
       )}
 
       {active === 'ops' && <OpsPanel db={db} scope={scope} go={go} />}
+      {active === 'import' && <ImportPanel db={db} scope={scope} go={go} />}
       {active === 'finance' && <FinancePanel db={db} scope={scope} go={go} />}
       {active === 'hr' && <HrPanel db={db} scope={scope} go={go} />}
     </div>
@@ -519,6 +527,55 @@ const HrPanel: React.FC<PanelProps> = ({ db, scope, go }) => {
         </ChartCard>
         <ChartCard title="Monthly payroll" subtitle="Basic salary plus allowances of current staff">
           <DataTable head={['Currency', 'Monthly gross']} align={['l', 'r']} empty="No salaries recorded." rows={d.payroll.map((p) => [<strong>{p.currency}</strong>, money(p.amount)])} />
+        </ChartCard>
+      </div>
+    </div>
+  );
+};
+
+const ImportPanel: React.FC<PanelProps> = ({ db, scope, go }) => {
+  const d = useMemo(() => importDashboard(db, scope.today, scope.branchIds, (inv) => invoiceOpen(db, inv)), [db, scope]);
+  return (
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+        <StatTile label="Open import files" value={nf0(d.open)} sub={`${nf0(d.teu)} TEU · ${nf0(d.closedMonth)} closed this month`} onClick={go('imp_files')} />
+        <StatTile label="Arriving in 7 days" value={nf0(d.arriving.length)} sub={`${nf0(d.manifestDue)} manifest(s) not filed`} tone={d.manifestDue ? 'critical' : 'good'} toneLabel={d.manifestDue ? 'Nafeza' : 'Filed'} onClick={go('imp_files')} />
+        <StatTile label="Awaiting D/O" value={nf0(d.awaitingDo)} sub={`${nf0(d.doReady)} ready to release`} tone={d.awaitingDo ? 'warning' : 'good'} toneLabel={d.awaitingDo ? 'Open' : 'Clear'} onClick={go('imp_do')} />
+        <StatTile label="Boxes in port / out" value={`${nf0(d.inPort)} / ${nf0(d.outside)}`} sub={`Avg dwell ${d.avgDwell} days`} onClick={go('imp_dnd')} />
+        <StatTile label="D&D over free time" value={nf0(d.overFree)} sub={`USD ${money(d.dndAccrued)} accrued, not invoiced`} tone={d.overFree ? 'critical' : 'good'} toneLabel={d.overFree ? 'Running' : 'Clear'} onClick={go('imp_dnd')} />
+        <StatTile label="Import receivables" value={`USD ${money(d.arOpen)}`} sub={`USD ${money(d.billed)} billed · deposits USD ${money(d.deposits)}`} tone={d.arOpen ? 'warning' : 'good'} toneLabel={d.arOpen ? 'Open' : 'Paid'} onClick={go('imp_files')} />
+      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <ChartCard title="Import pipeline" subtitle="Open files by stage of the cycle" className="xl:col-span-2">
+          <ColumnChart data={d.stages.map((s) => ({ label: s.label, short: s.label.split(' ')[0], value: s.n, tip: `${s.label}: ${s.n} file(s)` }))} />
+        </ChartCard>
+        <ChartCard title="Action needed" subtitle={`${d.alerts.length} alert(s) on the import desk`}>
+          <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
+            {d.alerts.length === 0 && <div className="text-xs text-[var(--mut)]">Nothing urgent.</div>}
+            {d.alerts.slice(0, 14).map((a, k) => (
+              <div key={k} className="flex items-center justify-between gap-2 p-2 rounded-lg border border-[var(--ln)] text-[11px]">
+                <div className="min-w-0"><div className="font-semibold text-[var(--ink)] font-mono">{a.file}</div><div className="text-[var(--mut)]">{a.msg}</div></div>
+                <StatusChip tone={a.level === 'bad' ? 'critical' : 'warning'} label={a.level === 'bad' ? 'Urgent' : 'Soon'} />
+              </div>
+            ))}
+          </div>
+        </ChartCard>
+      </div>
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
+        <ChartCard title="Arrivals" subtitle="Import files with ETA in the next 7 days" className="xl:col-span-2">
+          <DataTable
+            head={['File', 'Vessel / voyage', 'POL → POD', 'ETA', 'Consignee', 'Boxes', 'Manifest', 'ACID']}
+            align={['l', 'l', 'l', 'l', 'l', 'r', 'l', 'l']}
+            empty="No arrivals in the next 7 days."
+            rows={d.arriving.map((f) => [
+              <span className="font-mono font-semibold">{f.no}</span>, `${f.vessel} / ${f.voyage}`, `${f.pol} → ${f.pod}`, fmtDate(f.eta), f.consignee, nf0(f.containers.length),
+              f.manifest_ref ? <StatusChip tone="good" label="Filed" /> : <StatusChip tone="critical" label="Not filed" />,
+              f.acid_exempt || /^\d{19}$/.test(f.acid || '') ? <StatusChip tone="good" label="Valid" /> : <StatusChip tone="critical" label="Missing" />,
+            ])}
+          />
+        </ChartCard>
+        <ChartCard title="TEU by discharge port" subtitle="All import files">
+          <BarList rows={d.ports.map((p, i) => ({ label: p.port, value: p.teu, display: `${nf0(p.teu)} TEU · ${p.files} files`, color: SLOTS[i % SLOTS.length] }))} />
         </ChartCard>
       </div>
     </div>

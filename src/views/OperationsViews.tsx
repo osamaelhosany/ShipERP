@@ -154,12 +154,12 @@ export const StorageView: React.FC<OperationsViewProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 2xl:grid-cols-3 gap-4">
         {!readOnly && (
         <form
           onSubmit={handleSave}
           noValidate
-          className={`p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm md:col-span-1 space-y-3 ${editing ? 'ring-2 ring-[var(--ac)]/50' : ''}`}
+          className={`p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm 2xl:col-span-1 space-y-3 ${editing ? 'ring-2 ring-[var(--ac)]/50' : ''}`}
         >
           <h3 className="text-base font-bold text-[var(--ink)] m-0 flex items-center gap-2">
             <Container className="w-5 h-5 text-[var(--ac)]" /> {editing ? `Edit move: ${editing.cno}` : 'Gate & Yard Move Log'}
@@ -283,7 +283,7 @@ export const StorageView: React.FC<OperationsViewProps> = ({
         </form>
         )}
 
-        <div className={`p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4 ${readOnly ? 'md:col-span-3' : 'md:col-span-2'}`}>
+        <div className={`p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4 ${readOnly ? '2xl:col-span-3' : '2xl:col-span-2'}`}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-base font-bold text-[var(--ink)] m-0">Depot Movement History & Equipment Tracking</h3>
             <div className="relative">
