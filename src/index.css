@@ -336,3 +336,5 @@ body {
 .imp-compact .imp-doc td, .imp-compact .imp-doc th { padding-top: 1px !important; padding-bottom: 1px !important; }
 .imp-compact .imp-doc .p-1\.5 { padding: 3px; }
 .imp-doc, .imp-doc * { font-family: Arial, Helvetica, sans-serif !important; }
+/* Every printed document (B/L, booking, manifest, invoices, statements, vouchers, import prints): Arial. */
+.bl, .bl *, .a4-sheet, .a4-sheet *, .print-dialog, .print-dialog * { font-family: Arial, Helvetica, sans-serif !important; }
