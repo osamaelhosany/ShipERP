@@ -697,6 +697,7 @@ export default function App() {
               onNotify={notify}
               onNavigate={setCurrentView}
               onPrint={(title, content) => setPrintDoc({ title, content })}
+              onPrintInvoice={handlePrintInvoice}
             />
           )}
 

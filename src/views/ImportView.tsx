@@ -10,7 +10,10 @@ import { fmtDate, fmtDateOr, isoDay } from '../utils/dates';
 import { DateInput } from '../components/DateInput';
 import { ReceiptForm } from './ReceivablesView';
 import { invoiceParty } from '../utils/receivables';
-import { DocHeader } from '../components/documents/MaritimeDocuments';
+import { docBrand } from '../components/documents/docHeaders';
+import {
+  IMPORT_DOCS, ImportDocKey, ArrivalNoticeDoc, DeliveryOrderDoc, GatePassDoc, EirDoc, DndStatementDoc, DepositReceiptDoc, DepositRefundDoc, JobSheetDoc,
+} from '../components/documents/ImportDocs';
 import {
   ImportFile, ImportContainer, ImportStage, IMPORT_STAGES, RELEASE_TYPES, IMPORT_TARIFF, DND_TARIFF, DEPOSIT_PER_CONTAINER,
   stageIndex, stageLabel, nextStage, stageBlockers, doChecks, dndFor, lastFreeDay, importChargeLines, requiredDeposit,
@@ -30,6 +33,7 @@ interface Props {
   onNotify?: (msg: string) => void;
   onNavigate?: (v: ViewKey) => void;
   onPrint?: (title: string, content: React.ReactNode) => void;
+  onPrintInvoice?: (inv: Invoice) => void;
 }
 
 const card = 'p-5 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm';
@@ -74,7 +78,7 @@ const blank = (db: ShipERPDatabase): ImportFile => ({
   hist: [],
 });
 
-export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify, onNavigate, onPrint }) => {
+export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify, onNavigate, onPrint, onPrintInvoice }) => {
   const today = isoDay();
   const readOnly = user.role === 'viewer';
   const files = db.imports || [];
@@ -254,63 +258,31 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   };
 
   /* ---------------- prints ---------------- */
-  const PrintShell: React.FC<{ title: string; f: ImportFile; children: React.ReactNode }> = ({ title, f, children }) => (
-    <div className="bl max-w-[850px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal">
-      <DocHeader brand={db.brand} title={title} />
-      <div className="grid grid-cols-3 border border-black mb-3 text-[11px]">
-        {[
-          ['File / B/L', `${f.no} / ${f.bl_no}`], ['Vessel / Voyage', `${f.vessel} / ${f.voyage}`], ['ETA / ATA', `${fmtDate(f.eta)} / ${fmtDateOr(f.ata)}`],
-          ['Shipper', f.shipper], ['Consignee', `${f.consignee}${f.consignee_tax ? ` (Tax ID ${f.consignee_tax})` : ''}`], ['Notify', f.notify || 'Same as consignee'],
-          ['Port of loading', f.pol], ['Port of discharge', `${f.pod}${f.terminal ? ` - ${f.terminal}` : ''}`], ['ACID', f.acid_exempt ? 'Exempt' : f.acid || '—'],
-        ].map(([k, v], i) => (
-          <div key={i} className="p-1.5 border-r border-b border-black"><small>{k}</small><div className="font-bold">{v}</div></div>
-        ))}
-      </div>
-      <div className="mb-2"><b>Cargo:</b> {f.commodity}{f.hs_code ? ` (HS ${f.hs_code})` : ''}{f.imdg ? ` — IMDG class ${f.imdg}` : ''}</div>
-      <table className="w-full border border-black text-[11px] mb-3">
-        <thead><tr className="bg-gray-100"><th className="border border-black p-1">Container</th><th className="border border-black p-1">Type</th><th className="border border-black p-1">Seal</th><th className="border border-black p-1">Pkgs</th><th className="border border-black p-1">Gross kg</th><th className="border border-black p-1">Free until</th></tr></thead>
-        <tbody>{f.containers.map((c) => (
-          <tr key={c.cno}><td className="border border-black p-1 font-mono">{c.cno}</td><td className="border border-black p-1">{c.type}</td><td className="border border-black p-1">{c.seal || ''}</td><td className="border border-black p-1 text-right">{c.pkgs || ''}</td><td className="border border-black p-1 text-right">{c.weight?.toLocaleString() || ''}</td><td className="border border-black p-1">{fmtDateOr(lastFreeDay(c.discharge_on || f.ata || f.eta, f.dem_free ?? DND_TARIFF.demFree))}</td></tr>
-        ))}</tbody>
-      </table>
-      {children}
-    </div>
-  );
-
-  const printArrival = (f: ImportFile) => {
-    const lines = importChargeLines(f);
-    const total = lines.reduce((s, l) => s + Math.round(Number(l.unit) * 100) * l.qty, 0);
-    onPrint?.(`Arrival notice ${f.no}`, (
-      <PrintShell title="ARRIVAL NOTICE" f={f}>
-        <p className="mb-2">Dear consignee, the above cargo is expected to arrive on <b>{fmtDate(f.eta)}</b>. Please present the following to obtain the Delivery Order:</p>
-        <ol className="list-decimal ps-5 mb-2">
-          <li>{f.release_type === 'original' ? 'Full set of original B/Ls (3/3), duly endorsed' : f.release_type === 'telex' ? 'Copy B/L; release is by telex from the port of loading' : 'Sea waybill copy and consignee ID'}</li>
-          <li>Payment of the local charges below{f.freight_term === 'collect' ? ' and the collect ocean freight' : ''} (VAT added where applicable)</li>
-          <li>Container guarantee of USD {requiredDeposit(f).toLocaleString()} (refundable after empty return)</li>
-          <li>Valid ACID registered on Nafeza and authorisation letter for the customs broker</li>
-        </ol>
-        <table className="w-full border border-black text-[11px] mb-2">
-          <tbody>{lines.map((l, i) => (<tr key={i}><td className="border border-black p-1">{l.desc}</td><td className="border border-black p-1 text-right">{l.qty} x {l.unit}</td><td className="border border-black p-1 text-right">{(Number(l.unit) * l.qty).toFixed(2)}</td></tr>))}
-            <tr className="font-bold"><td className="border border-black p-1" colSpan={2}>Estimated total (before VAT), USD</td><td className="border border-black p-1 text-right">{(total / 100).toFixed(2)}</td></tr></tbody>
-        </table>
-        <p className="text-[10px]">Free time: {f.dem_free ?? DND_TARIFF.demFree} days in port from discharge (demurrage) and {f.det_free ?? DND_TARIFF.detFree} days outside from gate-out (detention). Charges after free time follow the line's D&D tariff. Cargo not cleared within 90 days may be transferred to customs auction under Egyptian customs law.</p>
-      </PrintShell>
-    ));
+  const brand = docBrand(db, 'import');
+  const printDoc = (f: ImportFile, key: ImportDocKey) => {
+    const meta = IMPORT_DOCS.find((d) => d.key === key)!;
+    const vat = Number(vatRateOn(db, today)) || 14;
+    const invs = [
+      [f.invoice_id, 'Import local charges'],
+      [f.dnd_invoice_id, 'Demurrage & detention'],
+    ]
+      .map(([id, label]) => ({ inv: invOf(id), label: label as string }))
+      .filter((x) => x.inv)
+      .map(({ inv, label }) => ({ no: inv!.no, amount: inv!.amount, status: open(inv!) <= 0 ? 'Paid' : 'Open', label }));
+    const dinv = invOf(f.dnd_invoice_id);
+    const content =
+      key === 'arrival' ? <ArrivalNoticeDoc f={f} brand={brand} vat={vat} />
+      : key === 'do' ? <DeliveryOrderDoc f={f} brand={brand} />
+      : key === 'gatepass' ? <GatePassDoc f={f} brand={brand} />
+      : key === 'eir' ? <EirDoc f={f} brand={brand} />
+      : key === 'dnd' ? <DndStatementDoc f={f} brand={brand} today={today} />
+      : key === 'deposit' ? <DepositReceiptDoc f={f} brand={brand} />
+      : key === 'refund' ? <DepositRefundDoc f={f} brand={brand} today={today} dndOpen={dinv ? open(dinv) : 0} />
+      : <JobSheetDoc f={f} brand={brand} invoices={invs} />;
+    onPrint?.(`${meta.label} — ${f.no}`, content);
   };
-
-  const printDo = (f: ImportFile) => {
-    onPrint?.(`Delivery order ${f.do_no}`, (
-      <PrintShell title="DELIVERY ORDER" f={f}>
-        <div className="grid grid-cols-3 border border-black mb-3 text-[11px]">
-          <div className="p-1.5 border-r border-black"><small>D/O number</small><div className="font-mono font-bold text-sm">{f.do_no}</div></div>
-          <div className="p-1.5 border-r border-black"><small>Issued</small><div className="font-bold">{fmtDate(f.do_on)}</div></div>
-          <div className="p-1.5"><small>Valid until</small><div className="font-bold">{fmtDate(f.do_valid_until)}</div></div>
-        </div>
-        <p className="mb-2">To the terminal operator at <b>{f.terminal || f.pod}</b>: please deliver the containers above to <b>{f.consignee}</b> or their customs broker <b>{f.broker || '—'}</b>, subject to customs release. Empties are to be returned to the line's nominated depot within the detention free time.</p>
-        <p className="mt-6 text-[10px]">Authorised signature & stamp ____________________</p>
-      </PrintShell>
-    ));
-  };
+  const printArrival = (f: ImportFile) => printDoc(f, 'arrival');
+  const printDo = (f: ImportFile) => printDoc(f, 'do');
 
   /* ---------------- shared pieces ---------------- */
   const Stepper = ({ f }: { f: ImportFile }): React.ReactElement => (
@@ -545,6 +517,27 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           <p className="text-[10px] text-[var(--mut)] mt-1">Gate-out needs the D/O and customs release. Demurrage counts from discharge to gate-out, detention from gate-out to empty return, both days included.</p>
         </div>
 
+        <div>
+          <div className="text-[11px] font-bold uppercase text-[var(--mut)] mb-1">Print documents</div>
+          <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-5 gap-2">
+            {IMPORT_DOCS.map((d) => {
+              const ok = d.ready(f);
+              return (
+                <button key={d.key} title={ok ? d.hint : `${d.hint} (available later in the cycle)`} onClick={() => (ok ? printDoc(f, d.key) : say(`${d.label} is available once the file reaches that step: ${d.hint.toLowerCase()}.`))}
+                  className={`flex items-start gap-2 p-2 rounded-lg border text-start ${ok ? 'border-[var(--ln)] hover:bg-[var(--ln)]/30' : 'border-dashed border-[var(--ln)] opacity-50'}`}>
+                  <Printer className="w-4 h-4 shrink-0 mt-0.5 text-[var(--ac)]" />
+                  <span><span className="block text-xs font-bold text-[var(--ink)]">{d.label}</span><span className="block text-[10px] text-[var(--mut)]">{d.hint}</span></span>
+                </button>
+              );
+            })}
+            {[[inv, 'Local charges invoice'], [dinv, 'D&D invoice']].filter(([i]) => i).map(([i, label]: any) => (
+              <button key={label} onClick={() => onPrintInvoice?.(i)} className="flex items-start gap-2 p-2 rounded-lg border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-start">
+                <Receipt className="w-4 h-4 shrink-0 mt-0.5 text-[var(--ac)]" />
+                <span><span className="block text-xs font-bold text-[var(--ink)]">{label}</span><span className="block text-[10px] text-[var(--mut)] font-mono">{i.no} · company invoice design</span></span>
+              </button>
+            ))}
+          </div>
+        </div>
         {f.notes && <div className="text-xs p-2 rounded-lg border border-[var(--ln)] bg-[var(--bg)]"><b>Notes:</b> {f.notes}</div>}
         <details><summary className="text-xs font-bold text-[var(--mut)] cursor-pointer">History ({f.hist.length})</summary>
           <ul className="mt-2 space-y-1">{f.hist.map((h, i) => <li key={i} className="text-[11px] text-[var(--ink)]"><span className="text-[var(--mut)]">{fmtDate(h.at)} {h.at.slice(11, 16)} · {h.by}</span> — {h.what}</li>)}</ul>
