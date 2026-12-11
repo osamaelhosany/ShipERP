@@ -92,6 +92,50 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   const [payInvId, setPayInvId] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
   const say = (text: string, tone: 'bad' | 'ok' = 'bad') => setMsg({ tone, text });
+  const [sorts, setSorts] = useState<Record<string, { k: string; d: 1 | -1 }>>({});
+  const Sth = (t: string, k: string, label: React.ReactNode) => {
+    const cur = sorts[t];
+    return (
+      <th key={k} className={`${th} cursor-pointer select-none hover:text-[var(--ink)] whitespace-nowrap`} title="Sort"
+        onClick={() => setSorts((x) => ({ ...x, [t]: { k, d: x[t]?.k === k ? (-x[t].d as 1 | -1) : 1 } }))}>
+        {label} {cur?.k === k ? (cur.d === 1 ? '▲' : '▼') : ''}
+      </th>
+    );
+  };
+  const sortRows = <T,>(t: string, rows: T[], get: Record<string, (r: T) => any>): T[] => {
+    const cur = sorts[t];
+    if (!cur || !get[cur.k]) return rows;
+    return [...rows].sort((x, y) => {
+      const a = get[cur.k](x) ?? '';
+      const b = get[cur.k](y) ?? '';
+      return (typeof a === 'number' && typeof b === 'number' ? a - b : String(a).localeCompare(String(b), undefined, { numeric: true })) * cur.d;
+    });
+  };
+  const deleteFile = (f: ImportFile) => {
+    if (readOnly) return;
+    const linked = [invOf(f.invoice_id), invOf(f.dnd_invoice_id)].filter(Boolean) as Invoice[];
+    if (linked.length) {
+      say(`${f.no} cannot be deleted: invoice ${linked.map((i) => i.no).join(', ')} is posted to the ledger. Delete or credit the invoice in Accounting › Invoices first.`);
+      return;
+    }
+    if (f.do_no && armed !== 'del' + f.id) {
+      setArmed('del' + f.id);
+      say(`${f.no} already has delivery order ${f.do_no}. Click Delete again to delete the file and void the D/O.`);
+      return;
+    }
+    if (!f.do_no && armed !== 'del' + f.id) {
+      setArmed('del' + f.id);
+      say(`Click Delete again to delete ${f.no} (B/L ${f.bl_no}). This cannot be undone.`);
+      return;
+    }
+    setArmed(null);
+    const d: ShipERPDatabase = { ...db, imports: files.filter((x) => x.id !== f.id) };
+    logAudit(d, 'import.deleted', `${f.no} (B/L ${f.bl_no}) deleted`, user.email);
+    onSaveDb(d);
+    if (selId === f.id) setSelId(null);
+    setMsg(null);
+    onNotify?.(`${f.no} deleted`);
+  };
   const alerts = useMemo(() => importAlerts(files, today), [files, today]);
 
   const commit = (f: ImportFile, what: string, extra?: (d: ShipERPDatabase) => void) => {
@@ -420,6 +464,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             {!locked && <button className={btn} onClick={() => setDraft({ ...f, containers: f.containers.map((c) => ({ ...c })) })}><FileText className="w-3.5 h-3.5" /> Edit</button>}
             <button className={btn} onClick={() => printArrival(f)}><Printer className="w-3.5 h-3.5" /> Arrival notice</button>
             {f.do_no && <button className={btn} onClick={() => printDo(f)}><Printer className="w-3.5 h-3.5" /> Delivery order</button>}
+            {!readOnly && <button className={`${btn} ${armed === 'del' + f.id ? '!border-red-500 !text-red-500' : ''}`} onClick={() => deleteFile(f)}><Trash2 className="w-3.5 h-3.5" /> {armed === 'del' + f.id ? 'Confirm delete' : 'Delete'}</button>}
             <button className={btn} onClick={() => setSelId(null)}><X className="w-3.5 h-3.5" /></button>
           </div>
         </div>
@@ -579,12 +624,15 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     return [f.no, f.bl_no, f.consignee, f.shipper, f.vessel, f.voyage, f.pol, f.acid, f.do_no, ...f.containers.map((c) => c.cno)].join(' ').toLowerCase().includes(t);
   });
 
-  const FileTable = ({ rows, extra, extraHead }: { rows: ImportFile[]; extra?: (f: ImportFile) => React.ReactNode; extraHead?: string }): React.ReactElement => (
+  const FileTable = ({ rows: raw, extra, extraHead }: { rows: ImportFile[]; extra?: (f: ImportFile) => React.ReactNode; extraHead?: string }): React.ReactElement => {
+    const tk = 'files-' + tab;
+    const rows = sortRows(tk, raw, { no: (f) => f.no, bl: (f) => f.bl_no, cons: (f) => f.consignee, ves: (f) => `${f.vessel} ${f.voyage}`, route: (f) => `${f.pol} ${f.pod}`, eta: (f) => f.ata || f.eta, boxes: (f) => f.containers.length, stage: (f) => stageIndex(f.stage) });
+    return (
     <div className={`${card} !p-0 overflow-x-auto`}>
       <table className="w-full">
-        <thead className="bg-[var(--bg)]"><tr><th className={th}>File</th><th className={th}>B/L</th><th className={th}>Consignee</th><th className={th}>Vessel / voyage</th><th className={th}>Route</th><th className={th}>ETA</th><th className={th}>Boxes</th><th className={th}>Stage</th>{extraHead && <th className={th}>{extraHead}</th>}</tr></thead>
+        <thead className="bg-[var(--bg)]"><tr>{Sth(tk, 'no', 'File')}{Sth(tk, 'bl', 'B/L')}{Sth(tk, 'cons', 'Consignee')}{Sth(tk, 'ves', 'Vessel / voyage')}{Sth(tk, 'route', 'Route')}{Sth(tk, 'eta', 'ETA')}{Sth(tk, 'boxes', 'Boxes')}{Sth(tk, 'stage', 'Stage')}{extraHead && <th className={th}>{extraHead}</th>}{!readOnly && <th className={`${th} text-end`}>Actions</th>}</tr></thead>
         <tbody>
-          {rows.length === 0 && <tr><td colSpan={9} className="p-6 text-center text-xs text-[var(--mut)]">No import files match.</td></tr>}
+          {rows.length === 0 && <tr><td colSpan={11} className="p-6 text-center text-xs text-[var(--mut)]">No import files match.</td></tr>}
           {rows.map((f) => {
             const al = alerts.filter((a) => a.file === f.no);
             return (
@@ -598,6 +646,14 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
                 <td className={td}>{f.containers.length} × {[...new Set(f.containers.map((c) => c.type))].join('/')}</td>
                 <td className={td}><Badge s={f.stage} /></td>
                 {extra && <td className={td}>{extra(f)}</td>}
+                {!readOnly && (
+                  <td className="py-1 px-3" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex justify-end gap-1">
+                      <button className={btn} title="Edit" disabled={f.stage === 'closed'} onClick={() => { setSelId(f.id); setDraft({ ...f, containers: f.containers.map((c) => ({ ...c })) }); }}><FileText className="w-3.5 h-3.5" /> Edit</button>
+                      <button className={`${btn} ${armed === 'del' + f.id ? '!border-red-500 !text-red-500' : ''}`} title="Delete" onClick={() => deleteFile(f)}><Trash2 className="w-3.5 h-3.5" /> {armed === 'del' + f.id ? 'Confirm' : 'Delete'}</button>
+                    </div>
+                  </td>
+                )}
               </tr>
             );
           })}
@@ -605,6 +661,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
       </table>
     </div>
   );
+  };
 
   const header = (
     <div className="grid grid-cols-2 md:grid-cols-5 xl:grid-cols-10 gap-2">
@@ -628,6 +685,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           </select>
           {!readOnly && <button className={btnP} onClick={() => { setDraft(blank(db)); setSelId(null); }}><Plus className="w-3.5 h-3.5" /> New import file</button>}
         </div>
+        {msg && !draft && !sel && <div className="text-xs p-3 rounded-xl border border-red-500/50 bg-red-500/10 text-[var(--ink)]">{msg.text}</div>}
         {draft && Form()}
         {sel && !draft && Detail({ f: sel })}
         {FileTable({ rows: filtered })}
@@ -643,6 +701,8 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           <b>Release desk.</b> A delivery order is issued only when the cargo is discharged, the ACID is valid on Nafeza, the import manifest is filed, the local charges
           {` `}(and collect freight) are paid, the B/L is surrendered (3/3 originals, telex release or sea waybill), the container guarantee is received and no line hold is on. D/Os are valid 14 days and can be extended.
         </div>
+        {msg && !draft && !sel && <div className="text-xs p-3 rounded-xl border border-red-500/50 bg-red-500/10 text-[var(--ink)]">{msg.text}</div>}
+        {!readOnly && <div className="flex justify-end"><button className={btnP} onClick={() => { setDraft(blank(db)); setSelId(null); }}><Plus className="w-3.5 h-3.5" /> New import file</button></div>}
         {draft && Form()}
         {!draft && sel && rows.some((r) => r.id === sel.id) && Detail({ f: sel })}
         {FileTable({ rows, extraHead: 'Release checks', extra: (f) => {
@@ -677,8 +737,8 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
         {!draft && sel && Detail({ f: sel })}
         <div className={`${card} !p-0 overflow-x-auto`}>
           <table className="w-full">
-            <thead className="bg-[var(--bg)]"><tr><th className={th}>File</th><th className={th}>Container</th><th className={th}>Kind</th><th className={th}>From</th><th className={th}>To</th><th className={th}>Last free day</th><th className={th}>Days</th><th className={th}>Chargeable</th><th className={th}>Amount</th><th className={th}>Status</th></tr></thead>
-            <tbody>{lines.sort((a, b) => b.l.amount - a.l.amount).map(({ f, l }) => (
+            <thead className="bg-[var(--bg)]"><tr>{Sth('dnd', 'file', 'File')}{Sth('dnd', 'cno', 'Container')}{Sth('dnd', 'kind', 'Kind')}{Sth('dnd', 'from', 'From')}{Sth('dnd', 'to', 'To')}{Sth('dnd', 'lfd', 'Last free day')}{Sth('dnd', 'days', 'Days')}{Sth('dnd', 'ch', 'Chargeable')}{Sth('dnd', 'amt', 'Amount')}{Sth('dnd', 'st', 'Status')}</tr></thead>
+            <tbody>{sortRows('dnd', [...lines].sort((a, b) => b.l.amount - a.l.amount), { file: (x) => x.f.no, cno: (x) => x.l.cno, kind: (x) => x.l.kind, from: (x) => x.l.from, to: (x) => x.l.to, lfd: (x) => lastFreeDay(x.l.from, x.l.free), days: (x) => x.l.days, ch: (x) => x.l.chargeable, amt: (x) => x.l.amount, st: (x) => (x.f.dnd_invoice_id ? 'Invoiced' : x.l.running ? 'Running' : x.l.amount > 0 ? 'To invoice' : 'Within') }).map(({ f, l }) => (
               <tr key={f.id + l.cno + l.kind} onClick={() => setSelId(f.id)} className="border-t border-[var(--ln)] cursor-pointer hover:bg-[var(--ln)]/20">
                 <td className={`${td} font-mono`}>{f.no}</td><td className={`${td} font-mono font-bold`}>{l.cno}</td><td className={td}>{l.kind}</td>
                 <td className={td}>{fmtDate(l.from)}</td><td className={td}>{l.running ? <span className="text-amber-600">today ⏱</span> : fmtDate(l.to)}</td>
@@ -739,13 +799,13 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className={`${card} !p-0 overflow-x-auto`}>
-          <table className="w-full"><thead className="bg-[var(--bg)]"><tr><th className={th}>Discharge port</th><th className={th}>Files</th><th className={th}>TEU</th></tr></thead>
-            <tbody>{Object.entries(byPort).map(([p, v]) => <tr key={p} className="border-t border-[var(--ln)]"><td className={`${td} font-mono`}>{p}</td><td className={td}>{v.files}</td><td className={td}>{v.teu}</td></tr>)}</tbody></table>
+          <table className="w-full"><thead className="bg-[var(--bg)]"><tr>{Sth('ports', 'p', 'Discharge port')}{Sth('ports', 'f', 'Files')}{Sth('ports', 't', 'TEU')}</tr></thead>
+            <tbody>{sortRows('ports', Object.entries(byPort), { p: (x) => x[0], f: (x) => x[1].files, t: (x) => x[1].teu }).map(([p, v]) => <tr key={p} className="border-t border-[var(--ln)]"><td className={`${td} font-mono`}>{p}</td><td className={td}>{v.files}</td><td className={td}>{v.teu}</td></tr>)}</tbody></table>
         </div>
         <div className={`${card} text-xs`}>
-          <h3 className="m-0 mb-2 text-sm font-bold text-[var(--ink)]">Import local charges tariff</h3>
-          <table className="w-full"><thead><tr><th className={th}>Code</th><th className={th}>Charge</th><th className={th}>Basis</th><th className={th}>20 / 40 / RF20 / RF40</th><th className={th}>VAT</th></tr></thead>
-            <tbody>{IMPORT_TARIFF.map((t) => <tr key={t.code}><td className={`${td} font-mono`}>{t.code}</td><td className={td}>{t.desc}</td><td className={td}>{t.basis === 'bl' ? 'per B/L' : 'per box'}</td><td className={td}>{t.basis === 'bl' ? t.rates['*'] : ['20', '40', 'RF20', 'RF40'].map((k) => t.rates[k]).join(' / ')} {t.currency}</td><td className={td}>{t.tx ? 'Yes' : 'No'}</td></tr>)}</tbody></table>
+          <h3 className="m-0 mb-2 text-sm font-bold text-[var(--ink)] flex justify-between">Import local charges tariff <button className={btn} onClick={() => onNavigate?.('imp_rates')}>Edit rates</button></h3>
+          <table className="w-full"><thead><tr>{Sth('tar', 'c', 'Code')}{Sth('tar', 'd', 'Charge')}{Sth('tar', 'b', 'Basis')}{Sth('tar', 'r', '20 / 40 / RF20 / RF40')}{Sth('tar', 'v', 'VAT')}</tr></thead>
+            <tbody>{sortRows('tar', IMPORT_TARIFF, { c: (t) => t.code, d: (t) => t.desc, b: (t) => t.basis, r: (t) => t.rates['20'] ?? t.rates['*'], v: (t) => (t.tx ? 1 : 0) }).map((t) => <tr key={t.code}><td className={`${td} font-mono`}>{t.code}</td><td className={td}>{t.desc}</td><td className={td}>{t.basis === 'bl' ? 'per B/L' : 'per box'}</td><td className={td}>{t.basis === 'bl' ? t.rates['*'] : ['20', '40', 'RF20', 'RF40'].map((k) => t.rates[k]).join(' / ')} {t.currency}</td><td className={td}>{t.tx ? 'Yes' : 'No'}</td></tr>)}</tbody></table>
         </div>
       </div>
     </div>
