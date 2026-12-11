@@ -59,6 +59,7 @@ import {
 } from './views/OperationsViews';
 import { UcrView } from './views/UcrView';
 import { ImportView } from './views/ImportView';
+import { applyImportRates } from './utils/imports';
 import { ucrDisplay } from './utils/ucr';
 import { 
   CostsView, RatesView 
@@ -89,6 +90,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   imp_do: 'IMPORT — DELIVERY ORDERS & RELEASE',
   imp_dnd: 'IMPORT — DEMURRAGE & DETENTION',
   imp_reports: 'IMPORT — DASHBOARD',
+  imp_rates: 'IMPORT — IMPORT RATES',
   vendors: 'ACCOUNTING — VENDORS',
   clients: 'ACCOUNTING — CLIENTS & AGENTS',
   accounting: 'ACCOUNTING — CHART OF ACCOUNTS & GENERAL LEDGER',
@@ -175,6 +177,7 @@ export default function App() {
   };
 
   const handleSaveDb = (newDb: ShipERPDatabase) => {
+    applyImportRates(newDb);
     // Keep the general ledger in step with invoices (post / re-post / reverse, paid status).
     const who = currentUser?.email || 'system';
     // Period lock: invoices and bills dated in a closed period cannot be added, edited or deleted.
@@ -688,7 +691,11 @@ export default function App() {
             />
           )}
 
-          {currentView.startsWith('imp_') && (
+          {currentView === 'imp_rates' && (
+            <MastersView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} only="import_rates" />
+          )}
+
+          {currentView.startsWith('imp_') && currentView !== 'imp_rates' && (
             <ImportView
               tab={currentView as 'imp_files' | 'imp_do' | 'imp_dnd' | 'imp_reports'}
               db={db}

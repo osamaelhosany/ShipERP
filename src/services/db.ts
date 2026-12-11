@@ -1,4 +1,4 @@
-import { ensureImports } from '../utils/imports';
+import { ensureImports, ensureImportRates, applyImportRates } from '../utils/imports';
 import { isoDay } from '../utils/dates';
 import {
   ShipERPDatabase,
@@ -879,7 +879,9 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
         const migratedBls = migrateBlLines(parsed.bls);
         const migratedConds = migrateMoveConditions(parsed);
         const seeded = await seedDemoUsers(parsed);
-        const seededImports = ensureImports(parsed, isoDay());
+        const seededRates = ensureImportRates(parsed);
+        applyImportRates(parsed);
+        const seededImports = ensureImports(parsed, isoDay()) || seededRates;
         cachedDb = parsed;
         if (seeded || migratedBls || migratedConds || seededImports) saveDatabase(parsed);
         return parsed;
@@ -890,6 +892,8 @@ export async function loadDatabase(): Promise<ShipERPDatabase> {
   }
 
   const initial = await createInitialDatabase();
+  ensureImportRates(initial);
+  applyImportRates(initial);
   ensureImports(initial, isoDay());
   cachedDb = initial;
   saveDatabase(initial);
@@ -909,6 +913,8 @@ export function saveDatabase(db: ShipERPDatabase): void {
 export async function resetDatabase(): Promise<ShipERPDatabase> {
   localStorage.removeItem(KEY);
   const initial = await createInitialDatabase();
+  ensureImportRates(initial);
+  applyImportRates(initial);
   ensureImports(initial, isoDay());
   saveDatabase(initial);
   return initial;

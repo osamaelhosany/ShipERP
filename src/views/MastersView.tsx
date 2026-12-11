@@ -25,12 +25,14 @@ interface MastersViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
+  /** Show only this category (e.g. Import › Import rates). */
+  only?: string;
 }
 
 const card = 'p-4 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm';
 
-export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, onNotify }) => {
-  const [catKey, setCatKey] = useState(MASTER_CATEGORIES[0].key);
+export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, onNotify, only }) => {
+  const [catKey, setCatKey] = useState(only || MASTER_CATEGORIES[0].key);
   const category = getCategory(catKey)!;
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<MasterGenericItem>(() => emptyDraft(category));
@@ -142,6 +144,9 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
           <label htmlFor="masters-category" className="block text-[11px] font-semibold text-[var(--mut)] mb-1">
             Category
           </label>
+          {only ? (
+            <div className="text-sm font-bold text-[var(--ink)]">{category.label}<span className="block text-[11px] font-normal text-[var(--mut)]">{category.description} Also in Admin › All categories.</span></div>
+          ) : (
           <select id="masters-category" value={catKey} onChange={(e) => setCatKey(e.target.value)} className={`${masterInputCls} border-[var(--ln)]`}>
             {MASTER_GROUPS.map((g) => (
               <optgroup key={g} label={g}>
@@ -153,6 +158,7 @@ export const MastersView: React.FC<MastersViewProps> = ({ db, user, onSaveDb, on
               </optgroup>
             ))}
           </select>
+          )}
         </div>
         <div className="min-w-[220px]">
           <label htmlFor="masters-search" className="block text-[11px] font-semibold text-[var(--mut)] mb-1">

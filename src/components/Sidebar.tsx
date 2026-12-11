@@ -48,6 +48,7 @@ export type ViewKey =
   | 'imp_do'
   | 'imp_dnd'
   | 'imp_reports'
+  | 'imp_rates'
   | 'invoices'
   | 'receipts'
   | 'arreports'
@@ -180,6 +181,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'imp_do', label: 'Delivery orders & release', icon: <ShieldCheck className="w-4 h-4" /> },
         { key: 'imp_dnd', label: 'Demurrage & detention', icon: <Boxes className="w-4 h-4" /> },
         { key: 'imp_reports', label: 'Import dashboard', icon: <BarChart3 className="w-4 h-4" /> },
+        { key: 'imp_rates', label: 'Import rates', icon: <Coins className="w-4 h-4" /> },
       ],
     },
     {

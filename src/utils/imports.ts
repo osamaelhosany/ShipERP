@@ -145,7 +145,7 @@ export const IMPORT_TARIFF: Array<{ code: string; desc: string; basis: 'containe
 ];
 
 /** Demurrage (in port, from discharge) and detention (outside, from gate-out) tiers in USD per container per day. */
-export const DND_TARIFF = {
+export const DND_TARIFF: { demFree: number; detFree: number; dem: Record<string, number[]>; det: Record<string, number[]>; tierDays: number[] } = {
   demFree: 7,
   detFree: 10,
   dem: { '20': [20, 40, 60], '40': [40, 80, 120], RF20: [60, 90, 120], RF40: [90, 120, 150] } as Record<string, number[]>,
@@ -172,7 +172,7 @@ export function daysBetween(a?: string, b?: string): number {
 }
 
 /** Days charged in each tier for a period of `days` with `free` free days. Day of start counts as day 1. */
-export function tierSplit(days: number, free: number, tierDays = DND_TARIFF.tierDays): number[] {
+export function tierSplit(days: number, free: number, tierDays: number[] = DND_TARIFF.tierDays): number[] {
   let over = Math.max(0, days - free);
   const out: number[] = [];
   for (const len of tierDays) {
@@ -617,4 +617,84 @@ export function importDashboard(db: ShipERPDatabase, today: string, branchIds: s
     ports: Object.values(ports).sort((a, b) => b.teu - a.teu),
     alerts: importAlerts(all, today),
   };
+}
+
+/* ---------------- Import rates master (All categories › Import department › Import rates) ---------------- */
+
+type RateRow = { id: string; code: string; name: string; kind: string; r20?: any; r40?: any; rf20?: any; rf40?: any; currency?: string; taxable?: any; tier_days?: any; applies?: string; sort?: any; active?: boolean };
+const num = (v: any) => (v === '' || v == null || isNaN(Number(v)) ? 0 : Number(v));
+const yes = (v: any) => v === true || v === 'yes';
+
+/** The built-in tariff as master rows: seeded once into db.m.import_rates. */
+export function defaultImportRates(): RateRow[] {
+  const rows: RateRow[] = [];
+  let n = 0;
+  const id = () => `imprate-${++n}`;
+  for (const t of IMPORT_TARIFF) {
+    rows.push({ id: id(), code: t.code, name: t.desc, kind: t.basis === 'bl' ? 'per_bl' : 'per_box', currency: t.currency, taxable: t.tx ? 'yes' : 'no', sort: n * 10, active: true,
+      ...(t.basis === 'bl' ? { r20: t.rates['*'] } : { r20: t.rates['20'], r40: t.rates['40'], rf20: t.rates.RF20, rf40: t.rates.RF40 }) });
+  }
+  rows.push({ id: id(), code: 'DEMFREE', name: 'Demurrage free days (from discharge)', kind: 'free_days', applies: 'demurrage', r20: DND_TARIFF.demFree, r40: DND_TARIFF.demFree, rf20: DND_TARIFF.demFree, rf40: DND_TARIFF.demFree, sort: 100, active: true });
+  rows.push({ id: id(), code: 'DETFREE', name: 'Detention free days (from gate-out)', kind: 'free_days', applies: 'detention', r20: DND_TARIFF.detFree, r40: DND_TARIFF.detFree, rf20: DND_TARIFF.detFree, rf40: DND_TARIFF.detFree, sort: 101, active: true });
+  ['dem', 'det'].forEach((k, ki) => {
+    for (let t = 0; t < 3; t++) {
+      const tbl = (DND_TARIFF as any)[k] as Record<string, number[]>;
+      rows.push({ id: id(), code: `${k.toUpperCase()}${t + 1}`, name: `${k === 'dem' ? 'Demurrage' : 'Detention'} tier ${t + 1} (${['days 1-7', 'days 8-14', 'day 15 onwards'][t]} after free time)`, kind: k === 'dem' ? 'demurrage' : 'detention',
+        r20: tbl['20'][t], r40: tbl['40'][t], rf20: tbl.RF20[t], rf40: tbl.RF40[t], currency: 'USD', taxable: 'no', tier_days: t < 2 ? DND_TARIFF.tierDays[t] : '', sort: 110 + ki * 10 + t, active: true });
+    }
+  });
+  rows.push({ id: id(), code: 'DEPOSIT', name: 'Container guarantee / deposit (refundable)', kind: 'deposit', r20: DEPOSIT_PER_CONTAINER['20'], r40: DEPOSIT_PER_CONTAINER['40'], rf20: DEPOSIT_PER_CONTAINER.RF20, rf40: DEPOSIT_PER_CONTAINER.RF40, currency: 'USD', taxable: 'no', sort: 200, active: true });
+  return rows.map((r) => ({ ...r, created_at: new Date().toISOString() } as any));
+}
+
+export function ensureImportRates(db: ShipERPDatabase): boolean {
+  db.m = db.m || ({} as any);
+  if ((db.m as any).import_rates) return false;
+  (db.m as any).import_rates = defaultImportRates();
+  return true;
+}
+
+const BUILTIN = {
+  charges: IMPORT_TARIFF.map((t) => ({ ...t, rates: { ...t.rates } })),
+  dem: JSON.parse(JSON.stringify(DND_TARIFF.dem)),
+  det: JSON.parse(JSON.stringify(DND_TARIFF.det)),
+  demFree: DND_TARIFF.demFree,
+  detFree: DND_TARIFF.detFree,
+  tierDays: [...DND_TARIFF.tierDays],
+  deposit: { ...DEPOSIT_PER_CONTAINER },
+};
+
+/**
+ * Loads the Import rates master into the tariff every import calculation uses (local charges invoice,
+ * arrival notice estimate, D&D, deposits). Called whenever the database is loaded or saved.
+ */
+export function applyImportRates(db: Pick<ShipERPDatabase, 'm'> | null | undefined): void {
+  const rows = (((db?.m as any)?.import_rates || []) as RateRow[]).filter((r) => r.active !== false).sort((a, b) => num(a.sort) - num(b.sort));
+  const by = (k: string) => rows.filter((r) => r.kind === k);
+  const sizes = (r: RateRow) => ({ '20': num(r.r20), '40': num(r.r40), RF20: num(r.rf20), RF40: num(r.rf40) });
+  const charges = rows.filter((r) => r.kind === 'per_box' || r.kind === 'per_bl');
+  IMPORT_TARIFF.splice(0, IMPORT_TARIFF.length, ...(rows.length ? charges.map((r) => ({
+    code: r.code, desc: r.name, basis: (r.kind === 'per_bl' ? 'bl' : 'container') as 'bl' | 'container',
+    rates: r.kind === 'per_bl' ? { '*': num(r.r20) } : sizes(r), currency: (r.currency || 'USD') as 'USD' | 'EGP', tx: yes(r.taxable),
+  })) : BUILTIN.charges));
+  const tiers = (k: string, fallback: Record<string, number[]>) => {
+    const t = by(k);
+    if (!t.length) return fallback;
+    const out: Record<string, number[]> = { '20': [], '40': [], RF20: [], RF40: [] };
+    for (const r of t) { const z = sizes(r) as any; for (const key of Object.keys(out)) out[key].push(z[key]); }
+    return out;
+  };
+  const dem = tiers('demurrage', BUILTIN.dem);
+  const det = tiers('detention', BUILTIN.det);
+  for (const k of Object.keys(DND_TARIFF.dem)) delete DND_TARIFF.dem[k];
+  for (const k of Object.keys(DND_TARIFF.det)) delete DND_TARIFF.det[k];
+  Object.assign(DND_TARIFF.dem, dem);
+  Object.assign(DND_TARIFF.det, det);
+  const demTiers = by('demurrage');
+  DND_TARIFF.tierDays = demTiers.length ? demTiers.slice(0, -1).map((r) => num(r.tier_days) || 7) : [...BUILTIN.tierDays];
+  const free = (a: string, d: number) => { const r = by('free_days').find((x) => x.applies === a); return r ? num(r.r20) : d; };
+  DND_TARIFF.demFree = free('demurrage', BUILTIN.demFree);
+  DND_TARIFF.detFree = free('detention', BUILTIN.detFree);
+  const dep = by('deposit')[0];
+  Object.assign(DEPOSIT_PER_CONTAINER, dep ? sizes(dep) : BUILTIN.deposit);
 }
