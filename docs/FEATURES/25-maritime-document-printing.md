@@ -49,3 +49,7 @@
 - **A4 finance documents:** invoices (titled *Invoice* or *Statement*), receipt vouchers, debit / credit notes and cheque vouchers (amount in words) print on true A4 through `A4Sheet` (`src/components/documents/FinanceDocs.tsx`).
 - **More printable reports:** treasury day book and account ledger (FEAT-31), bank statement (FEAT-32), client / agent and vendor statements (FEAT-29, FEAT-27), manifest reports (FEAT-05), reference profitability (FEAT-15).
 - **Downloads (`src/utils/saveFile.ts`):** blank and filled SI / Declaration PDFs, `.docx` files and CSV exports go through one `saveFile()` helper. Inside a sandboxed viewer that blocks direct downloads (such as the published preview) it uses the host's `downloads` capability, which asks the user to confirm the save; elsewhere it is a normal browser download. `saveCsv` adds a UTF-8 BOM so Excel opens Arabic text correctly. PDF errors are shown instead of failing silently.
+
+## Updates (8 December 2026)
+
+- The booking, B/L and manifest prints and the SI / declaration PDFs (`siPdf.ts`, logo as PNG or JPEG) carry the company letterhead set in Admin › Appearance › Document headers (FEAT-24). A document with no saved header prints as before.

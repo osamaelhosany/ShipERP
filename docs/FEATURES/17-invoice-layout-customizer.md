@@ -29,3 +29,9 @@
 ## Updates (December 2026)
 - Invoices, receipt vouchers, debit / credit notes and cheque vouchers print on true A4 (210 × 297 mm, no browser margins) through `A4Sheet`, using this layout's header, colour, bank and notes (`FinanceDocs.tsx`).
 - The invoice form chooses the printed title: *Invoice* (tax invoice) or *Statement* (`Invoice.doc_title`).
+
+## Updates (8 December 2026): invoice print designer
+
+- **Accounting › Invoice layout** now opens `InvoiceDesignerView` (`src/views/InvoiceDesignerView.tsx`) instead of the three-field `InvLayoutView`: a drag-and-drop A4 designer. Tick data marks to print, drag and resize elements (labels, headings, data groups, free tables, the charges table, totals, logo, bank accounts, branches, signature / stamp, lines, boxes), switch between marks and real invoice data, undo, layers with hide / lock.
+- **Company print profile** (`CompanyProfileEditor.tsx`), typed by hand: logo, addresses, phones, mobiles, fax, emails, website, tax / CR / chamber / customs codes, branches, bank accounts, terms, footer. Shared with the document headers (FEAT-24).
+- **Designs:** five ready-made presets plus saved designs (`db.inv_designs`, model in `components/documents/invoiceDesign.ts`). The active design is picked in Admin › Appearance; when one is active, invoices print through `InvoiceDesignDoc`, otherwise through the standard `InvoiceDoc`.

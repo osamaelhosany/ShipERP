@@ -35,3 +35,8 @@
 - Picking a service item converts its price with spot rates (`getRateOf`), not the rate on the invoice date.
 - Several validation messages still use `window.alert`.
 - **Domain gaps:** no Egyptian Tax Authority (ETA) e-invoice submission (mandatory for B2B invoices in Egypt) and no UUID / QR on the printed invoice; no automatic local-charges invoice (THC, B/L fee, seal, documentation) from the tariff when a booking is confirmed.
+
+## Updates (8 December 2026)
+
+- **Excel export** (`src/utils/xlsxExport.ts`): each invoice row downloads that invoice as .xlsx, and *Export* downloads the filtered list as two sheets, invoices and charge lines.
+- Invoices print with the active invoice design when one is set (FEAT-17).

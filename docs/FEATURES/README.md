@@ -49,7 +49,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | FEAT-16 | Currencies & dated FX rates | `FinanceExtraViews.tsx` (`RatesView`) | admin, finance | Implemented | [16](./16-exchange-rates-and-fx-calculator.md) |
 | FEAT-34 | Tax rates with effective dates | `TaxRatesView.tsx`, `utils/taxRates.ts` | admin, finance | Implemented | [34](./34-tax-rates.md) |
 | FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx`, `utils/statements.ts` | n/a | Implemented (ledger-driven) | [28](./28-taxes-and-financial-reports.md) |
-| FEAT-17 | Invoice layout customizer | `FinanceExtraViews.tsx` (`InvLayoutView`) | not guarded | Implemented | [17](./17-invoice-layout-customizer.md) |
+| FEAT-17 | Invoice layout customizer (invoice print designer) | `InvoiceDesignerView.tsx` | not guarded | Implemented | [17](./17-invoice-layout-customizer.md) |
 
 ### Admin & HR
 | ID | Feature | Main source | Write roles | Status | Doc |
