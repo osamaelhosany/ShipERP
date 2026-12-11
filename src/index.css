@@ -335,3 +335,4 @@ body {
 .imp-compact .imp-doc { border: 1px solid #000; font-size: 9.5px; padding: 5mm !important; }
 .imp-compact .imp-doc td, .imp-compact .imp-doc th { padding-top: 1px !important; padding-bottom: 1px !important; }
 .imp-compact .imp-doc .p-1\.5 { padding: 3px; }
+.imp-doc, .imp-doc * { font-family: Arial, Helvetica, sans-serif !important; }
