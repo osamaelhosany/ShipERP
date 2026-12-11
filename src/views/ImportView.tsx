@@ -322,6 +322,12 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     );
     return (
       <div className={`${card} space-y-4`}>
+        {msg && (
+          <div className={`flex items-start gap-2 p-3 rounded-xl border text-xs text-[var(--ink)] ${msg.tone === 'bad' ? 'border-red-500/50 bg-red-500/10' : 'border-[var(--ok)]/50 bg-[var(--ok)]/10'}`}>
+            <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" /><span className="flex-1">{msg.text}</span>
+            <button className={btn} onClick={() => setMsg(null)}><X className="w-3 h-3" /></button>
+          </div>
+        )}
         <div className="flex items-center justify-between">
           <h3 className="m-0 text-base font-bold text-[var(--ink)] flex items-center gap-2"><Ship className="w-5 h-5 text-[var(--ac)]" /> {draft.no ? `Edit ${draft.no}` : 'New import file (pre-alert)'}</h3>
           <button className={btn} onClick={() => setDraft(null)}><X className="w-3.5 h-3.5" /> Cancel</button>
@@ -605,12 +611,6 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           </select>
           {!readOnly && <button className={btnP} onClick={() => { setDraft(blank(db)); setSelId(null); }}><Plus className="w-3.5 h-3.5" /> New import file</button>}
         </div>
-        {draft && msg && (
-          <div className={`flex items-start gap-2 p-3 rounded-xl border text-xs text-[var(--ink)] ${msg.tone === 'bad' ? 'border-red-500/50 bg-red-500/10' : 'border-[var(--ok)]/50 bg-[var(--ok)]/10'}`}>
-            <AlertTriangle className="w-4 h-4 shrink-0 text-red-500" /><span className="flex-1">{msg.text}</span>
-            <button className={btn} onClick={() => setMsg(null)}><X className="w-3 h-3" /></button>
-          </div>
-        )}
         {draft && Form()}
         {sel && !draft && Detail({ f: sel })}
         {FileTable({ rows: filtered })}
@@ -626,7 +626,8 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
           <b>Release desk.</b> A delivery order is issued only when the cargo is discharged, the ACID is valid on Nafeza, the import manifest is filed, the local charges
           {` `}(and collect freight) are paid, the B/L is surrendered (3/3 originals, telex release or sea waybill), the container guarantee is received and no line hold is on. D/Os are valid 14 days and can be extended.
         </div>
-        {sel && rows.some((r) => r.id === sel.id) && Detail({ f: sel })}
+        {draft && Form()}
+        {!draft && sel && rows.some((r) => r.id === sel.id) && Detail({ f: sel })}
         {FileTable({ rows, extraHead: 'Release checks', extra: (f) => {
           const c = doChecks(f, db, open);
           const ok = c.filter((x) => x.ok).length;
@@ -655,7 +656,8 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
             <tbody>{Object.keys(DND_TARIFF.dem).map((k) => <tr key={k}><td className={td}>{k.replace('RF', "Reefer ")}{k.startsWith('RF') ? '' : "' dry"}</td><td className={td}>{DND_TARIFF.dem[k].join(' / ')}</td><td className={td}>{DND_TARIFF.det[k].join(' / ')}</td><td className={td}>{DEPOSIT_PER_CONTAINER[k]}</td></tr>)}</tbody></table></div>
           <div className="text-[var(--mut)] mt-1">Default free time: {DND_TARIFF.demFree} days demurrage, {DND_TARIFF.detFree} days detention (editable per file). D&D invoiced so far: {usd(billed)}.</div>
         </div>
-        {sel && Detail({ f: sel })}
+        {draft && Form()}
+        {!draft && sel && Detail({ f: sel })}
         <div className={`${card} !p-0 overflow-x-auto`}>
           <table className="w-full">
             <thead className="bg-[var(--bg)]"><tr><th className={th}>File</th><th className={th}>Container</th><th className={th}>Kind</th><th className={th}>From</th><th className={th}>To</th><th className={th}>Last free day</th><th className={th}>Days</th><th className={th}>Chargeable</th><th className={th}>Amount</th><th className={th}>Status</th></tr></thead>
