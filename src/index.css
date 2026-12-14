@@ -350,3 +350,22 @@ body {
 /* Modern: the copy label (Terminal / Customs / Consignee copy) sits at the top right of the header band. */
 .imp-modern .imp-doc > .absolute { top: 6px; right: 14px; z-index: 1; border-color: #fff; color: #fff; font-size: 9px; padding: 0 6px; }
 .imp-modern .imp-doc .hd { padding-top: 26px; }
+
+/* Text boxes: never overflow their cell or card, keep one height, and show "…" when text is cut. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+  td > input:not([type="checkbox"]):not([type="radio"]),
+  td > select {
+    min-width: 6rem;
+  }
+  td > input[type="number"] {
+    min-width: 5rem;
+  }
+}
