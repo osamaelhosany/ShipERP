@@ -17,7 +17,7 @@ import { DEPARTMENTS, EMP_STATUS, EMP_TYPES, employeeDeleteBlockers, parseEgypti
 import { TAX_KINDS, checkTaxRate } from './taxRates';
 import { getBranchCode, seq } from '../services/db';
 
-export type MasterGroup = 'Operations department' | 'Accounting department' | 'Admin department';
+export type MasterGroup = 'Operations department' | 'Import department' | 'Accounting department' | 'Admin department';
 
 export type MasterFieldKind = 'text' | 'number' | 'select' | 'date' | 'textarea' | 'yesno' | 'email';
 
@@ -754,6 +754,59 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
     ],
   },
 
+  /* ------------------------------------------------------------------ Import */
+  {
+    key: 'import_rates',
+    label: 'Import rates (local charges, D&D, deposits)',
+    singular: 'import rate',
+    group: 'Import department',
+    description: 'Import tariff: local charges per container or per B/L, demurrage and detention tiers, free days and container deposits. Import invoices, D&D and prints read these rates.',
+    alsoManagedIn: 'Import › Import rates',
+    unique: 'code',
+    fields: [
+      { key: 'code', label: 'Code', required: true, upper: true, mono: true, col: true, placeholder: 'DTHC' },
+      { key: 'name', label: 'Description', required: true, col: true, wide: true },
+      {
+        key: 'kind',
+        label: 'Type',
+        kind: 'select',
+        required: true,
+        col: true,
+        defaultValue: 'per_box',
+        options: [
+          { value: 'per_box', label: 'Local charge per container' },
+          { value: 'per_bl', label: 'Local charge per B/L' },
+          { value: 'demurrage', label: 'Demurrage tier (per box per day)' },
+          { value: 'detention', label: 'Detention tier (per box per day)' },
+          { value: 'free_days', label: 'Free days (demurrage / detention)' },
+          { value: 'deposit', label: 'Container deposit per box' },
+        ],
+      },
+      { key: 'r20', label: "20' dry", kind: 'number', mono: true, col: true, hint: 'Per B/L charges: enter the amount here.' },
+      { key: 'r40', label: "40' dry / HC", kind: 'number', mono: true, col: true },
+      { key: 'rf20', label: "20' reefer", kind: 'number', mono: true, col: true },
+      { key: 'rf40', label: "40' reefer", kind: 'number', mono: true, col: true },
+      { key: 'currency', label: 'Currency', kind: 'select', options: currencyOptions, defaultValue: 'USD', col: true },
+      { key: 'taxable', label: 'VAT taxable', kind: 'yesno', options: yesNo, defaultValue: 'no', col: true },
+      { key: 'tier_days', label: 'Tier length (days)', kind: 'number', mono: true, hint: 'D&D tiers only: days in this tier after free time; leave blank for the last, open-ended tier.' },
+      { key: 'applies', label: 'Free days apply to', kind: 'select', options: opts(['demurrage', 'detention']), hint: 'Free days rows only.' },
+      { key: 'sort', label: 'Order', kind: 'number', mono: true },
+    ],
+    validate: (d) => {
+      const errors: Record<string, string> = {};
+      const k = s(d.kind);
+      if (k === 'per_bl' && !(Number(d.r20) > 0)) errors.r20 = 'Enter the per-B/L amount.';
+      if (k !== 'per_bl' && ['r20', 'r40', 'rf20', 'rf40'].every((f) => d[f] === '' || d[f] == null)) errors.r20 = 'Enter at least one rate.';
+      if (k === 'free_days' && !s(d.applies)) errors.applies = 'Choose demurrage or detention.';
+      return { errors, warnings: [] };
+    },
+    get: fromM('import_rates'),
+    put: toM('import_rates'),
+    optionValue: (i) => s(i.code),
+    optionLabel: (i) => `${s(i.code)} - ${s(i.name)}`,
+    usage: (db, i) => count('import invoice', (db.invoices || []).filter((inv) => (inv.lines || []).some((l) => l.item === s(i.code))).length),
+  },
+
   /* ---------------------------------------------------------------- Accounting */
   {
     key: 'service_items',
@@ -1182,7 +1235,7 @@ export const MASTER_CATEGORIES: MasterCategory[] = [
 
 export const getCategory = (key: string) => MASTER_CATEGORIES.find((c) => c.key === key);
 
-export const MASTER_GROUPS: MasterGroup[] = ['Operations department', 'Accounting department', 'Admin department'];
+export const MASTER_GROUPS: MasterGroup[] = ['Operations department', 'Import department', 'Accounting department', 'Admin department'];
 
 /* ---------------------------------------------------------------- operations */
 

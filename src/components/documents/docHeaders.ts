@@ -7,7 +7,7 @@
 import type { CompanyBrand, ShipERPDatabase } from '../../types/erp';
 import { CompanyPrintProfile, resolveDesignStore } from './invoiceDesign';
 
-export type DocHeaderKey = 'booking' | 'bl' | 'manifest' | 'si' | 'sd';
+export type DocHeaderKey = 'booking' | 'bl' | 'manifest' | 'si' | 'sd' | 'import';
 
 export interface DocHeaderCfg {
   show_logo: boolean;
@@ -21,6 +21,7 @@ export const DOC_HEADER_DOCS: Array<{ key: DocHeaderKey; name: string; hint: str
   { key: 'booking', name: 'Booking confirmation', hint: 'All three booking layouts.' },
   { key: 'bl', name: 'Bill of lading', hint: 'All three B/L layouts, drafts, originals and copies.' },
   { key: 'manifest', name: 'Cargo manifest', hint: 'All manifest layouts and the dangerous goods manifest.' },
+  { key: 'import', name: 'Import documents', hint: 'Arrival notice, delivery order, gate pass, EIR, D&D statement, deposit vouchers, job sheet.' },
 ];
 
 /** Company details a header can print, with the prefix printed before the value. */

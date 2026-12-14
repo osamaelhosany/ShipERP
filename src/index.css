@@ -324,4 +324,55 @@ body {
   .a4-sheet table thead th, [data-nosort] table thead th { cursor: auto; }
   table thead th[aria-sort]::after { content: ' ▲'; font-size: 0.75em; opacity: 0.8; }
   table thead th[aria-sort='descending']::after { content: ' ▼'; }
+
+/* Import documents: A4 sheet designs (Import > Print documents). */
+.imp-doc { font-size: 11px; }
+.imp-classic .imp-doc { border: 2px solid #000; }
+.imp-modern .imp-doc { border: 0; }
+.imp-modern .imp-doc .border-black { border-color: #c7d2de; }
+.imp-modern .imp-doc .hd { border-bottom: 0; background: #1d5c8a; color: #fff; padding: 10px 12px; margin: -7mm -7mm 12px; }
+.imp-modern .imp-doc .hd * { color: #fff !important; }
+.imp-modern .imp-doc thead tr, .imp-modern .imp-doc .bg-gray-100 { background: #1d5c8a !important; color: #fff; }
+.imp-modern .imp-doc small { color: #1d5c8a; }
+.imp-minimal .imp-doc { border: 0; }
+.imp-minimal .imp-doc .border-black { border-color: #e2e2e2; }
+.imp-minimal .imp-doc .hd { border-bottom: 1px solid #000; }
+.imp-minimal .imp-doc .bg-gray-100, .imp-minimal .imp-doc .bg-gray-50 { background: transparent !important; }
+.imp-minimal .imp-doc thead th { text-transform: uppercase; font-size: 9px; letter-spacing: 0.05em; color: #555; }
+.imp-compact .imp-doc { border: 1px solid #000; font-size: 9.5px; padding: 5mm !important; }
+.imp-compact .imp-doc td, .imp-compact .imp-doc th { padding-top: 1px !important; padding-bottom: 1px !important; }
+.imp-compact .imp-doc .p-1\.5 { padding: 3px; }
+.imp-doc, .imp-doc * { font-family: Arial, Helvetica, sans-serif !important; }
+/* Every printed document (B/L, booking, manifest, invoices, statements, vouchers, import prints): Arial. */
+.bl, .bl *, .a4-sheet, .a4-sheet *, .print-dialog, .print-dialog * { font-family: Arial, Helvetica, sans-serif !important; }
+
+/* Phones: wide tables scroll sideways inside their card instead of pushing the page wider. */
+@media (max-width: 767px) {
+  main table:not(.a4-sheet table) {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+}
+/* Modern: the copy label (Terminal / Customs / Consignee copy) sits at the top right of the header band. */
+.imp-modern .imp-doc > .absolute { top: 6px; right: 14px; z-index: 1; border-color: #fff; color: #fff; font-size: 9px; padding: 0 6px; }
+.imp-modern .imp-doc .hd { padding-top: 26px; }
+
+/* Text boxes: never overflow their cell or card, keep one height, and show "…" when text is cut. */
+@layer base {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    box-sizing: border-box;
+    min-width: 0;
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+  td > input:not([type="checkbox"]):not([type="radio"]),
+  td > select {
+    min-width: 6rem;
+  }
+  td > input[type="number"] {
+    min-width: 5rem;
+  }
 }
