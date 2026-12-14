@@ -554,7 +554,7 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
                 <button className={btn} onClick={() => postDeposit(f)}>Post deposit received</button>
               </div>
             )}
-            {f.do_no && <div className="p-2 rounded-lg border border-[var(--ln)]">D/O <b className="font-mono">{f.do_no}</b> issued {fmtDate(f.do_on)}, valid until{dateIn(f.do_valid_until, (v) => setField(f, { do_valid_until: v }, `D/O extended to ${fmtDate(v)}`))}</div>}
+            {f.do_no && <div className="p-2 rounded-lg border border-[var(--ln)]">D/O <b className="font-mono">{f.do_no}</b> issued {fmtDate(f.do_on)}, valid until <span className="inline-block mt-1">{dateIn(f.do_valid_until, (v) => setField(f, { do_valid_until: v }, `D/O extended to ${fmtDate(v)}`))}</span></div>}
           </div>
           <div className="space-y-2 text-xs">
             <div className="text-[11px] font-bold uppercase text-[var(--mut)]">Billing</div>
@@ -597,10 +597,10 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
                   <td className="p-1">{dateIn(c.discharge_on, (v) => setCont(f, i, { discharge_on: v }, `${c.cno} discharged ${fmtDate(v)}`))}</td>
                   <td className="p-1">{dateIn(c.gate_out_on, (v) => setCont(f, i, { gate_out_on: v }, `${c.cno} gated out ${fmtDate(v)}`), !f.do_no || !f.cleared_on)}</td>
                   <td className="p-1">{dateIn(c.empty_return_on, (v) => setCont(f, i, { empty_return_on: v }, `${c.cno} empty returned ${fmtDate(v)}`), !c.gate_out_on)}</td>
-                  <td className="p-1"><input disabled={locked || !c.gate_out_on} className={`${inp} !mt-0 !p-1`} defaultValue={c.return_depot || ''} onBlur={(e) => e.target.value !== (c.return_depot || '') && setCont(f, i, { return_depot: e.target.value }, `${c.cno} return depot set`)} /></td>
-                  <td className="p-1 flex gap-1"><input disabled={locked || !c.empty_return_on} placeholder="none" className={`${inp} !mt-0 !p-1`} defaultValue={c.damage || ''} onBlur={(e) => e.target.value !== (c.damage || '') && setCont(f, i, { damage: e.target.value }, `${c.cno} damage noted`)} /><input disabled={locked || !c.empty_return_on} type="number" className={`${inp} !mt-0 !p-1 w-20`} defaultValue={c.damage_amount || ''} onBlur={(e) => e.target.value !== (c.damage_amount || '') && setCont(f, i, { damage_amount: e.target.value }, `${c.cno} repair estimate set`)} /></td>
+                  <td className="p-1"><input disabled={locked || !c.gate_out_on} title={c.return_depot || ''} className={`${inp} !mt-0 !p-1 min-w-[7rem]`} defaultValue={c.return_depot || ''} onBlur={(e) => e.target.value !== (c.return_depot || '') && setCont(f, i, { return_depot: e.target.value }, `${c.cno} return depot set`)} /></td>
+                  <td className="p-1"><div className="flex gap-1"><input disabled={locked || !c.empty_return_on} placeholder="none" title={c.damage || ''} className={`${inp} !mt-0 !p-1 min-w-[6rem]`} defaultValue={c.damage || ''} onBlur={(e) => e.target.value !== (c.damage || '') && setCont(f, i, { damage: e.target.value }, `${c.cno} damage noted`)} /><input disabled={locked || !c.empty_return_on} type="number" className={`${inp} !mt-0 !p-1 !w-20 shrink-0`} defaultValue={c.damage_amount || ''} onBlur={(e) => e.target.value !== (c.damage_amount || '') && setCont(f, i, { damage_amount: e.target.value }, `${c.cno} repair estimate set`)} /></div></td>
                   <td className={td}>{ls.length ? ls.map((l) => (
-                    <div key={l.kind} className={l.chargeable > 0 ? 'text-red-500' : ''}>{l.kind === 'demurrage' ? 'DEM' : 'DET'} {l.days}d/{l.free} free{l.running ? ' ⏱' : ''} {l.amount > 0 ? usd(l.amount) : ''}</div>
+                    <div key={l.kind} className={`whitespace-nowrap ${l.chargeable > 0 ? 'text-red-500' : ''}`}>{l.kind === 'demurrage' ? 'DEM' : 'DET'} {l.days}d/{l.free} free{l.running ? ' ⏱' : ''} {l.amount > 0 ? usd(l.amount) : ''}</div>
                   )) : <span className="text-[var(--mut)]">—</span>}</td>
                 </tr>
               );
