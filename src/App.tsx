@@ -13,6 +13,7 @@ import {
   ShippingInstructionDoc,
 } from './types/erp';
 import { loadDatabase, saveDatabase, subscribeToDb } from './services/db';
+import { linkImportsToLedger } from './utils/importLedger';
 import { applyFont } from './utils/appearance';
 import { BookingLayoutDoc, BlLayoutDoc, ManifestLayoutDoc, layoutsFor } from './components/documents/PrintLayoutDocs';
 
@@ -144,8 +145,13 @@ export default function App() {
   // Load database on mount
   useEffect(() => {
     let isMounted = true;
-    loadDatabase().then((initialDb) => {
+    loadDatabase().then((loaded) => {
       if (isMounted) {
+        let initialDb = loaded;
+        try {
+          const linked = linkImportsToLedger(loaded);
+          if (linked.changed) { initialDb = linked.db; saveDatabase(initialDb); }
+        } catch (e) { console.warn('Import ledger link skipped', e); }
         setDb(initialDb);
         const rawTheme = localStorage.getItem('shiperp.theme') || initialDb.users[0]?.prefs?.theme || 'ocean';
         const savedTheme = rawTheme === 'harbor' ? 'harbor' : 'ocean';

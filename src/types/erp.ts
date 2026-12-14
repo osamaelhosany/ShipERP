@@ -805,7 +805,8 @@ export type SystemAccountKey =
   | 'commission_exp'
   | 'accum_dep'
   | 'depreciation'
-  | 'asset_disposal';
+  | 'asset_disposal'
+  | 'import_deposits';
 
 export interface AccountItem extends BaseEntity {
   code?: string;
@@ -848,6 +849,7 @@ export type JournalSource =
   | 'commission'
   | 'asset'
   | 'depreciation'
+  | 'import_deposit'
   | 'reversal';
 
 /**

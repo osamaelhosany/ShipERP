@@ -9,6 +9,7 @@ import { checkContainerNo } from '../utils/iso6346';
 import { fmtDate, fmtDateOr, isoDay } from '../utils/dates';
 import { DateInput } from '../components/DateInput';
 import { ReceiptForm } from './ReceivablesView';
+import { moneyAccounts, postDepositReceived, postDepositRefund } from '../utils/importLedger';
 import { invoiceParty } from '../utils/receivables';
 import { docBrand } from '../components/documents/docHeaders';
 import {
@@ -91,6 +92,26 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   const [msg, setMsg] = useState<{ tone: 'bad' | 'ok'; text: string } | null>(null);
   const [payInvId, setPayInvId] = useState<string | null>(null);
   const [armed, setArmed] = useState<string | null>(null);
+  const cashAccts = useMemo(() => moneyAccounts(db), [db]);
+  const [depAcct, setDepAcct] = useState('');
+  const [depDate, setDepDate] = useState(isoDay(new Date()));
+  const acctSel = cashAccts.find((a) => a.id === depAcct) ? depAcct : (cashAccts.find((a) => a.currency === 'USD') || cashAccts[0])?.id || '';
+  const jno = (id?: string) => (db.journals || []).find((j: any) => j.id === id)?.no || '';
+  const postDeposit = (f: ImportFile) => {
+    try {
+      const r = postDepositReceived(db, { ...f, deposit_amount: String(requiredDeposit(f)), deposit_currency: 'USD' }, acctSel, depDate, user.email);
+      logAudit(r.db, 'import.deposit', `${f.no} deposit USD ${r.file.deposit_amount} received, posted to 2410`, user.email);
+      onSaveDb(r.db); setMsg({ tone: 'ok', text: `Deposit posted to accounting (Dr bank / Cr 2410 Container deposits held).` });
+    } catch (e: any) { say(e?.message || 'Could not post the deposit.'); }
+  };
+  const refundDeposit = (f: ImportFile) => {
+    try {
+      const r = postDepositRefund(db, f, acctSel, depDate, user.email);
+      logAudit(r.db, 'import.deposit_refund', `${f.no} deposit refunded: set off USD ${(r.setoff / 100).toFixed(2)}, paid USD ${(r.paid / 100).toFixed(2)}`, user.email);
+      onSaveDb(r.db); setArmed(null);
+      setMsg({ tone: 'ok', text: `Deposit refund posted: USD ${(r.setoff / 100).toFixed(2)} set off against open invoices, USD ${(r.paid / 100).toFixed(2)} paid back.` });
+    } catch (e: any) { say(e?.message || 'Could not post the refund.'); }
+  };
   const say = (text: string, tone: 'bad' | 'ok' = 'bad') => setMsg({ tone, text });
   const [sorts, setSorts] = useState<Record<string, { k: string; d: 1 | -1 }>>({});
   const Sth = (t: string, k: string, label: React.ReactNode) => {
@@ -114,6 +135,10 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
   const deleteFile = (f: ImportFile) => {
     if (readOnly) return;
     const linked = [invOf(f.invoice_id), invOf(f.dnd_invoice_id)].filter(Boolean) as Invoice[];
+    if (f.deposit_journal_id || f.refund_journal_id) {
+      say(`${f.no} cannot be deleted: its container deposit is posted to the ledger (journal ${jno(f.deposit_journal_id)}). Reverse the journal in Accounting › Journals first.`);
+      return;
+    }
     if (linked.length) {
       say(`${f.no} cannot be deleted: invoice ${linked.map((i) => i.no).join(', ')} is posted to the ledger. Delete or credit the invoice in Accounting › Invoices first.`);
       return;
@@ -519,8 +544,16 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
               </label>
             )}
             {f.release_type === 'telex' && <label className="block">Telex release received{dateIn(f.telex_on, (v) => setField(f, { telex_on: v }, 'Telex release received'))}</label>}
-            <label className="block">Deposit received (USD {requiredDeposit(f).toLocaleString()} required){dateIn(f.deposit_received_on, (v) => setField(f, { deposit_received_on: v, deposit_amount: String(requiredDeposit(f)), deposit_currency: 'USD' }, 'Container deposit received'))}</label>
-            {!f.deposit_received_on && !locked && <button className={btn} onClick={() => setField(f, { deposit_received_on: today, deposit_amount: String(requiredDeposit(f)), deposit_currency: 'USD' }, 'Container deposit received')}>Deposit received today</button>}
+            {f.deposit_received_on ? (
+              <div className="p-2 rounded-lg border border-[var(--ln)]">Deposit USD {Number(f.deposit_amount || 0).toLocaleString()} received {fmtDate(f.deposit_received_on)}{f.deposit_journal_id && <> · journal <b className="font-mono">{jno(f.deposit_journal_id)}</b></>}</div>
+            ) : !locked && (
+              <div className="p-2 rounded-lg border border-[var(--ln)] space-y-1">
+                <div>Deposit required: <b>USD {requiredDeposit(f).toLocaleString()}</b></div>
+                <select className={inp} value={acctSel} onChange={(e) => setDepAcct(e.target.value)}>{cashAccts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name} ({a.currency || 'EGP'})</option>)}</select>
+                {dateIn(depDate, (v) => setDepDate(v))}
+                <button className={btn} onClick={() => postDeposit(f)}>Post deposit received</button>
+              </div>
+            )}
             {f.do_no && <div className="p-2 rounded-lg border border-[var(--ln)]">D/O <b className="font-mono">{f.do_no}</b> issued {fmtDate(f.do_on)}, valid until{dateIn(f.do_valid_until, (v) => setField(f, { do_valid_until: v }, `D/O extended to ${fmtDate(v)}`))}</div>}
           </div>
           <div className="space-y-2 text-xs">
@@ -537,14 +570,16 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
                 {open(dinv) > 0 && !readOnly && <button className={`${btn} mt-1`} onClick={() => markPaid(dinv.id)}>Record receipt</button>}</div>
             ) : stageIndex(f.stage) >= stageIndex('gate_out') && !readOnly && <button className={btn} onClick={() => invoiceDnd(f)}><Receipt className="w-3.5 h-3.5" /> Invoice D&D</button>}
             {f.deposit_received_on && (
-              <div>Deposit USD {Number(f.deposit_amount || 0).toLocaleString()} {f.deposit_refunded_on ? `refunded ${fmtDate(f.deposit_refunded_on)}` : 'held'}
-                {!f.deposit_refunded_on && stageIndex(f.stage) >= stageIndex('empty_returned') && !readOnly && (
-                  <button className={`${btn} mt-1`} onClick={() => {
-                    if (dinv && open(dinv) > 0 && armed !== 'dep' + f.id) { setArmed('dep' + f.id); say('The D&D invoice is still open. Click Refund deposit again to set it off against the deposit.'); return; }
-                    setArmed(null);
-                    setField(f, { deposit_refunded_on: today }, 'Container deposit refunded');
+              <div className="p-2 rounded-lg border border-[var(--ln)] space-y-1">Deposit USD {Number(f.deposit_amount || 0).toLocaleString()} {f.deposit_refunded_on ? <>refunded {fmtDate(f.deposit_refunded_on)}{f.refund_setoff && Number(f.refund_setoff) > 0 && <> · set off USD {f.refund_setoff}</>}{f.refund_journal_id && <> · journal <b className="font-mono">{jno(f.refund_journal_id)}</b></>}</> : 'held in 2410'}
+                {!f.deposit_refunded_on && stageIndex(f.stage) >= stageIndex('empty_returned') && !readOnly && (<>
+                  <select className={inp} value={acctSel} onChange={(e) => setDepAcct(e.target.value)}>{cashAccts.map((a) => <option key={a.id} value={a.id}>{a.code} {a.name} ({a.currency || 'EGP'})</option>)}</select>
+                  {dateIn(depDate, (v) => setDepDate(v))}
+                  <button className={btn} onClick={() => {
+                    const openUsd = [inv, dinv].filter(Boolean).reduce((s2, i: any) => s2 + Math.max(0, open(i)), 0);
+                    if (openUsd > 0 && armed !== 'dep' + f.id) { setArmed('dep' + f.id); say(`USD ${(openUsd / 100).toFixed(2)} is still open on this file. Click Refund deposit again to set it off against the deposit and pay back the rest.`); return; }
+                    refundDeposit(f);
                   }}>Refund deposit</button>
-                )}
+                </>)}
               </div>
             )}
           </div>

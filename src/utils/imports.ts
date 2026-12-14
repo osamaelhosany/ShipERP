@@ -121,6 +121,15 @@ export interface ImportFile {
   deposit_currency?: 'USD' | 'EGP';
   deposit_received_on?: string;
   deposit_refunded_on?: string;
+  /** Bank / cash account the deposit was received into, and its journal. */
+  deposit_acct?: string;
+  deposit_journal_id?: string;
+  /** Refund: account paid from, net amount paid back, amount set off against D&D, journals. */
+  refund_acct?: string;
+  refund_amount?: string;
+  refund_setoff?: string;
+  refund_journal_id?: string;
+  setoff_receipt_id?: string;
   do_no?: string;
   do_on?: string;
   do_valid_until?: string;
