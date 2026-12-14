@@ -317,3 +317,11 @@ body {
   --viz-grid: #22384a;
   --viz-axis: #3a5266;
 }
+
+/* Click-to-sort table headers (src/utils/tableSort.ts) */
+@media screen {
+  table thead:only-of-type th:not(:empty) { cursor: pointer; user-select: none; }
+  .a4-sheet table thead th, [data-nosort] table thead th { cursor: auto; }
+  table thead th[aria-sort]::after { content: ' ▲'; font-size: 0.75em; opacity: 0.8; }
+  table thead th[aria-sort='descending']::after { content: ' ▼'; }
+}
