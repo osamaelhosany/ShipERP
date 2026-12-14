@@ -347,3 +347,6 @@ body {
     overflow-x: auto;
   }
 }
+/* Modern: the copy label (Terminal / Customs / Consignee copy) sits at the top right of the header band. */
+.imp-modern .imp-doc > .absolute { top: 6px; right: 14px; z-index: 1; border-color: #fff; color: #fff; font-size: 9px; padding: 0 6px; }
+.imp-modern .imp-doc .hd { padding-top: 26px; }

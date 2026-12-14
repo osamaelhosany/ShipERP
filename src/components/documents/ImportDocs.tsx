@@ -364,3 +364,80 @@ export const JobSheetDoc: React.FC<{ f: ImportFile; brand: DocBrand; invoices: A
 };
 
 export type { ImportContainer };
+
+/* ------------------------------------------------------------------ Appearance › Import document designs */
+
+const renderSample = (key: ImportDocKey, f: ImportFile, brand: DocBrand, today: string): React.ReactNode =>
+  key === 'arrival' ? <ArrivalNoticeDoc f={f} brand={brand} vat={14} />
+  : key === 'do' ? <DoCopy f={f} brand={brand} copy="Terminal copy" />
+  : key === 'gatepass' ? <GatePassDoc f={{ ...f, containers: f.containers.slice(0, 1) }} brand={brand} />
+  : key === 'eir' ? <EirDoc f={{ ...f, containers: f.containers.filter((c) => c.empty_return_on).slice(0, 1) }} brand={brand} />
+  : key === 'dnd' ? <DndStatementDoc f={f} brand={brand} today={today} />
+  : key === 'deposit' ? <DepositReceiptDoc f={f} brand={brand} />
+  : key === 'refund' ? <DepositRefundDoc f={f} brand={brand} today={today} dndOpen={0} />
+  : <JobSheetDoc f={f} brand={brand} invoices={[]} />;
+
+/** A4 page shrunk to fit a box of the given width (210 mm ≈ 794 px). */
+const Mini: React.FC<{ width: number; height: number; children: React.ReactNode }> = ({ width, height, children }) => {
+  const scale = width / 794;
+  return (
+    <div style={{ width, height, overflow: 'hidden', position: 'relative', background: '#fff' }} className="rounded-md border border-[var(--ln)] pointer-events-none">
+      <div style={{ width: 794, transform: `scale(${scale})`, transformOrigin: 'top left', position: 'absolute', top: 0, left: 0 }}>{children}</div>
+    </div>
+  );
+};
+
+export const ImportDesignsPanel: React.FC<{
+  files: ImportFile[];
+  brand: DocBrand;
+  value: ImportDesign;
+  readOnly?: boolean;
+  onChange: (d: ImportDesign) => void;
+}> = ({ files, brand, value, readOnly, onChange }) => {
+  const today = new Date().toISOString().slice(0, 10);
+  const [doc, setDoc] = React.useState<ImportDocKey>('arrival');
+  // Sample: the most advanced demo file so every document has data to show.
+  const sample = [...files].sort((a, b) => stageIndex(b.stage) - stageIndex(a.stage)).find((f) => f.stage !== 'closed' && f.do_no) || files[0];
+  if (!sample) return null;
+  return (
+    <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-[var(--ink)] m-0">Import department documents</h3>
+          <p className="text-xs text-[var(--mut)] mt-1 mb-0">
+            One design for every import print: job sheet, arrival notice, deposit receipt, delivery order, gate pass, EIR, D&D statement and deposit refund. A4, Arial, with the "Import documents" letterhead below.
+          </p>
+        </div>
+        <label className="text-[11px] font-semibold text-[var(--mut)]">
+          Preview document
+          <select value={doc} onChange={(e) => setDoc(e.target.value as ImportDocKey)} className="block mt-1 p-2 rounded-lg border border-[var(--ln)] bg-[var(--bg)] text-[var(--ink)] text-xs">
+            {IMPORT_DOCS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+        {IMPORT_DESIGNS.map((d) => {
+          const active = value === d.key;
+          return (
+            <button key={d.key} disabled={readOnly} aria-pressed={active} onClick={() => onChange(d.key)}
+              className={`p-3 rounded-xl border text-left flex flex-col gap-2 ${active ? 'border-[var(--ac)] ring-2 ring-[var(--ac)]/40' : 'border-[var(--ln)] hover:border-[var(--mut)]'} bg-[var(--sf)]`}>
+              <Mini width={220} height={300}>
+                <DesignCtx.Provider value={d.key}>{renderSample(doc, sample, brand, today)}</DesignCtx.Provider>
+              </Mini>
+              <span className="text-xs font-bold text-[var(--ink)]">{d.label}{active ? ' ✓ in use' : ''}</span>
+              <span className="text-[11px] text-[var(--mut)] leading-snug">{d.hint}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div>
+        <div className="text-[11px] font-bold uppercase text-[var(--mut)] mb-2">Selected design · {IMPORT_DOCS.find((x) => x.key === doc)?.label} · sample {sample.no}</div>
+        <div className="overflow-x-auto">
+          <Mini width={560} height={792}>
+            <DesignCtx.Provider value={value}>{renderSample(doc, sample, brand, today)}</DesignCtx.Provider>
+          </Mini>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -4,6 +4,8 @@ import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
 import { applyFont } from '../utils/appearance';
 import { DocHeadersPanel } from '../components/documents/DocHeadersPanel';
+import { ImportDesignsPanel, ImportDesign } from '../components/documents/ImportDocs';
+import { docBrand } from '../components/documents/docHeaders';
 import { DesignThumb } from '../components/documents/InvoiceDesignDoc';
 import { PRESETS, resolveDesignStore, sampleCtx } from '../components/documents/invoiceDesign';
 import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
@@ -713,6 +715,18 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
           </div>
         ))}
       </div>
+      <ImportDesignsPanel
+        files={db.imports || []}
+        brand={docBrand(db, 'import')}
+        value={db.print_layouts?.import || 'classic'}
+        readOnly={user.role === 'viewer'}
+        onChange={(k: ImportDesign) => {
+          const next = { ...db, print_layouts: { ...(db.print_layouts || {}), import: k } };
+          logAudit(next, 'appearance.import_design', k, user.email);
+          onSaveDb(next);
+          onNotify?.(`Import documents now print in the ${k} design.`);
+        }}
+      />
       <DocHeadersPanel db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} />
 
       <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-4">
