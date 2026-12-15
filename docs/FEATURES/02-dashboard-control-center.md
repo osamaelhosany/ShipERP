@@ -3,7 +3,7 @@
 ## Feature Information
 - **Feature Name:** Department Dashboards
 - **Feature ID:** `FEAT-02`
-- **Description:** Landing screen with one dashboard per department. Admin sees Operations, Finance and HR as tabs; `ops`, `finance` and `hr` users see only their own; `viewer` gets the Operations dashboard. Every tile and chart links to the screen behind it when the user may open that screen.
+- **Description:** Landing screen with one dashboard per department. Admin sees Operations, Import operations, Finance and HR as tabs; `ops` and `viewer` get Operations and Import operations; `finance` and `hr` see only their own. Every tile and chart links to the screen behind it when the user may open that screen.
 - **Business Purpose:** Give each department the figures it acts on every day (cut-offs, documentation and customs alerts for operations; revenue, aging, cash and cheques for finance; headcount, expiring documents, KPIs and commissions for HR) and give management one control centre.
 - **Target User / Actor:** All roles; content depends on role (`dashboardsFor` in `src/utils/roles.ts`).
 - **Implementation Status:** Implemented.
@@ -19,6 +19,9 @@
   - Documentation status (B/L draft / approved / issued / released; booking requested / confirmed / cancelled).
   - Export containers by stage (from the booking Containers & VGM lists) and yard figures.
   - Nafeza ACID and e-manifest alerts; voyages pending manifest and manifests final.
+- **Import operations dashboard** (`importDashboard` in `utils/imports.ts`, FEAT-35):
+  - Tiles: open files, arrivals, D/O released, boxes in port / out, D&D, import receivables, deposits held.
+  - Pipeline by stage chart, import alerts (late manifest, missing ACID, D&D running, D/O expired, holds), arrivals table and TEU by port.
 - **Finance dashboard (EGP):**
   - Tiles: Revenue this month, Revenue year to date (invoices net of VAT), Receivables open, Payables due in 7 days, Unbilled amend fees, Cheques due (7 days).
   - Revenue by month (last 6 months), Receivables aging on open balance after receipts and credit notes, Cash and bank by currency (cash from the treasury day book, bank from the ledger), Payables due, Cheques due, Reference profitability (count, revenue, net, loss-making).

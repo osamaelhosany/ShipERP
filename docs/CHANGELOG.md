@@ -1,5 +1,14 @@
 # Documentation Changelog
 
+## 2026-12-15 — Docs for PR 38 (Import operations department)
+
+PR 38 changed code only. Documented now:
+- **New FEAT-35 Import operations** and **WF-12 Import file from pre-alert to close**: ten stages, D/O release checks, local charges and collect freight invoice, demurrage & detention tiers and free days, container deposits posting to new account `2410` (`ID` journal) with set-off on refund, alerts, eight import prints in four designs, demo files, edit / delete / sort.
+- Features catalogue and sidebar map (Import department), user-flow index, docs README.
+- FEAT-02: Import operations dashboard tab (admin, ops, viewer). FEAT-14: account `2410`, posting rule and `ID` prefix. FEAT-21: Import department group with Import rates; sortable columns. FEAT-24: Import department documents panel and Import documents letterhead. FEAT-25: every print in Arial; import documents.
+- UI guide: 47 screens; layout audit at 1366 / 1920 / 390 px. Data models (`imports`), project structure.
+- Tests: 149 tests in 30 files (new `imports.test.ts`).
+
 ## 2026-12-11 — Docs for PR 36 (print designer, letterheads, Excel export)
 
 PR 36 changed code only. Documented now: FEAT-17 (Invoice layout is the A4 invoice designer; company print profile; five designs), FEAT-24 (Invoice designs and Document headers in Appearance), FEAT-25 (letterheads on booking, B/L, manifest and SI / declaration prints), FEAT-11 (Excel export of one invoice or the filtered list).

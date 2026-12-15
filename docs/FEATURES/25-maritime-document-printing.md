@@ -8,6 +8,12 @@
 - **Target User / Actor:** All users.
 - **Implementation Status:** Implemented.
 
+## Font
+Since 13 December 2026 every printed document (booking, B/L, manifest, SI / declaration copies, invoice designs, statements, vouchers and the import documents) prints in **Arial**.
+
+## Import documents
+Job sheet, arrival notice, deposit receipt, delivery order (three copies), gate pass and EIR per container, D&D statement and deposit refund voucher: see [FEAT-35](./35-import-operations.md#prints-srccomponentsdocumentsimportdocstsx).
+
 ## User Experience
 - **Accessibility:** Triggered from:
   - **Bookings:** `Advice` (`BookingConfirmationDoc`) and `VGM Cert` (`VgmCertificateDoc`).

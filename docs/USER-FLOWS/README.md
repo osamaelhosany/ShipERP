@@ -1,6 +1,6 @@
 # User Flows & Business Workflows
 
-End-to-end journeys implemented in ShipERP, with Mermaid diagrams. *Last reviewed: 5 December 2026.*
+End-to-end journeys implemented in ShipERP, with Mermaid diagrams. *Last reviewed: 15 December 2026.*
 
 ## Workflow Index
 
@@ -17,3 +17,4 @@ End-to-end journeys implemented in ShipERP, with Mermaid diagrams. *Last reviewe
 | WF-09 | Daily cash register in the treasury day book | Treasury general ledger | `finance`, `admin` | [09](./09-daily-treasury-day-book.md) |
 | WF-10 | KPI scorecards and commission accrual to payment | HR, KPIs & commissions | `hr`, `admin` | [10](./10-hr-kpi-and-commission-cycle.md) |
 | WF-11 | Month-end close checklist | Accounting | `finance`, `admin` | [11](./11-month-end-close.md) |
+| WF-12 | Import file from pre-alert to D/O, D&D, deposit refund and close | Import files → Delivery orders → Demurrage & detention | `ops`, `admin`, `finance` | [12](./12-import-file-pre-alert-to-close.md) |

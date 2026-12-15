@@ -14,19 +14,19 @@ Welcome to the developer handover package for **ShipERP** (`Remix ShipERP - Ship
 - [Project Structure](./PROJECT-STRUCTURE.md) — Complete directory and file inventory with responsibilities, relationships, and criticality ratings.
 
 ### 2. Features & Business Workflows
-- [Features Catalog](./FEATURES/README.md) — Index of all 34 features (FEAT-01 to FEAT-34) grouped by department: Operations, Finance (ledger, receivables, payables, custodies, treasury, banks and cheques, fixed assets, tax rates, reports), HR, Admin and documents, with write roles and the sidebar map.
-- [User Flows & Workflows](./USER-FLOWS/README.md) — 11 end-to-end workflows (WF-01 to WF-11), from booking to cargo release through custody, the treasury day book, KPI and commission cycle and month-end close, with Mermaid diagrams.
+- [Features Catalog](./FEATURES/README.md) — Index of all 35 features (FEAT-01 to FEAT-35) grouped by department: Operations, Import (FEAT-35), Finance (ledger, receivables, payables, custodies, treasury, banks and cheques, fixed assets, tax rates, reports), HR, Admin and documents, with write roles and the sidebar map.
+- [User Flows & Workflows](./USER-FLOWS/README.md) — 12 end-to-end workflows (WF-01 to WF-12), from booking to cargo release through custody, the treasury day book, KPI and commission cycle and month-end close and the import file from pre-alert to close, with Mermaid diagrams.
 
 ### 3. Technical Reference
 - [API Documentation](./API-DOCUMENTATION.md) — No HTTP API yet; internal APIs of `services/db.ts`, `utils/calculations.ts`, document import/export and every domain module (ledger, receivables, payables, banking, treasury, custody, assets, tax rates, HR, roles, master data), plus browser APIs used.
 - [Data Models](./DATA-MODELS.md) — Full entity reference for `ShipERPDatabase` (`shiperp.v1`), field tables, relationships, and validation rules.
 - [Integrations](./INTEGRATIONS.md) — Nafeza (link and locally checked rules), `.docx` via `jszip`, fillable PDF via `pdf-lib`, downloads in sandboxed viewers, browser storage/crypto/print APIs, and unused dependencies (`@google/genai`, `express`).
-- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens and chart colours, themes, typography, layout, print layouts, the 41-screen inventory by department, and the dd/mm/yyyy date rules.
+- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens and chart colours, themes, typography, layout, print layouts, the 47-screen inventory by department, and the dd/mm/yyyy date rules.
 
 ### 4. Engineering Guides & Assessment
 - [Developer Onboarding Guide](./DEVELOPER-ONBOARDING.md) — Prerequisites, local setup, debugging tips, coding conventions, and step-by-step guide to adding new features.
 - [Configuration Guide](./CONFIGURATION-GUIDE.md) — `vite.config.ts`, `tsconfig.json`, `metadata.json`, `.env.example`, `localStorage` keys, and runtime settings.
-- [Testing Guide](./TESTING-GUIDE.md) — The 29 unit-test files (147 tests) in `src/utils/`, how to run them, a manual smoke checklist, and coverage gaps.
+- [Testing Guide](./TESTING-GUIDE.md) — The 30 unit-test files (149 tests) in `src/utils/`, how to run them, a manual smoke checklist, and coverage gaps.
 - [Deployment Guide](./DEPLOYMENT-GUIDE.md) — Static production build (`vite build`), asset copying plugin, preview server, and environment constraints.
 - [Project Assessment & Findings](./PROJECT-ASSESSMENT.md) — Prioritized audit (Critical, High, Medium, Low) of remaining technical debt, security limitations, and incomplete UI behaviors.
 - [Development Roadmap](./DEVELOPMENT-ROADMAP.md) — Recommended next engineering tasks ordered by priority and risk, including shipping-industry gaps (e-invoicing, D&D, EDI, Nafeza files).

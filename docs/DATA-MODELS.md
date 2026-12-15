@@ -114,6 +114,7 @@ Common metadata inherited by most operational, financial, and admin models:
 | `branches` | `Branch[]` | Yes | Active and inactive port offices. |
 | `users` | `User[]` | Yes | Registered workstation accounts. |
 | `shipping_instructions` | `ShippingInstructionDoc[]` | No | Saved pre-booking Shipping Instructions & Shipping Declarations (`.docx` exportable). |
+| `imports` | `ImportFile[]` (`src/utils/imports.ts`) | No | Import department files: stage (10 stages), B/L, release type, parties, voyage, ACID, containers with discharge / gate-out / empty-return dates, holds, invoice and D&D invoice ids, deposit and refund with their journals, D/O, customs declaration, history (FEAT-35). Rates in `m.import_rates`; chosen import print design in `print_layouts.import`. |
 | `bookings` | `Booking[]` | Yes | Liner and charter shipment bookings (including optional `si_doc` and `vgm`). |
 | `bls` | `BillOfLading[]` | Yes | Maritime Bills of Lading. |
 | `invoices` | `Invoice[]` | Yes | Commercial & freight tax invoices. |

@@ -41,7 +41,7 @@
    ```bash
    npx tsx --test src/utils/*.test.ts
    ```
-   *(29 test files, 147 tests, under `src/utils/`. There is no `npm test` script yet. `siForm.test.ts` needs `pdf-lib`, so install dependencies first. See [TESTING-GUIDE.md](./TESTING-GUIDE.md).)*
+   *(30 test files, 149 tests, under `src/utils/`. There is no `npm test` script yet. `siForm.test.ts` needs `pdf-lib`, so install dependencies first. See [TESTING-GUIDE.md](./TESTING-GUIDE.md).)*
 6. **Build production bundle:**
    ```bash
    npm run build

@@ -32,6 +32,7 @@
 | 2120 | Cheques payable | `cheques_payable` |
 | 2210 | VAT output payable | `vat_out` |
 | 2310 | Commissions payable - employees | `commission_payable` |
+| 2410 | Container deposits held - import | `import_deposits` |
 | 3900 | Opening balance equity | `opening_equity` |
 | 4110 | Freight & shipping revenue | `revenue` |
 | 4900 | FX gains / losses | `fx` |
@@ -55,10 +56,11 @@
 | Cheques (FEAT-32) | Received Dr `1330` / Cr receivables, collected Dr bank / Cr `1330`; issued Dr payables / Cr `2120`, paid Dr `2120` / Cr bank |
 | Bank transaction | Deposits, withdrawals, transfers (with FX), charges (`6120`), interest |
 | Employee commission (FEAT-20) | Accrue Dr `6130` / Cr `2310`; pay Dr `2310` / Cr bank or cash |
+| Import container deposit (FEAT-35) | Received Dr bank or cash / Cr `2410`; refund sets off open import invoices (RV from `2410`), rest Dr `2410` / Cr bank or cash |
 | Depreciation (FEAT-33) | Dr `6200` / Cr `1690`; disposal gain / loss to `4910` |
 
 ## Journal numbering
-Entries are numbered `{PREFIX}-{YYYY}-{00001}` by source: `JV` manual, `SJ` invoice, `RV` receipt, `DN` debit note, `CN` credit note, `PJ` vendor bill, `PV` bill payment, `CU` custody, `TV` treasury day book, `BV` bank transaction, `CQ` cheque, `CM` commission, `FA` asset, `DP` depreciation, `RJ` reversal.
+Entries are numbered `{PREFIX}-{YYYY}-{00001}` by source: `JV` manual, `SJ` invoice, `RV` receipt, `DN` debit note, `CN` credit note, `PJ` vendor bill, `PV` bill payment, `CU` custody, `TV` treasury day book, `BV` bank transaction, `CQ` cheque, `CM` commission, `FA` asset, `DP` depreciation, `ID` import deposit, `RJ` reversal.
 
 ## Technical Implementation
 - **Source Files:** `src/views/AccountingView.tsx`, `src/views/LedgerPanels.tsx`, `src/utils/ledger.ts`.

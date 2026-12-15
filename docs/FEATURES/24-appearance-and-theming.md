@@ -46,4 +46,5 @@
 ## Updates (8 December 2026)
 
 - **Invoice designs:** pick which of the five presets or saved invoice designs prints invoices, or none (standard print); open the invoice designer (FEAT-17).
-- **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest) print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.
+- **Import department documents:** live A4 previews of the four import designs (Classic, Modern, Minimal, Compact) for any import document; the choice applies to the whole company and is the same setting as Import › Print documents (`db.print_layouts.import`, FEAT-35).
+- **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest, import documents) print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.
