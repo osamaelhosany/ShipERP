@@ -13,6 +13,7 @@ import {
   ShippingInstructionDoc,
 } from './types/erp';
 import { loadDatabase, saveDatabase, subscribeToDb } from './services/db';
+import { linkImportsToLedger } from './utils/importLedger';
 import { applyFont } from './utils/appearance';
 import { BookingLayoutDoc, BlLayoutDoc, ManifestLayoutDoc, layoutsFor } from './components/documents/PrintLayoutDocs';
 
@@ -58,6 +59,8 @@ import {
   ReferencesView, RefReportView, StorageView, FeesView 
 } from './views/OperationsViews';
 import { UcrView } from './views/UcrView';
+import { ImportView } from './views/ImportView';
+import { applyImportRates } from './utils/imports';
 import { ucrDisplay } from './utils/ucr';
 import { 
   CostsView, RatesView 
@@ -84,6 +87,11 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   refs: 'OPERATIONAL REFERENCES',
   storage: 'CONTAINER STORAGE',
   fees: 'AMEND & CANCEL FEES',
+  imp_files: 'IMPORT — IMPORT FILES',
+  imp_do: 'IMPORT — DELIVERY ORDERS & RELEASE',
+  imp_dnd: 'IMPORT — DEMURRAGE & DETENTION',
+  imp_reports: 'IMPORT — DASHBOARD',
+  imp_rates: 'IMPORT — IMPORT RATES',
   vendors: 'ACCOUNTING — VENDORS',
   clients: 'ACCOUNTING — CLIENTS & AGENTS',
   accounting: 'ACCOUNTING — CHART OF ACCOUNTS & GENERAL LEDGER',
@@ -137,8 +145,13 @@ export default function App() {
   // Load database on mount
   useEffect(() => {
     let isMounted = true;
-    loadDatabase().then((initialDb) => {
+    loadDatabase().then((loaded) => {
       if (isMounted) {
+        let initialDb = loaded;
+        try {
+          const linked = linkImportsToLedger(loaded);
+          if (linked.changed) { initialDb = linked.db; saveDatabase(initialDb); }
+        } catch (e) { console.warn('Import ledger link skipped', e); }
         setDb(initialDb);
         const rawTheme = localStorage.getItem('shiperp.theme') || initialDb.users[0]?.prefs?.theme || 'ocean';
         const savedTheme = rawTheme === 'harbor' ? 'harbor' : 'ocean';
@@ -170,6 +183,7 @@ export default function App() {
   };
 
   const handleSaveDb = (newDb: ShipERPDatabase) => {
+    applyImportRates(newDb);
     // Keep the general ledger in step with invoices (post / re-post / reverse, paid status).
     const who = currentUser?.email || 'system';
     // Period lock: invoices and bills dated in a closed period cannot be added, edited or deleted.
@@ -680,6 +694,23 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
               onNavigate={setCurrentView}
+            />
+          )}
+
+          {currentView === 'imp_rates' && (
+            <MastersView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} only="import_rates" />
+          )}
+
+          {currentView.startsWith('imp_') && currentView !== 'imp_rates' && (
+            <ImportView
+              tab={currentView as 'imp_files' | 'imp_do' | 'imp_dnd' | 'imp_reports'}
+              db={db}
+              user={currentUser}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
+              onNavigate={setCurrentView}
+              onPrint={(title, content) => setPrintDoc({ title, content })}
+              onPrintInvoice={handlePrintInvoice}
             />
           )}
 

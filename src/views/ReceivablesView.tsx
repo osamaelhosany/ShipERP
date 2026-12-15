@@ -457,7 +457,7 @@ export const ReceivablesView: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
             {label} ({tab === 'receipts' ? receipts.length : notes.length})
             {Object.keys(totals).length > 0 && <span className="ml-2 text-xs font-mono text-[var(--mut)]">{Object.entries(totals).map(([c, v]) => `${c} ${fmtMoney(v)}`).join(' · ')}</span>}
           </h3>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search no., name, notes" className={`${inputCls} !w-56`} />
             <select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} className={`${inputCls} !w-auto`}>
               <option value="all">All</option>

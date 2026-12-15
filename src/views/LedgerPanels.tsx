@@ -367,7 +367,7 @@ export const ChartOfAccountsPanel: React.FC<LedgerPanelProps> = ({ db, user, sel
       <div className={cardCls}>
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <h3 className="text-base font-bold text-[var(--ink)] m-0">Chart of accounts ({tree.length})</h3>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <div className="relative">
               <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--mut)]" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search code or name" className="pl-8 pr-3 py-1.5 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-xs text-[var(--ink)]" />
