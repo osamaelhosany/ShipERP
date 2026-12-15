@@ -51,7 +51,7 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
 
   const full = /\bw-full\b/.test(className);
   return (
-    <span className={`relative ${full ? 'flex w-full' : 'inline-flex'} items-center`}>
+    <span className={`relative ${full ? 'flex w-full' : 'inline-flex align-middle'} items-center min-w-0`}>
       <input
         {...rest}
         type="text"
@@ -65,7 +65,7 @@ export function DateInput({ value, onChange, className = '', min, max, disabled,
           commit();
           onBlur?.(e);
         }}
-        className={`${className} pr-7`}
+        className={`${className} !pr-7 min-w-[7rem]`}
       />
       <button
         type="button"
