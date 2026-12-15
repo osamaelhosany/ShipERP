@@ -10,6 +10,7 @@
 
 ## User Experience
 - **Accessibility:** Sidebar → **Admin** → **All categories** (`currentView === 'masters'`), plus “+ Add new …” inside dropdowns across the app.
+- **Groups:** Operations, Import, Accounting and Admin departments. Every list sorts by clicking a column header.
 - **Screen:** grouped category picker, search, list with status, add / edit form, **Activate / Deactivate**, and **Delete** that is refused while the item is referenced elsewhere (the blocking records are listed).
 - **Categories (`MASTER_CATEGORIES` in `src/utils/masterData.ts`):**
 
@@ -23,6 +24,7 @@
 | Operations | Vessels | `db.m.vessels` | IMO number check digit, call sign, MMSI, flag, type, TEU, reefer plugs, DWT, GT, NT, LOA, built, class society, ownership, service |
 | Operations | Tariffs and charges | `db.m.tariffs` | charge (service item), POL, POD, equipment, basis, amount, currency, validity |
 | Operations | Charter parties | `db.m.charters` | C/P reference, type (voyage, time, trip time, bareboat, COA), C/P form and date, vessel, charterer, owner, broker, laycan, load / discharge, rate basis, freight or hire, laytime (SHINC/SHEX), demurrage / despatch, address commission and brokerage |
+| Import | Import rates (local charges, D&D, deposits) | `db.m.import_rates` | code, description, type (per container, per B/L, demurrage tier, detention tier, free days, deposit), 20' / 40' dry and reefer rates, currency, VAT, tier length, free days apply to; also edited in Import › Import rates; read by every import invoice, D&D and print (FEAT-35) |
 | Operations | References (job files) | `db.refs` | numbered automatically |
 | Accounting | Service items (invoices & bills) | `db.m.service_items` | used on (invoices, bills, both), default price / cost, revenue account and cost account (required by *used on*, must exist in the chart of accounts, “+ New account” from the form) |
 | Accounting | Chart of accounts | `db.acct` | next free code in the type's range |

@@ -2,12 +2,12 @@
 
 This directory documents every feature implemented in ShipERP, grouped by department. Each document covers business purpose, user experience, technical implementation, dependencies, developer notes and known domain gaps.
 
-*Last reviewed: 5 December 2026, against `main` at `60b0f0e` (B/L form redesign, PR #31).*
+*Last reviewed: 15 December 2026, against `main` at `adcf208` (Import operations department, PR #38).*
 
 ---
 
 ## Access model in one paragraph
-Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users and Audit log are admin only. Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
+Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations and Import screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users and Audit log are admin only. Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
 
 ## Feature inventory
 
@@ -15,7 +15,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
 | FEAT-01 | Sign-in, forced password change, demo sign-ins | `LoginScreen.tsx`, `App.tsx` | n/a | Implemented (client-only session) | [01](./01-authentication-and-session.md) |
-| FEAT-02 | Department dashboards (Operations, Finance, HR) | `DashboardView.tsx`, `utils/dashboard.ts` | n/a | Implemented | [02](./02-dashboard-control-center.md) |
+| FEAT-02 | Department dashboards (Operations, Import operations, Finance, HR) | `DashboardView.tsx`, `utils/dashboard.ts` | n/a | Implemented | [02](./02-dashboard-control-center.md) |
 
 ### Operations
 | ID | Feature | Main source | Write roles | Status | Doc |
@@ -30,6 +30,11 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | FEAT-09 | Container storage & depot movements | `OperationsViews.tsx` (`StorageView`) | admin, ops | Implemented | [09](./09-container-storage-and-yard.md) |
 | FEAT-10 | Amendment & cancellation fees | `FeesView.tsx`, `utils/fees.ts` | admin, ops, finance (finance approves) | Implemented | [10](./10-amendment-and-cancellation-fees.md) |
 | FEAT-15 | Reference profitability report | `ReferenceViews.tsx`, `utils/refProfit.ts` | n/a | Implemented | [15](./15-reference-profitability-report.md) |
+
+### Import
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-35 | Import operations: import files, D/O release, demurrage & detention, deposits, import rates, import prints | `ImportView.tsx`, `utils/imports.ts`, `utils/importLedger.ts`, `documents/ImportDocs.tsx` | admin, ops | Implemented | [35](./35-import-operations.md) |
 
 ### Accounting
 | ID | Feature | Main source | Write roles | Status | Doc |
@@ -68,6 +73,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 |---|---|---|
 | — | — | Dashboard (`dashboard`) |
 | Operations | — | Shipping instructions (`shipping_inst`), Bookings (`bookings`), Bills of lading (`bls`), Manifest (`manifest`), Manifest reports (`manifestreports`), NAFEZA ACID (`acid`), UCR tracking (`ucr`), References (`refs`), Container storage (`storage`), Amend & cancel fees (`fees`) |
+| Import | — | Import files (`imp_files`), Delivery orders & release (`imp_do`), Demurrage & detention (`imp_dnd`), Import dashboard (`imp_reports`), Import rates (`imp_rates`) |
 | Accounting | General ledger | Chart of accounts (`accounting`) |
 | Accounting | Clients & agents | Clients & agents (`clients`), Invoices (`invoices`), Receipts, debit & credit notes (`receipts`), Client statements (`stmt`), Agent statements (`agstmt`), Client & agent reports (`arreports`) |
 | Accounting | Vendors | Vendors (`vendors`), Bills & payments (`bills`), Vendor reports (`apreports`) |

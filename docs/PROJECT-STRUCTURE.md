@@ -57,7 +57,7 @@
     └── views/
         ├── DashboardView.tsx
         ├── ShippingInstructionView.tsx, BookingsView.tsx, BlsView.tsx
-        ├── ManifestView.tsx, ManifestReportsView.tsx, AcidView.tsx, UcrView.tsx
+        ├── ManifestView.tsx, ManifestReportsView.tsx, AcidView.tsx, UcrView.tsx, ImportView.tsx
         ├── ReferenceViews.tsx (References, Reference profit report), OperationsViews.tsx (Storage; re-exports), FeesView.tsx
         ├── AccountingView.tsx, LedgerPanels.tsx, FixedAssetsPanel.tsx
         ├── InvoicesView.tsx, ReceivablesView.tsx, StatementsView.tsx
@@ -117,6 +117,7 @@
 | `BlsView.tsx` | B/L list and lifecycle (form in `BlForm.tsx`). |
 | `ManifestView.tsx`, `ManifestReportsView.tsx` | Voyage manifests and manifest reports. |
 | `AcidView.tsx`, `UcrView.tsx` | NAFEZA ACID, UCR tracking. |
+| `ImportView.tsx` | Import department: import files, delivery orders, demurrage & detention, import dashboard (FEAT-35). Logic in `utils/imports.ts`, ledger links in `utils/importLedger.ts`, prints in `components/documents/ImportDocs.tsx`. |
 | `ReferenceViews.tsx` | References and reference profit report. |
 | `OperationsViews.tsx` | Container storage; re-exports References, Reference report and Fees. |
 | `FeesView.tsx` | Amend & cancel fees. |

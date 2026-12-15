@@ -1,6 +1,6 @@
 # Testing Guide
 
-*Last reviewed: 5 December 2026. Verified on branch `claude/project-thread-85uohu` (accounting and release fixes): 147 tests in 29 files pass, `npm run lint` (tsc) is clean, `npm run build` succeeds.*
+*Last reviewed: 15 December 2026, at `adcf208`: 149 tests in 30 files (new `imports.test.ts`: D&D tier split and dates, ISO 6346 demo containers, D/O release checks, collect freight); `siForm.test.ts` needs `pdf-lib` installed. Earlier verification (5 December 2026): `npm run lint` (tsc) is clean, `npm run build` succeeds.*
 
 ## 1. Current Test Inventory
 
