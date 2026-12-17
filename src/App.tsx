@@ -3,6 +3,7 @@ import { InvoiceDesignerView } from './views/InvoiceDesignerView';
 import { InvoiceDesignDoc } from './components/documents/InvoiceDesignDoc';
 import { activeDesign, buildCtx } from './components/documents/invoiceDesign';
 import React, { useState, useEffect } from 'react';
+import { ProblemReportsView } from './views/ProblemReportsView';
 import {
   ShipERPDatabase,
   User,
@@ -123,6 +124,7 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   branches: 'BRANCHES',
   users: 'USERS & RBAC',
   roles: 'ROLES & PERMISSIONS',
+  problems: 'PROBLEM REPORTS',
   audit: 'AUDIT LOG',
   appearance: 'APPEARANCE & THEME',
 };
@@ -848,6 +850,10 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
             />
+          )}
+
+          {currentView === 'problems' && (
+            <ProblemReportsView db={db} user={currentUser} onSaveDb={handleSaveDb} onNotify={notify} />
           )}
 
           {currentView === 'roles' && (

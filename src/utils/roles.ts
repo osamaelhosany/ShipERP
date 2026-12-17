@@ -62,7 +62,7 @@ export const FINANCE_SHARED_OPS_VIEWS = ['fees'];
 export const HR_VIEWS = ['hr'];
 export const ADMIN_ONLY_VIEWS = ['company', 'branches', 'users', 'roles', 'audit'];
 /** Open to every signed-in user. */
-export const COMMON_VIEWS = ['dashboard', 'appearance'];
+export const COMMON_VIEWS = ['dashboard', 'appearance', 'problems'];
 /** Master data (ports, vessels, customers...) is needed by operations and finance alike. */
 export const SHARED_MASTER_VIEWS = ['masters'];
 

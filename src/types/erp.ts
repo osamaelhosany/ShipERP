@@ -2,6 +2,20 @@ export type BuiltinRole = 'admin' | 'ops' | 'finance' | 'hr' | 'viewer';
 /** A built-in role, or the id of a custom role from Roles & permissions. */
 export type UserRole = BuiltinRole | (string & {});
 
+/** A problem a user reported while testing. */
+export interface ProblemReport extends BaseEntity {
+  no: string;
+  screen: string;
+  action: string;
+  type: 'ui_ux' | 'business_logic' | 'syntax_error' | 'performance' | 'other';
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  description: string;
+  files: Array<{ name: string; data: string }>;
+  status: 'new' | 'in_progress' | 'fixed' | 'closed';
+  reported_by: string;
+  reporter?: string;
+}
+
 /** A role as data: a name plus permission keys `<screen>.<view|create|edit|delete>`. */
 export interface RoleDef {
   id: string;
@@ -1286,6 +1300,8 @@ export interface ShipERPDatabase {
   users: User[];
   /** Roles & permissions. Missing in older saved databases: built-in defaults apply. */
   roles?: RoleDef[];
+  /** Problem reports filed by testers (Report a problem). */
+  problems?: ProblemReport[];
   bookings: Booking[];
   bls: BillOfLading[];
   invoices: Invoice[];
