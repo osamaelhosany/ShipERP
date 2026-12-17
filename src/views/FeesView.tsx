@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { cancelBookingBls } from '../utils/bookingCancel';
 import { QuickSelect } from '../components/MasterForm';
 import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, FeeLogItem, FeeKind, FeeTiming, FeeTariff, Invoice, Booking, BillOfLading } from '../types/erp';
@@ -490,6 +491,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
     // Booking cancellation: cancel the booking, keep invoices (credit them in Invoices).
     if (!prev && form.kind === 'booking_cancel' && form.cancel_booking && bk && bk.status !== 'cancelled' && !blsWithIssued.length) {
       d.bookings = d.bookings.map((b) => (b.id === bk.id ? { ...b, status: 'cancelled' as const, cancelled_on: nowIso() } : b));
+      cancelBookingBls(d, bk.id);
       logAudit(d, 'booking.cancelled', `${bk.no} cancelled (fee ${rec.no}): ${form.reason.trim()}`, user.email);
     }
 
@@ -548,6 +550,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
         if (reason === null) return;
         if (reason.trim().length < 5) return alert('Give the reason for the cancellation in a few words.');
         d.bookings = d.bookings.map((b) => (b.id === bk.id ? { ...b, status: 'cancelled' as const, cancelled_on: nowIso() } : b));
+        cancelBookingBls(d, bk.id);
         logAudit(d, 'booking.cancelled', `${bk.no} cancelled (fee ${f.no}): ${reason.trim()}`, user.email);
       }
     }

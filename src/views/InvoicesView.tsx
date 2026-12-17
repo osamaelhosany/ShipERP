@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { needsCreditNote } from '../utils/bookingCancel';
 import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
 import { MasterSelect, QuickAddButton, QuickSelect } from '../components/MasterForm';
@@ -645,6 +646,9 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                     </span>
                     {inv.paid_on && (
                       <div className="text-[9px] text-[var(--mut)]">on {fmtDate(inv.paid_on)}</div>
+                    )}
+                    {needsCreditNote(db, inv) && (
+                      <div className="text-[10px] font-semibold text-amber-500" title="The booking is cancelled but this invoice is still unpaid">Needs credit note</div>
                     )}
                   </td>
                   <td className="py-3 px-3 text-[var(--mut)] font-mono">

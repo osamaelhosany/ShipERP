@@ -277,6 +277,9 @@ export const BlsView: React.FC<BlsViewProps> = ({
                     </td>
 
                     <td className="py-3 px-3 align-top">
+                      {bl.status === 'cancelled' ? (
+                        <span className="inline-block px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/15 text-red-500">Cancelled with its booking</span>
+                      ) : (
                       <div className="space-y-1">
                         {/* Step 1 badge */}
                         <div
@@ -316,6 +319,7 @@ export const BlsView: React.FC<BlsViewProps> = ({
                           <span>3 Release Cargo</span>
                         </div>
                       </div>
+                      )}
                     </td>
 
                     <td className="py-3 px-3 align-top text-center">
@@ -486,7 +490,7 @@ export const BlsView: React.FC<BlsViewProps> = ({
                             </button>
                           )}
 
-                          {canWrite && bl.status !== 'released' && (
+                          {canWrite && bl.status !== 'released' && bl.status !== 'cancelled' && (
                             <button
                               onClick={() => onNavigateToFee('bl', bl.id)}
                               className="px-2 py-0.5 rounded border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-[10px] text-[var(--mut)]"

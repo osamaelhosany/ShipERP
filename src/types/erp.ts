@@ -289,7 +289,8 @@ export interface BlContainerLine {
 export interface BillOfLading extends BaseEntity {
   no: string;
   booking_id: string | null;
-  status: 'draft' | 'approved' | 'issued' | 'released';
+  /** cancelled: cancelled with its booking. */
+  status: 'draft' | 'approved' | 'issued' | 'released' | 'cancelled';
   bl_type: 'original' | 'telex_release' | 'seaway_bill' | null;
   doc_kind?: 'draft' | 'proforma';
   shipper: string;
