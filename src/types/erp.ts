@@ -379,6 +379,8 @@ export interface InvoiceLine {
   qty: string | number;
   unit: string;
   tx?: boolean;
+  /** Egyptian VAT treatment of a line that carries no VAT: zero-rated (default: exports, international transport) or exempt. */
+  no_vat?: 'zero_rated' | 'exempt';
 }
 
 export interface Invoice extends BaseEntity {

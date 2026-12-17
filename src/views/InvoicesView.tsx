@@ -508,7 +508,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                     />
                   </div>
 
-                  <div className="col-span-1 flex items-center justify-center">
+                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
                     <label className="flex items-center gap-1 cursor-pointer text-[10px]">
                       <input
                         type="checkbox"
@@ -517,6 +517,18 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       />
                       <span>VAT</span>
                     </label>
+                    {!(taxable && line.tx) && (
+                      <select
+                        value={line.no_vat || 'zero_rated'}
+                        onChange={(e) => updateLine(idx, 'no_vat' as any, e.target.value)}
+                        aria-label="No-VAT code"
+                        title="VAT treatment of a line with no VAT: zero-rated (exports, international transport) or exempt"
+                        className="w-full rounded border border-[var(--ln)] bg-[var(--sf)] px-0.5 py-0.5 text-[9px] text-[var(--ink)]"
+                      >
+                        <option value="zero_rated">0% zero-rated</option>
+                        <option value="exempt">Exempt</option>
+                      </select>
+                    )}
                   </div>
 
                   <div className="col-span-1 flex justify-end">
