@@ -18,7 +18,7 @@ import { fmtDate } from '../utils/dates';
 import { tempPassword } from '../utils/demo';
 import {
   roleLabel, dashboardsFor, DEPARTMENT_LABELS, resolveRoles, PERMISSION_MODULES, PERMISSION_ACTIONS,
-  VIEW_ONLY_MODULES, modulePermissionKeys, permKey, type PermissionAction,
+  VIEW_ONLY_MODULES, SPECIAL_PERMISSIONS, modulePermissionKeys, permKey, type PermissionAction,
 } from '../utils/roles';
 
 interface AdminViewProps {
@@ -675,7 +675,8 @@ const RoleForm: React.FC<{
   };
 
   const groups = Array.from(new Set(PERMISSION_MODULES.map((m) => m.group)));
-  const allKeys = PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key));
+  const allKeys = [...PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key)), ...SPECIAL_PERMISSIONS.map((p) => p.key)];
+  const specialsOf = (mod: string) => SPECIAL_PERMISSIONS.filter((p) => p.module === mod);
 
   const Box: React.FC<{ keys: string[]; label: string }> = ({ keys, label }) => {
     const n = keys.filter((k) => selected.has(k)).length;
@@ -759,6 +760,7 @@ const RoleForm: React.FC<{
                 {PERMISSION_ACTIONS.map((a) => (
                   <th key={a} className="px-2 py-3 text-center font-medium">{ACTION_LABELS[a]}</th>
                 ))}
+                <th className="px-4 py-3 text-left font-medium">Special actions</th>
               </tr>
             </thead>
             <tbody>
@@ -774,11 +776,12 @@ const RoleForm: React.FC<{
                         const keys = mods.filter((m) => a === 'view' || !VIEW_ONLY_MODULES.has(m.key)).map((m) => permKey(m.key, a));
                         return <td key={a} className="px-2 py-2 text-center"><Box keys={keys} label={`${ACTION_LABELS[a]} - ${g}`} /></td>;
                       })}
+                      <td />
                     </tr>
                     {mods.map((m) => (
                       <tr key={m.key} className="border-b border-[var(--ln)] last:border-b-0">
                         <td className="px-4 py-2.5 font-semibold text-[var(--ink)]">{m.label}</td>
-                        <td className="px-2 py-2.5 text-center"><Box keys={modulePermissionKeys(m.key)} label={`All - ${m.label}`} /></td>
+                        <td className="px-2 py-2.5 text-center"><Box keys={[...modulePermissionKeys(m.key), ...specialsOf(m.key).map((p) => p.key)]} label={`All - ${m.label}`} /></td>
                         {PERMISSION_ACTIONS.map((a) => (
                           <td key={a} className="px-2 py-2.5 text-center">
                             {a !== 'view' && VIEW_ONLY_MODULES.has(m.key) ? (
@@ -788,6 +791,17 @@ const RoleForm: React.FC<{
                             )}
                           </td>
                         ))}
+                        <td className="px-4 py-2.5">
+                          {specialsOf(m.key).length === 0 ? (
+                            <span className="text-[var(--mut)]/40">-</span>
+                          ) : (
+                            specialsOf(m.key).map((p) => (
+                              <label key={p.key} className="flex items-center gap-2 text-xs text-[var(--ink)] cursor-pointer">
+                                <Box keys={[p.key]} label={p.label} /> {p.label}
+                              </label>
+                            ))
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </React.Fragment>

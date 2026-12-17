@@ -714,7 +714,7 @@ export interface UcrItem extends BaseEntity {
   stage?: UcrStage;
   events?: Array<{ id: string; at: string; user: string; stage?: UcrStage; note: string; ref?: string }>;
   /** Supporting documents not already held on the shipping instruction. */
-  docs?: Array<{ id: string; type: string; no: string; date?: string; issuer?: string }>;
+  docs?: Array<{ id: string; type: string; no: string; date?: string; issuer?: string; /** Attached scan (PDF or image) kept in the browser. */ file?: { name: string; data: string } }>;
   updated_at?: string;
 }
 
@@ -763,6 +763,8 @@ export interface AcidRecord extends BaseEntity {
     obl_on?: string;
     do_no?: string;
     do_on?: string;
+    /** Free days on the D/O; it is valid to the end of the free time. */
+    do_free_days?: number;
     release_no?: string;
     release_on?: string;
     gate_out_on?: string;
@@ -1334,7 +1336,8 @@ export interface ShipERPDatabase {
   };
   voy?: Record<string, any>;
   /** Nafeza onboarding checklist for the line / agency (registration, e-Tokens, EDI tests). */
-  nafeza?: { setup?: Record<string, boolean> };
+  /** Agency Nafeza readiness checklist, saved for the whole company, with who ticked each item. */
+  nafeza?: { setup?: Record<string, boolean>; setup_by?: Record<string, { by: string; on: string }> };
   /** Chosen print layout per document (Admin > Appearance). */
   print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
   m: Record<string, MasterGenericItem[]>;

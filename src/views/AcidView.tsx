@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { hasPermission } from '../utils/roles';
 import { ShipERPDatabase, User, AcidRecord, BillOfLading } from '../types/erp';
 import { logAudit, uid, nowIso } from '../services/db';
 import {
@@ -45,6 +46,7 @@ import {
   ListChecks,
   Anchor,
   X,
+  Printer,
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate, fmtDateOr } from '../utils/dates';
@@ -742,14 +744,22 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
               {SETUP_ITEMS.map((it) => {
                 const on = !!db.nafeza?.setup?.[it.key];
                 return (
-                  <label key={it.key} className="flex items-center gap-2 text-[var(--ink)] cursor-pointer">
+                  <label
+                    key={it.key}
+                    className="flex items-center gap-2 text-[var(--ink)] cursor-pointer"
+                    title={on && db.nafeza?.setup_by?.[it.key] ? `Ticked by ${db.nafeza.setup_by[it.key].by} on ${fmtDate(db.nafeza.setup_by[it.key].on)}` : undefined}
+                  >
                     <input
                       type="checkbox"
                       checked={on}
                       disabled={!canWrite}
                       onChange={() =>
                         commit((d) => {
-                          d.nafeza = { ...(d.nafeza || {}), setup: { ...(d.nafeza?.setup || {}), [it.key]: !on } };
+                          d.nafeza = {
+                            ...(d.nafeza || {}),
+                            setup: { ...(d.nafeza?.setup || {}), [it.key]: !on },
+                            setup_by: { ...(d.nafeza?.setup_by || {}), [it.key]: { by: user.name || user.email, on: today() } },
+                          };
                           logAudit(d, 'nafeza.setup', `${it.key}=${!on}`, user.email);
                         })
                       }
@@ -759,6 +769,9 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                 );
               })}
             </div>
+            <p className="text-[11px] text-[var(--mut)] mt-2 mb-0">
+              {SETUP_ITEMS.filter((it) => db.nafeza?.setup?.[it.key]).length} of {SETUP_ITEMS.length} done. Saved for the whole company.
+            </p>
           </div>
         </div>
       )}
@@ -1428,13 +1441,14 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                   <div className="flex flex-wrap gap-1.5">
                     {DO_STEPS.map((s) => {
                       const val = (rel as any)[s.key] as string | undefined;
-                      const disabled = !canWrite || (s.key === 'do_on' && doBlocked);
+                      const noDoKey = s.key === 'do_on' && !hasPermission(user.role, 'acid.issue_do');
+                      const disabled = !canWrite || noDoKey || (s.key === 'do_on' && doBlocked);
                       return (
                         <button
                           key={s.key}
                           type="button"
                           disabled={disabled}
-                          title={s.key === 'do_on' && doBlocked ? blockers.join('; ') : ''}
+                          title={noDoKey ? 'Issuing a D/O needs the Issue D/O permission' : s.key === 'do_on' && doBlocked ? blockers.join('; ') : ''}
                           onClick={() => setReleaseStep(rec, s.key, val ? '' : today())}
                           className={`px-2.5 py-1 rounded-lg border text-[11px] font-semibold disabled:opacity-40 ${
                             val ? 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30' : 'border-[var(--ln)] text-[var(--ink)] hover:bg-[var(--ln)]/30'
@@ -1462,8 +1476,39 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
                       onBlur={(e) => e.target.value !== (rel.release_no || '') && setReleaseStep(rec, 'release_no', e.target.value.trim())}
                       className={`${inputBase} w-64 font-mono`}
                     />
+                    <input
+                      type="number"
+                      min={1}
+                      defaultValue={rel.do_free_days ?? ''}
+                      placeholder="Free days"
+                      disabled={!canWrite}
+                      onBlur={(e) => {
+                        const n = parseInt(e.target.value, 10);
+                        if (n > 0 && n !== rel.do_free_days) setReleaseStep(rec, 'do_free_days', n as any);
+                      }}
+                      className={`${inputBase} w-24 font-mono`}
+                    />
                     {blockers.length > 0 && !rel.gate_out_on && <span className="text-amber-500">{blockers.join(' · ')}</span>}
                   </div>
+                  {rel.do_on && (() => {
+                    const validUntil = rel.do_free_days ? addDaysIso(rel.do_on, rel.do_free_days - 1) : '';
+                    const expired = !!validUntil && validUntil < today() && !rel.gate_out_on;
+                    const cnos = (b.containers || []).map((c) => c.container_no).filter(Boolean);
+                    const gated = cnos.filter((c) => (db.cmoves || []).some((m) => m.cno === c && m.event === 'gate_out' && m.date >= rel.do_on!.slice(0, 10))).length;
+                    return (
+                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--mut)]">
+                        {validUntil && (
+                          <span className={expired ? 'font-semibold text-[var(--rd)]' : ''}>
+                            {expired ? `D/O expired on ${fmtDate(validUntil)}: free time is over` : `D/O valid until ${fmtDate(validUntil)} (${rel.do_free_days} free days)`}
+                          </span>
+                        )}
+                        {cnos.length > 0 && <span>Containers gated out (move log): {gated} / {cnos.length}</span>}
+                        <button type="button" className={btnCls} onClick={() => printDeliveryOrder(db, b, rec, validUntil)}>
+                          <Printer className="w-3.5 h-3.5" /> Print D/O
+                        </button>
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}
@@ -1605,3 +1650,42 @@ export const AcidView: React.FC<AcidViewProps> = ({ db, user, onSaveDb }) => {
     </div>
   );
 };
+
+function addDaysIso(d: string, n: number): string {
+  const t = new Date(`${d.slice(0, 10)}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + n);
+  return t.toISOString().slice(0, 10);
+}
+
+
+/** Delivery order on its own printable page. */
+function printDeliveryOrder(db: ShipERPDatabase, b: BillOfLading, rec: AcidRecord, validUntil: string) {
+  const rel = rec.release || {};
+  const brand: any = db.brand || {};
+  const rows = (b.containers || [])
+    .map((c) => `<tr><td>${esc(c.container_no)}</td><td>${esc(c.container_type)}</td><td>${esc(c.seal_no)}</td><td>${esc(c.packages)} ${esc(c.package_kind)}</td><td style="text-align:right">${esc(c.gross_kg)}</td></tr>`)
+    .join('');
+  const w = window.open('', '_blank');
+  if (!w) return;
+  w.document.write(`<!DOCTYPE html><html><head><title>D/O ${esc(rel.do_no || b.no)}</title>
+<style>body{font-family:Arial,sans-serif;font-size:12px;margin:24px;color:#000}h1{font-size:20px;text-align:center;letter-spacing:2px}
+table{width:100%;border-collapse:collapse;margin-top:8px}td,th{border:1px solid #000;padding:5px;text-align:left}th{background:#eee}.k{width:30%;font-weight:bold}</style></head><body>
+<div style="font-weight:bold;font-size:14px">${esc(brand.name || 'ShipERP')}</div>
+<h1>DELIVERY ORDER</h1>
+<table>
+<tr><td class="k">D/O no.</td><td>${esc(rel.do_no || '-')}</td></tr>
+<tr><td class="k">Issued on</td><td>${esc(fmtDate(rel.do_on))}</td></tr>
+${validUntil ? `<tr><td class="k">Valid until</td><td>${esc(fmtDate(validUntil))} (${esc(rel.do_free_days)} free days)</td></tr>` : ''}
+<tr><td class="k">B/L no.</td><td>${esc(b.no)}</td></tr>
+<tr><td class="k">ACID</td><td>${esc(rec.acid)}</td></tr>
+<tr><td class="k">Vessel / voyage</td><td>${esc(b.vessel)} / ${esc(b.voyage_no)}</td></tr>
+<tr><td class="k">Port of discharge</td><td>${esc(b.pod)}</td></tr>
+<tr><td class="k">Consignee</td><td>${esc(b.consignee)}</td></tr>
+<tr><td class="k">Cargo</td><td>${esc(b.cargo)}</td></tr>
+</table>
+<table><tr><th>Container</th><th>Type</th><th>Seal</th><th>Packages</th><th style="text-align:right">Gross kg</th></tr>${rows || '<tr><td colspan="5">-</td></tr>'}</table>
+<p style="margin-top:24px">Please deliver the above cargo to the consignee or their authorised customs broker against customs release.</p>
+<p style="margin-top:48px">Authorised signature and stamp: ____________________</p>
+<script>window.onload=()=>window.print()</script></body></html>`);
+  w.document.close();
+}
