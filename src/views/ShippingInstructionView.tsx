@@ -734,7 +734,7 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                                   col.key === 'container_no' || col.key === 'seal_no' ? ev.target.value.toUpperCase() : ev.target.value
                                 )
                               }
-                              placeholder={col.key === 'container_no' ? 'ABCU1234567' : ''}
+                              placeholder=""
                               className={cls}
                             />
                           )}
