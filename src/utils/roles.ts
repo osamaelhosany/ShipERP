@@ -62,7 +62,7 @@ export const FINANCE_SHARED_OPS_VIEWS = ['fees'];
 export const HR_VIEWS = ['hr'];
 export const ADMIN_ONLY_VIEWS = ['company', 'branches', 'users', 'roles', 'audit'];
 /** Open to every signed-in user. */
-export const COMMON_VIEWS = ['dashboard', 'appearance'];
+export const COMMON_VIEWS = ['dashboard', 'appearance', 'problems'];
 /** Master data (ports, vessels, customers...) is needed by operations and finance alike. */
 export const SHARED_MASTER_VIEWS = ['masters'];
 
@@ -153,14 +153,25 @@ export function modulePermissionKeys(module: string): string[] {
   return VIEW_ONLY_MODULES.has(module) ? [permKey(module, 'view')] : PERMISSION_ACTIONS.map((a) => permKey(module, a));
 }
 
-export const ALL_PERMISSION_KEYS: string[] = PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key));
+/** Dedicated operations granted on their own (the matrix's "Special actions" column). */
+export const SPECIAL_PERMISSIONS: Array<{ module: string; key: string; label: string; defaultFor: string[] }> = [
+  { module: 'acid', key: 'acid.issue_do', label: 'Issue D/O', defaultFor: ['ops'] },
+];
+
+export const ALL_PERMISSION_KEYS: string[] = [
+  ...PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key)),
+  ...SPECIAL_PERMISSIONS.map((p) => p.key),
+];
 
 /** Permissions a built-in role starts with: what its department opens today (viewer gets View only). */
 export function builtinPermissions(role: UserRole | string): string[] {
   if (role === 'admin') return [...ALL_PERMISSION_KEYS];
-  return PERMISSION_MODULES.filter((m) => builtinCanSeeView(role, m.key)).flatMap((m) =>
-    role === 'viewer' ? [permKey(m.key, 'view')] : modulePermissionKeys(m.key),
-  );
+  return [
+    ...PERMISSION_MODULES.filter((m) => builtinCanSeeView(role, m.key)).flatMap((m) =>
+      role === 'viewer' ? [permKey(m.key, 'view')] : modulePermissionKeys(m.key),
+    ),
+    ...SPECIAL_PERMISSIONS.filter((p) => p.defaultFor.includes(String(role))).map((p) => p.key),
+  ];
 }
 
 /** The role list shown on Roles & permissions: built-ins (as saved, or their defaults) then custom roles. */

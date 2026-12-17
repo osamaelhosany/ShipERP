@@ -13,8 +13,8 @@ import { AccountOptions } from './TreasuryViews';
 import { saveFile } from '../utils/saveFile';
 
 const today = () => new Date().toISOString().slice(0, 10);
-const cell = 'border border-[var(--ln)] px-2 py-1.5 align-top';
-const head = 'border border-[var(--ln)] px-2 py-2 text-left font-bold uppercase tracking-wide text-[10px] text-[var(--mut)] bg-[var(--sf)] sticky top-0 z-10';
+const cell = 'border border-[var(--ln)] px-2 py-1.5 align-top break-words';
+const head = 'border border-[var(--ln)] px-2 py-2 text-left font-bold uppercase tracking-wide text-[10px] text-[var(--mut)] bg-[var(--sf)] sticky top-0 z-10 break-words';
 const gridInput = 'w-full min-w-0 bg-transparent border border-[var(--ln)] rounded-md px-1.5 py-1 text-[11px] text-[var(--ink)] focus:outline-none focus:border-[var(--ac)]';
 
 const blank = (date: string, acct: string) => ({ date, acct, employee: '', party: '', vendor: '', counter: '', description: '', ref_id: '', booking_id: '', bl_id: '', debit: '', credit: '' });
@@ -324,10 +324,10 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
       </div>
 
       <div className={`${cardCls} !p-0 overflow-auto max-h-[70vh]`}>
-        <table className="w-full text-[11px] border-collapse min-w-[1280px]">
+        <table className="w-full text-[11px] border-collapse table-fixed">
           <thead>
             <tr>
-              <th className={`${head} w-[110px]`}>Date</th><th className={head}>Employee</th><th className={head}>Client / agent</th><th className={head}>Vendor</th><th className={`${head} w-[170px]`}>Account type</th><th className={`${head} w-[200px]`}>Description</th><th className={head}>Reference</th><th className={head}>Booking no.</th><th className={head}>B/L no.</th><th className={`${head} text-right w-[100px]`}>Debit</th><th className={`${head} text-right w-[100px]`}>Credit</th><th className={`${head} text-right w-[110px]`}>Balance</th><th className={`${head} w-[60px]`}>Currency</th><th className={`${head} w-[40px]`} />
+              <th className={`${head} w-[96px]`}>Date</th><th className={head}>Employee</th><th className={head}>Client / agent</th><th className={head}>Vendor</th><th className={`${head} w-[12%]`}>Account type</th><th className={`${head} w-[14%]`}>Description</th><th className={head}>Reference</th><th className={head}>Booking no.</th><th className={head}>B/L no.</th><th className={`${head} text-right w-[8%]`}>Debit</th><th className={`${head} text-right w-[8%]`}>Credit</th><th className={`${head} text-right w-[9%]`}>Balance</th><th className={`${head} w-[52px]`}>Ccy</th><th className={`${head} w-[48px]`} />
             </tr>
           </thead>
           <tbody>

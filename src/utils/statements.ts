@@ -292,3 +292,28 @@ export function vatReturn(db: ShipERPDatabase, opt: StatementOptions = {}): VatR
     bySource: [...groups.values()],
   };
 }
+
+/**
+ * Sales with no VAT in the period, split by the invoice lines' VAT code (Egyptian VAT return lines):
+ * zero-rated (exports, international transport; the default) and exempt. EGP minor at each invoice's rate.
+ */
+export function noVatSales(
+  db: ShipERPDatabase,
+  opt: StatementOptions = {},
+): { zeroRated: number; exempt: number } {
+  const out = { zeroRated: 0, exempt: 0 };
+  for (const inv of db.invoices || []) {
+    const date = (inv.created_at || '').slice(0, 10);
+    if (opt.from && date < opt.from) continue;
+    if (opt.to && date > opt.to) continue;
+    if (opt.branchOk && !opt.branchOk(inv.branch_id)) continue;
+    const rate = Number(inv.rate || 1) || 1;
+    for (const l of inv.lines || []) {
+      if (inv.taxable && l.tx) continue;
+      const amt = Math.round(toMinor(l.unit || '0') * (Number(l.qty) || 0) * rate);
+      if (l.no_vat === 'exempt') out.exempt += amt;
+      else out.zeroRated += amt;
+    }
+  }
+  return out;
+}

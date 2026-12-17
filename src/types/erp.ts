@@ -2,6 +2,20 @@ export type BuiltinRole = 'admin' | 'ops' | 'finance' | 'hr' | 'viewer';
 /** A built-in role, or the id of a custom role from Roles & permissions. */
 export type UserRole = BuiltinRole | (string & {});
 
+/** A problem a user reported while testing. */
+export interface ProblemReport extends BaseEntity {
+  no: string;
+  screen: string;
+  action: string;
+  type: 'ui_ux' | 'business_logic' | 'syntax_error' | 'performance' | 'other';
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  description: string;
+  files: Array<{ name: string; data: string }>;
+  status: 'new' | 'in_progress' | 'fixed' | 'closed';
+  reported_by: string;
+  reporter?: string;
+}
+
 /** A role as data: a name plus permission keys `<screen>.<view|create|edit|delete>`. */
 export interface RoleDef {
   id: string;
@@ -289,7 +303,8 @@ export interface BlContainerLine {
 export interface BillOfLading extends BaseEntity {
   no: string;
   booking_id: string | null;
-  status: 'draft' | 'approved' | 'issued' | 'released';
+  /** cancelled: cancelled with its booking. */
+  status: 'draft' | 'approved' | 'issued' | 'released' | 'cancelled';
   bl_type: 'original' | 'telex_release' | 'seaway_bill' | null;
   doc_kind?: 'draft' | 'proforma';
   shipper: string;
@@ -379,6 +394,8 @@ export interface InvoiceLine {
   qty: string | number;
   unit: string;
   tx?: boolean;
+  /** Egyptian VAT treatment of a line that carries no VAT: zero-rated (default: exports, international transport) or exempt. */
+  no_vat?: 'zero_rated' | 'exempt';
 }
 
 export interface Invoice extends BaseEntity {
@@ -711,7 +728,7 @@ export interface UcrItem extends BaseEntity {
   stage?: UcrStage;
   events?: Array<{ id: string; at: string; user: string; stage?: UcrStage; note: string; ref?: string }>;
   /** Supporting documents not already held on the shipping instruction. */
-  docs?: Array<{ id: string; type: string; no: string; date?: string; issuer?: string }>;
+  docs?: Array<{ id: string; type: string; no: string; date?: string; issuer?: string; /** Attached scan (PDF or image) kept in the browser. */ file?: { name: string; data: string } }>;
   updated_at?: string;
 }
 
@@ -760,6 +777,8 @@ export interface AcidRecord extends BaseEntity {
     obl_on?: string;
     do_no?: string;
     do_on?: string;
+    /** Free days on the D/O; it is valid to the end of the free time. */
+    do_free_days?: number;
     release_no?: string;
     release_on?: string;
     gate_out_on?: string;
@@ -835,6 +854,8 @@ export interface AccountItem extends BaseEntity {
   /** System control account key (AR, AP, VAT...). */
   sys?: SystemAccountKey;
   active?: boolean;
+  /** Payments may take this bank / cash account below zero. */
+  allow_overdraft?: boolean;
   /** Bank details (bank accounts only). */
   bank_name?: string;
   iban?: string;
@@ -1279,6 +1300,8 @@ export interface ShipERPDatabase {
   users: User[];
   /** Roles & permissions. Missing in older saved databases: built-in defaults apply. */
   roles?: RoleDef[];
+  /** Problem reports filed by testers (Report a problem). */
+  problems?: ProblemReport[];
   bookings: Booking[];
   bls: BillOfLading[];
   invoices: Invoice[];
@@ -1329,7 +1352,8 @@ export interface ShipERPDatabase {
   };
   voy?: Record<string, any>;
   /** Nafeza onboarding checklist for the line / agency (registration, e-Tokens, EDI tests). */
-  nafeza?: { setup?: Record<string, boolean> };
+  /** Agency Nafeza readiness checklist, saved for the whole company, with who ticked each item. */
+  nafeza?: { setup?: Record<string, boolean>; setup_by?: Record<string, { by: string; on: string }> };
   /** Chosen print layout per document (Admin > Appearance). */
   print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
   m: Record<string, MasterGenericItem[]>;

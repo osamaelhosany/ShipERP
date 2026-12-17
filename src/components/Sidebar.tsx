@@ -17,6 +17,7 @@ import {
   Palette,
   Users,
   KeyRound,
+  Bug,
   Truck,
   Briefcase,
   Layers,
@@ -81,6 +82,7 @@ export type ViewKey =
   | 'branches'
   | 'users'
   | 'roles'
+  | 'problems'
   | 'audit'
   | 'appearance';
 
@@ -141,7 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
     const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport', 'commissions'];
-    const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'roles', 'audit', 'appearance'];
+    const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'roles', 'audit', 'appearance', 'problems'];
 
     if (opsKeys.includes(currentView) && !openDepts.Operations) {
       setOpenDepts((prev) => ({ ...prev, Operations: true }));
@@ -227,6 +229,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         { key: 'users', label: 'Users', icon: <UserCheck className="w-4 h-4" />, adminOnly: true },
         { key: 'roles', label: 'Roles & permissions', icon: <KeyRound className="w-4 h-4" />, adminOnly: true },
         { key: 'audit', label: 'Audit log', icon: <History className="w-4 h-4" />, adminOnly: true },
+        { key: 'problems', label: 'Report a problem', icon: <Bug className="w-4 h-4" /> },
       ],
     },
   ];

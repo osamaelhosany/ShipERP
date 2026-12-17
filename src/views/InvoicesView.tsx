@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { needsCreditNote } from '../utils/bookingCancel';
 import { vatRateOn } from '../utils/taxRates';
 import { ShipERPDatabase, User, Invoice, InvoiceLine, MasterGenericItem } from '../types/erp';
 import { MasterSelect, QuickAddButton, QuickSelect } from '../components/MasterForm';
@@ -61,7 +62,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [invNo, setInvNo] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('48.50');
-  const [taxable, setTaxable] = useState(false);
+  const [taxable, setTaxable] = useState(true);
   const [docTitle, setDocTitle] = useState<'invoice' | 'statement'>('invoice');
   const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [lines, setLines] = useState<InvoiceLine[]>([
@@ -93,6 +94,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setEditingId(null);
     setInvNo('');
     setLines([{ desc: 'Ocean Freight', qty: 1, unit: '1000.00', tx: false }]);
+    setTaxable(true);
   };
 
   const handleEditClick = (inv: Invoice) => {
@@ -394,6 +396,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 <option value="no">Non-Taxable</option>
                 <option value="yes">Taxable (VAT)</option>
               </select>
+              {!taxable && <p className="mt-1 text-[10px] text-amber-500 font-semibold">Non-Taxable: no VAT is charged on this invoice. Check this is right.</p>}
             </div>
 
             {taxable && (
@@ -506,7 +509,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                     />
                   </div>
 
-                  <div className="col-span-1 flex items-center justify-center">
+                  <div className="col-span-1 flex flex-col items-center justify-center gap-0.5">
                     <label className="flex items-center gap-1 cursor-pointer text-[10px]">
                       <input
                         type="checkbox"
@@ -515,6 +518,18 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                       />
                       <span>VAT</span>
                     </label>
+                    {!(taxable && line.tx) && (
+                      <select
+                        value={line.no_vat || 'zero_rated'}
+                        onChange={(e) => updateLine(idx, 'no_vat' as any, e.target.value)}
+                        aria-label="No-VAT code"
+                        title="VAT treatment of a line with no VAT: zero-rated (exports, international transport) or exempt"
+                        className="w-full rounded border border-[var(--ln)] bg-[var(--sf)] px-0.5 py-0.5 text-[9px] text-[var(--ink)]"
+                      >
+                        <option value="zero_rated">0% zero-rated</option>
+                        <option value="exempt">Exempt</option>
+                      </select>
+                    )}
                   </div>
 
                   <div className="col-span-1 flex justify-end">
@@ -631,6 +646,9 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                     </span>
                     {inv.paid_on && (
                       <div className="text-[9px] text-[var(--mut)]">on {fmtDate(inv.paid_on)}</div>
+                    )}
+                    {needsCreditNote(db, inv) && (
+                      <div className="text-[10px] font-semibold text-amber-500" title="The booking is cancelled but this invoice is still unpaid">Needs credit note</div>
                     )}
                   </td>
                   <td className="py-3 px-3 text-[var(--mut)] font-mono">

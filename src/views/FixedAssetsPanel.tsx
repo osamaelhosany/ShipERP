@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { FixedAsset } from '../types/erp';
 import { toMinor } from '../utils/calculations';
@@ -122,7 +123,7 @@ export const FixedAssetsPanel: React.FC<LedgerPanelProps> = ({ db, user, selecte
             <label className={labelCls}>Salvage value<input type="number" step="0.01" min="0" value={f.salvage} onChange={(e) => setF({ ...f, salvage: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Useful life (months) *<input type="number" min="1" value={f.life_months} onChange={(e) => setF({ ...f, life_months: e.target.value })} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Method<select value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as FixedAsset['method'] })} className={inputCls}><option value="straight_line">Straight line</option><option value="declining">Declining balance (double)</option></select></label>
-            <label className={`${labelCls} sm:col-span-2`}>Paid from / purchase posting<select value={f.paid_from} onChange={(e) => setF({ ...f, paid_from: e.target.value })} className={inputCls}><option value="">Already on the books (no posting)</option><AccountOptions accounts={payFrom} /></select></label>
+            <label className={`${labelCls} sm:col-span-2`}>Paid from / purchase posting<select value={f.paid_from} onChange={(e) => setF({ ...f, paid_from: e.target.value })} className={inputCls}><option value="">Already on the books (no posting)</option><AccountOptions accounts={payFrom} /></select>{f.paid_from && <AvailableBalance db={db} acct={payFrom.find((a) => a.id === f.paid_from)} amount={f.cost} />}</label>
             <label className={labelCls}>Opening accum. depreciation (EGP)<input type="number" step="0.01" min="0" value={f.opening_accum} onChange={(e) => setF({ ...f, opening_accum: e.target.value })} className={`${inputCls} font-mono`} placeholder="For assets taken over" /></label>
             <label className={labelCls}>Notes<input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} className={inputCls} /></label>
           </div>

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { AccountItem, Cheque } from '../types/erp';
 import { ChequeVoucherDoc } from '../components/documents/FinanceDocs';
@@ -74,7 +75,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
   const canWrite = canWriteFinance(user);
   const banks = (db.acct || []).filter((a) => normalizeAccountType(a.type, a) === 'bank' && !a.is_group);
   const currencies = (db.rates || []).map((r) => r.code);
-  const blank = { id: '', name: '', bank_name: '', branch: '', iban: '', swift: '', currency: 'EGP', opening: '0.00', code: '' };
+  const blank = { id: '', name: '', bank_name: '', branch: '', iban: '', swift: '', currency: 'EGP', opening: '0.00', code: '', allow_overdraft: false };
   const [f, setF] = useState<typeof blank | null>(null);
   const [error, setError] = useState('');
 
@@ -92,7 +93,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
     if (existing && hasPostings && existing.currency !== f.currency) return setError('Currency cannot change once the account has postings.');
     const code = f.code.trim() || existing?.code || nextAccountCode(db, 'bank');
     if ((db.acct || []).some((a) => a.id !== f.id && a.code === code)) return setError(`Code ${code} is already used.`);
-    const fields: Partial<AccountItem> = { name: f.name.trim(), bank_name: f.bank_name.trim(), description: f.branch.trim() || undefined, iban: iban || undefined, swift: f.swift.toUpperCase() || undefined, currency: f.currency, opening: fromMinor(toMinor(f.opening)), code, type: 'bank' };
+    const fields: Partial<AccountItem> = { name: f.name.trim(), bank_name: f.bank_name.trim(), description: f.branch.trim() || undefined, iban: iban || undefined, swift: f.swift.toUpperCase() || undefined, currency: f.currency, opening: fromMinor(toMinor(f.opening)), code, type: 'bank', allow_overdraft: f.allow_overdraft };
     const acct = existing
       ? (db.acct || []).map((a) => (a.id === existing.id ? { ...a, ...fields, updated_at: now, updated_by: user.email } : a))
       : [...(db.acct || []), { ...(fields as AccountItem), id: newId(), active: true, created_at: now, created_by: user.email }];
@@ -116,6 +117,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
             <label className={labelCls}>Currency<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'currencies' }} value={f.currency} onChange={(qv) => setF({ ...f, currency: qv })} className={inputCls}>{currencies.map((c) => <option key={c}>{c}</option>)}</QuickSelect></label>
             <label className={labelCls}>GL code<input value={f.code} onChange={(e) => setF({ ...f, code: e.target.value })} placeholder={`Auto: ${nextAccountCode(db, 'bank')}`} className={`${inputCls} font-mono`} /></label>
             <label className={labelCls}>Opening balance<input type="number" step="0.01" value={f.opening} onChange={(e) => setF({ ...f, opening: e.target.value })} className={`${inputCls} font-mono`} /></label>
+            <label className="flex items-center gap-2 text-xs font-semibold text-[var(--ink)] sm:col-span-2 self-end pb-2"><input type="checkbox" checked={f.allow_overdraft} onChange={(e) => setF({ ...f, allow_overdraft: e.target.checked })} /> Allow overdraft (payments may take it below zero)</label>
             <div className="sm:col-span-2 flex items-end justify-end"><button type="submit" className={btnPrimary}>{f.id ? 'Save' : 'Add bank account'}</button></div>
           </div>
           {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
@@ -134,7 +136,7 @@ const BanksPanel: React.FC<LedgerPanelProps> = ({ db, user, onSaveDb, onNotify }
                 <td className="py-2.5 px-3 font-mono">{a.currency}</td>
                 <td className="py-2.5 px-3 text-right font-mono font-bold">{fmtMoney(accountBalance(db, a).closingFc)}</td>
                 <td className="py-2.5 px-3">{a.stm_date ? `${fmtDate(a.stm_date)} at ${a.stm_bal}` : 'Never'}</td>
-                {canWrite && <td className="py-2.5 px-3 text-right"><button onClick={() => setF({ id: a.id, name: a.name, bank_name: a.bank_name || '', branch: a.description || '', iban: a.iban || '', swift: a.swift || '', currency: a.currency, opening: a.opening || '0.00', code: a.code || '' })} className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button></td>}
+                {canWrite && <td className="py-2.5 px-3 text-right"><button onClick={() => setF({ id: a.id, name: a.name, bank_name: a.bank_name || '', branch: a.description || '', iban: a.iban || '', swift: a.swift || '', currency: a.currency, opening: a.opening || '0.00', code: a.code || '', allow_overdraft: !!a.allow_overdraft })} className="p-1 rounded-lg border border-[var(--ln)] text-[var(--mut)] cursor-pointer"><Edit3 className="w-3.5 h-3.5" /></button></td>}
               </tr>
             ))}
           </tbody>
@@ -590,7 +592,7 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
               <select value={f.counter} onChange={(e) => setF({ ...f, counter: e.target.value })} className={inputCls}><option value="">{f.kind === 'charges' || f.kind === 'interest' ? 'Default' : 'Select…'}</option><AccountOptions accounts={counterChoices} /></select>
             </label>
             <label className={labelCls}>Date<DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Amount ({bank?.currency})<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
+            <label className={labelCls}>Amount ({bank?.currency})<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} />{(f.kind === 'withdrawal' || f.kind === 'transfer' || f.kind === 'charges') && <AvailableBalance db={db} acct={bank} amount={f.amount} />}</label>
             {f.kind === 'transfer' && dest && bank && dest.currency !== bank.currency && <label className={labelCls}>Amount received ({dest.currency})<input type="number" step="0.01" value={f.amount_to} onChange={(e) => setF({ ...f, amount_to: e.target.value })} className={`${inputCls} font-mono`} placeholder="At bank's rate" /></label>}
             <label className={labelCls}>Bank reference<input value={f.bank_ref} onChange={(e) => setF({ ...f, bank_ref: e.target.value })} className={inputCls} /></label>
             <label className={`${labelCls} sm:col-span-2`}>Description<input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} className={inputCls} /></label>
