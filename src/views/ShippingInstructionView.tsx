@@ -709,6 +709,20 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
                             <>
                               <input id={id} list="si-pkg-kinds" value={val} onChange={(ev) => setContainer(i, col.key, ev.target.value.toUpperCase())} className={cls} />
                             </>
+                          ) : col.key === 'container_no' ? (
+                            <input
+                              id={id}
+                              list="si-ctr-register"
+                              placeholder="Search register"
+                              value={val}
+                              onChange={(ev) => {
+                                const v = ev.target.value.toUpperCase();
+                                setContainer(i, col.key, v);
+                                const hit = ((db.m?.containers as any[]) || []).find((x) => String(x.no).toUpperCase() === v);
+                                if (hit?.type && !c.container_type) setContainer(i, 'container_type' as any, hit.type);
+                              }}
+                              className={cls}
+                            />
                           ) : (
                             <input
                               id={id}
@@ -755,6 +769,11 @@ export const ShippingInstructionView: React.FC<ShippingInstructionViewProps> = (
               </tr>
             </tbody>
           </table>
+          <datalist id="si-ctr-register">
+            {((db.m?.containers as any[]) || []).map((x) => (
+              <option key={x.id || x.no} value={String(x.no).toUpperCase()}>{x.type || ''}</option>
+            ))}
+          </datalist>
           <datalist id="si-pkg-kinds">
             {PACKAGE_KINDS.map((k) => (
               <option key={k} value={k} />
