@@ -837,6 +837,8 @@ export interface AccountItem extends BaseEntity {
   /** System control account key (AR, AP, VAT...). */
   sys?: SystemAccountKey;
   active?: boolean;
+  /** Payments may take this bank / cash account below zero. */
+  allow_overdraft?: boolean;
   /** Bank details (bank accounts only). */
   bank_name?: string;
   iban?: string;

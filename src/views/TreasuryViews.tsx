@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { AccountItem } from '../types/erp';
 import { toMinor } from '../utils/calculations';
@@ -118,7 +119,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
             <label className={`${labelCls} sm:col-span-2`}>Purpose *<input value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} className={inputCls} placeholder="e.g. Port dues and customs stamps, vessel call MV Pharos" /></label>
             <label className={labelCls}>Date<DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Paid from *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={f.acct} onChange={(qv) => setF({ ...f, acct: qv })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
-            <label className={labelCls}>Amount ({money.find((a) => a.id === f.acct)?.currency}) *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
+            <label className={labelCls}>Amount ({money.find((a) => a.id === f.acct)?.currency}) *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /><AvailableBalance db={db} acct={money.find((a) => a.id === f.acct)} amount={f.amount} /></label>
             <label className={labelCls}>Settle by (due date)<DateInput value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Reference<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={f.ref_id} onChange={(qv) => setF({ ...f, ref_id: qv })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</QuickSelect></label>
           </div>
