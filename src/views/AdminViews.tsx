@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ShipERPDatabase, User, Branch, CompanyBrand } from '../types/erp';
+import { ShipERPDatabase, User, Branch, CompanyBrand, RoleDef } from '../types/erp';
 import { hashPassword, logAudit, uid, nowIso } from '../services/db';
 import { THEME_OPTIONS } from '../components/Header';
 import { applyFont } from '../utils/appearance';
@@ -12,11 +12,14 @@ import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
 import { resolveLayouts, type LayoutKey, type PrintLayouts } from '../utils/printData';
 import { 
   Building2, GitBranch, ShieldCheck, History, Palette, 
-  Plus, KeyRound, Check, RefreshCw, Printer
+  Plus, KeyRound, Check, RefreshCw, Printer, Pencil, Trash2, X
 } from 'lucide-react';
 import { fmtDate } from '../utils/dates';
 import { tempPassword } from '../utils/demo';
-import { ROLE_OPTIONS, roleLabel, dashboardsFor, DEPARTMENT_LABELS } from '../utils/roles';
+import {
+  roleLabel, dashboardsFor, DEPARTMENT_LABELS, resolveRoles, PERMISSION_MODULES, PERMISSION_ACTIONS,
+  VIEW_ONLY_MODULES, modulePermissionKeys, permKey, type PermissionAction,
+} from '../utils/roles';
 
 interface AdminViewProps {
   db: ShipERPDatabase;
@@ -296,6 +299,7 @@ export const UsersView: React.FC<AdminViewProps> = ({
   const [resetShown, setResetShown] = useState<{ email: string; temp: string } | null>(null);
 
   const users = db.users;
+  const roleOptions = resolveRoles(db.roles).map((r) => ({ value: r.id, label: r.name }));
 
   const handleAddUser = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -410,7 +414,7 @@ export const UsersView: React.FC<AdminViewProps> = ({
             onChange={e => setRole(e.target.value as any)}
             className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)]"
           >
-            {ROLE_OPTIONS.map((o) => (
+            {roleOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
@@ -460,7 +464,7 @@ export const UsersView: React.FC<AdminViewProps> = ({
                       aria-label={`Department / role of ${u.name}`}
                       className="px-2 py-1 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-xs text-[var(--ink)]"
                     >
-                      {ROLE_OPTIONS.map((o) => (
+                      {roleOptions.map((o) => (
                         <option key={o.value} value={o.value}>{o.label}</option>
                       ))}
                     </select>
@@ -493,6 +497,321 @@ export const UsersView: React.FC<AdminViewProps> = ({
         </div>
       </div>
     </div>
+  );
+};
+
+/* ----------------------------------------------------
+   ROLES & PERMISSIONS
+   Roles are data: a name plus permission keys per screen (View / Create / Edit / Delete).
+   The system admin role always holds every permission and is locked.
+---------------------------------------------------- */
+export const RolesView: React.FC<AdminViewProps> = ({ db, user: currentUser, onSaveDb, onNotify }) => {
+  const roles = resolveRoles(db.roles);
+  const [editing, setEditing] = useState<RoleDef | null>(null);
+  const [isNew, setIsNew] = useState(false);
+  const [toDelete, setToDelete] = useState<RoleDef | null>(null);
+  const usersCount = (id: string) => db.users.filter((u) => u.role === id).length;
+
+  const save = (role: RoleDef) => {
+    const name = role.name.trim();
+    if (!name) return onNotify?.('Enter a role name.');
+    if (role.permissions.length === 0) return onNotify?.('Choose at least one permission.');
+    if (roles.some((r) => r.id !== role.id && r.name.trim().toLowerCase() === name.toLowerCase()))
+      return onNotify?.('A role with this name already exists.');
+    const saved = (db.roles || []).filter((r) => r.id !== role.id);
+    const next: RoleDef = role.builtin
+      ? { id: role.id, name: role.name, builtin: true, permissions: role.permissions }
+      : { ...role, name, created_at: role.created_at || nowIso(), created_by: role.created_by || currentUser.email };
+    logAudit(db, isNew ? 'roles.created' : 'roles.updated', `${next.name} (${next.permissions.length} permissions)`, currentUser.email);
+    onSaveDb({ ...db, roles: [...saved, next] });
+    onNotify?.(isNew ? `Role ${next.name} created.` : `Role ${next.name} saved.`);
+    setEditing(null);
+  };
+
+  const remove = (role: RoleDef) => {
+    if (usersCount(role.id) > 0) {
+      onNotify?.('This role is assigned to users. Move them to another role first.');
+      setToDelete(null);
+      return;
+    }
+    logAudit(db, 'roles.deleted', role.name, currentUser.email);
+    onSaveDb({ ...db, roles: (db.roles || []).filter((r) => r.id !== role.id) });
+    onNotify?.(`Role ${role.name} deleted.`);
+    setToDelete(null);
+  };
+
+  if (editing) {
+    return (
+      <RoleForm
+        role={editing}
+        isNew={isNew}
+        onCancel={() => setEditing(null)}
+        onSave={save}
+        onReset={editing.builtin && editing.id !== 'admin' ? () => {
+          logAudit(db, 'roles.updated', `${editing.name}: reset to defaults`, currentUser.email);
+          onSaveDb({ ...db, roles: (db.roles || []).filter((r) => r.id !== editing.id) });
+          onNotify?.(`${editing.name} reset to its default permissions.`);
+          setEditing(null);
+        } : undefined}
+      />
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm">
+        <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+          <div>
+            <h3 className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-[var(--ac)]" /> Roles & Permissions
+            </h3>
+            <p className="text-xs text-[var(--mut)] mt-1">Create roles and choose exactly what each one can do in every feature.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => { setIsNew(true); setEditing({ id: uid(), name: '', permissions: [] }); }}
+            className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 px-4 py-2 text-sm flex items-center gap-2"
+          >
+            <Plus className="w-4 h-4" /> Add role
+          </button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="border-b border-[var(--ln)] text-[var(--mut)]">
+                <th className="py-2.5 px-3 font-semibold text-left">Role</th>
+                <th className="py-2.5 px-3 font-semibold text-left">Permissions</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Users</th>
+                <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--ln)]">
+              {roles.map((r) => (
+                <tr key={r.id}>
+                  <td className="py-2.5 px-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-bold text-[var(--ink)]">{r.name}</span>
+                      {r.id === 'admin' && (
+                        <span className="px-2 py-0.5 rounded-full border border-[var(--ac)] text-[var(--ac)] bg-[var(--ac)]/10 text-[10px] font-bold">System role</span>
+                      )}
+                      {r.builtin && r.id !== 'admin' && (
+                        <span className="px-2 py-0.5 rounded-full border border-[var(--ln)] text-[var(--mut)] text-[10px] font-bold">Built-in</span>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-2.5 px-3 text-[var(--mut)]">
+                    {r.id === 'admin' ? 'All permissions' : `${r.permissions.length} permissions`}
+                  </td>
+                  <td className="py-2.5 px-3 text-right font-mono">{usersCount(r.id)}</td>
+                  <td className="py-2.5 px-3">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        title={r.id === 'admin' ? 'View' : 'Edit'}
+                        aria-label={`Edit ${r.name}`}
+                        onClick={() => { setIsNew(false); setEditing(r); }}
+                        className="p-1.5 rounded-lg border border-[var(--ln)] hover:bg-[var(--bg)] cursor-pointer"
+                      >
+                        <Pencil className="w-3.5 h-3.5" />
+                      </button>
+                      {!r.builtin && (
+                        <button
+                          type="button"
+                          title="Delete"
+                          aria-label={`Delete ${r.name}`}
+                          onClick={() => setToDelete(r)}
+                          className="p-1.5 rounded-lg border border-[var(--rd)] text-[var(--rd)] hover:bg-[var(--rd)]/10 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {toDelete && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl border border-[var(--ln)] bg-[var(--sf)] p-6 shadow-xl space-y-4">
+            <h4 className="text-base font-bold text-[var(--ink)]">Delete this role?</h4>
+            <p className="text-sm text-[var(--mut)]">
+              The role "{toDelete.name}" will be removed. This only works when no user is assigned to it.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setToDelete(null)} className="px-4 py-2 rounded-lg border border-[var(--ln)] text-sm font-semibold cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => remove(toDelete)} className="px-4 py-2 rounded-lg bg-[var(--rd)] text-white text-sm font-semibold cursor-pointer">Delete role</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const ACTION_LABELS: Record<PermissionAction, string> = { view: 'View', create: 'Create', edit: 'Edit', delete: 'Delete' };
+
+const RoleForm: React.FC<{
+  role: RoleDef;
+  isNew: boolean;
+  onCancel: () => void;
+  onSave: (r: RoleDef) => void;
+  onReset?: () => void;
+}> = ({ role, isNew, onCancel, onSave, onReset }) => {
+  const [name, setName] = useState(role.name);
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(role.permissions));
+  const locked = role.id === 'admin';
+  const nameLocked = locked || !!role.builtin;
+
+  const setMany = (keys: string[], on: boolean) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      keys.forEach((k) => (on ? next.add(k) : next.delete(k)));
+      return next;
+    });
+  };
+
+  const groups = Array.from(new Set(PERMISSION_MODULES.map((m) => m.group)));
+  const allKeys = PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key));
+
+  const Box: React.FC<{ keys: string[]; label: string }> = ({ keys, label }) => {
+    const n = keys.filter((k) => selected.has(k)).length;
+    return (
+      <input
+        type="checkbox"
+        aria-label={label}
+        checked={n === keys.length && n > 0}
+        ref={(el) => { if (el) el.indeterminate = n > 0 && n < keys.length; }}
+        disabled={locked}
+        onChange={(e) => {
+          const on = e.target.checked;
+          // Granting create/edit/delete implies view; removing view removes the rest.
+          const extra: string[] = [];
+          keys.forEach((k) => {
+            const [mod, act] = k.split('.');
+            if (on && act !== 'view') extra.push(permKey(mod, 'view'));
+            if (!on && act === 'view') extra.push(...modulePermissionKeys(mod));
+          });
+          setMany([...keys, ...extra], on);
+        }}
+        className="h-4 w-4 cursor-pointer accent-[var(--ac)] disabled:cursor-not-allowed disabled:opacity-60"
+      />
+    );
+  };
+
+  return (
+    <form
+      onSubmit={(e) => { e.preventDefault(); onSave({ ...role, name, permissions: allKeys.filter((k) => selected.has(k)) }); }}
+      className="p-6 rounded-2xl border border-[var(--ln)] bg-[var(--sf)] shadow-sm space-y-6"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className="text-base font-bold text-[var(--ink)] flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[var(--ac)]" /> {isNew ? 'New role' : 'Edit role'}
+          </h3>
+          <p className="text-xs text-[var(--mut)] mt-1">
+            {isNew ? 'Name the role, then tick what it is allowed to do.' : 'Changes apply to every user with this role right away.'}
+          </p>
+        </div>
+        <button type="button" onClick={onCancel} aria-label="Close" className="p-1.5 rounded-lg border border-[var(--ln)] hover:bg-[var(--bg)] cursor-pointer">
+          <X className="w-4 h-4" />
+        </button>
+      </div>
+
+      {locked && (
+        <p className="rounded-xl bg-amber-500/10 border border-amber-500/40 px-4 py-3 text-sm text-[var(--ink)]">
+          The system admin role always has every permission and cannot be edited or deleted.
+        </p>
+      )}
+
+      <label className="block max-w-md text-xs font-semibold text-[var(--mut)]">
+        Role name
+        <input
+          type="text"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          disabled={nameLocked}
+          placeholder="e.g. Documentation clerk"
+          className="w-full mt-1 px-3 py-2 border border-[var(--ln)] rounded-lg bg-[var(--sf)] text-sm text-[var(--ink)] disabled:opacity-60"
+          required
+        />
+      </label>
+
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <h4 className="text-sm font-bold text-[var(--ink)]">Permissions</h4>
+            <p className="text-xs text-[var(--mut)]">Tick the operations this role can perform in each feature.</p>
+          </div>
+          <span className="px-2.5 py-0.5 rounded-full border border-[var(--ac)] text-[var(--ac)] bg-[var(--ac)]/10 text-[11px] font-bold">
+            {selected.size} selected
+          </span>
+        </div>
+        <div className="overflow-x-auto rounded-xl border border-[var(--ln)]">
+          <table className="w-full min-w-[640px] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-[var(--ln)] bg-[var(--bg)] text-xs text-[var(--mut)]">
+                <th className="px-4 py-3 text-left font-medium">Feature</th>
+                <th className="px-2 py-3 text-center font-medium">All</th>
+                {PERMISSION_ACTIONS.map((a) => (
+                  <th key={a} className="px-2 py-3 text-center font-medium">{ACTION_LABELS[a]}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {groups.map((g) => {
+                const mods = PERMISSION_MODULES.filter((m) => m.group === g);
+                const gKeys = mods.flatMap((m) => modulePermissionKeys(m.key));
+                return (
+                  <React.Fragment key={g}>
+                    <tr className="border-b border-[var(--ln)] bg-[var(--bg)]/60">
+                      <td className="px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[var(--mut)]">{g}</td>
+                      <td className="px-2 py-2 text-center"><Box keys={gKeys} label={`All - ${g}`} /></td>
+                      {PERMISSION_ACTIONS.map((a) => {
+                        const keys = mods.filter((m) => a === 'view' || !VIEW_ONLY_MODULES.has(m.key)).map((m) => permKey(m.key, a));
+                        return <td key={a} className="px-2 py-2 text-center"><Box keys={keys} label={`${ACTION_LABELS[a]} - ${g}`} /></td>;
+                      })}
+                    </tr>
+                    {mods.map((m) => (
+                      <tr key={m.key} className="border-b border-[var(--ln)] last:border-b-0">
+                        <td className="px-4 py-2.5 font-semibold text-[var(--ink)]">{m.label}</td>
+                        <td className="px-2 py-2.5 text-center"><Box keys={modulePermissionKeys(m.key)} label={`All - ${m.label}`} /></td>
+                        {PERMISSION_ACTIONS.map((a) => (
+                          <td key={a} className="px-2 py-2.5 text-center">
+                            {a !== 'view' && VIEW_ONLY_MODULES.has(m.key) ? (
+                              <span className="text-[var(--mut)]/40">-</span>
+                            ) : (
+                              <Box keys={[permKey(m.key, a)]} label={`${ACTION_LABELS[a]} - ${m.label}`} />
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </React.Fragment>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {!locked && (
+        <div className="flex flex-wrap gap-2">
+          <button type="submit" className="rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer hover:opacity-90 px-5 py-2 text-sm flex items-center gap-2">
+            <Check className="w-4 h-4" /> {isNew ? 'Create role' : 'Save role'}
+          </button>
+          <button type="button" onClick={onCancel} className="px-4 py-2 rounded-lg border border-[var(--ln)] text-sm font-semibold cursor-pointer">Cancel</button>
+          {onReset && (
+            <button type="button" onClick={onReset} className="px-4 py-2 rounded-lg border border-[var(--ln)] text-sm font-semibold cursor-pointer flex items-center gap-2">
+              <RefreshCw className="w-4 h-4" /> Reset to defaults
+            </button>
+          )}
+        </div>
+      )}
+    </form>
   );
 };
 

@@ -1,4 +1,17 @@
-export type UserRole = 'admin' | 'ops' | 'finance' | 'hr' | 'viewer';
+export type BuiltinRole = 'admin' | 'ops' | 'finance' | 'hr' | 'viewer';
+/** A built-in role, or the id of a custom role from Roles & permissions. */
+export type UserRole = BuiltinRole | (string & {});
+
+/** A role as data: a name plus permission keys `<screen>.<view|create|edit|delete>`. */
+export interface RoleDef {
+  id: string;
+  name: string;
+  /** Built-in department roles keep their id (ops, finance, ...); admin is the locked system role. */
+  builtin?: boolean;
+  permissions: string[];
+  created_at?: string;
+  created_by?: string;
+}
 
 export interface BaseEntity {
   id: string;
@@ -1264,6 +1277,8 @@ export interface ShipERPDatabase {
   seq: Record<string, number>;
   branches: Branch[];
   users: User[];
+  /** Roles & permissions. Missing in older saved databases: built-in defaults apply. */
+  roles?: RoleDef[];
   bookings: Booking[];
   bls: BillOfLading[];
   invoices: Invoice[];
