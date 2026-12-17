@@ -362,6 +362,7 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
     if (overridden && !form.override_reason.trim()) return alert('The amount differs from the tariff. Enter an override reason.');
     if (form.waived && !form.waive_reason.trim()) return alert('Enter the reason for waiving this fee.');
     if (toMinor(form.unit) <= 0 && !form.waived) return alert('Enter an amount greater than zero, or mark the fee as waived.');
+    if (form.kind === 'booking_cancel' && form.reason.trim().length < 5) return alert('Give the reason for the cancellation in a few words.');
 
     const d: ShipERPDatabase = { ...db, feelog: [...(db.feelog || [])], acids: [...(db.acids || [])], bookings: [...db.bookings] };
     const bl = fBl;
@@ -532,8 +533,24 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
   const raiseInvoice = (f: FeeLogItem) => {
     if (feeState(db, f) !== 'approved') return;
     if (!f.customer) return alert('Set the bill-to customer on this fee first (Edit).');
+    if (toMinor(f.fee) <= 0) return alert('This fee has no amount. Edit it and enter the amount, or waive it.');
     const def = kindDef(f.type);
-    const d: ShipERPDatabase = { ...db, invoices: [...db.invoices], feelog: [...(db.feelog || [])] };
+    const d: ShipERPDatabase = { ...db, invoices: [...db.invoices], feelog: [...(db.feelog || [])], bookings: [...db.bookings] };
+    // A cancellation is charged once per booking, and only once the booking is cancelled.
+    if (f.type === 'booking_cancel' && f.booking_id) {
+      const dup = (db.feelog || []).find((x) => x.id !== f.id && x.type === 'booking_cancel' && x.booking_id === f.booking_id && !x.waived && x.invoice);
+      if (dup) return alert(`Duplicate: this cancellation is already charged on ${dup.no || dup.target}, invoice ${dup.invoice}.`);
+      const bk = db.bookings.find((b) => b.id === f.booking_id);
+      if (bk && bk.status !== 'cancelled') {
+        if (user.role !== 'admin' && user.role !== 'ops')
+          return alert(`Booking ${bk.no} is not cancelled. Someone who can cancel bookings must cancel it before this fee is charged.`);
+        const reason = window.prompt(`Booking ${bk.no} is still active. The customer is charged only for a cancelled booking, so it is cancelled now, then the fee is charged.\n\nReason:`, f.reason || '');
+        if (reason === null) return;
+        if (reason.trim().length < 5) return alert('Give the reason for the cancellation in a few words.');
+        d.bookings = d.bookings.map((b) => (b.id === bk.id ? { ...b, status: 'cancelled' as const, cancelled_on: nowIso() } : b));
+        logAudit(d, 'booking.cancelled', `${bk.no} cancelled (fee ${f.no}): ${reason.trim()}`, user.email);
+      }
+    }
     const t = feeTotals(f.fee, f.qty || 1, !!f.taxable, f.tax_rate || 0);
     const service = ((db.m?.service_items as any[]) || []).find((s) => String(s.name).toLowerCase() === def.charge.toLowerCase());
     const desc = [def.label, f.target, f.field && f.field !== 'Other' ? `(${f.field})` : '', f.no ? `ref ${f.no}` : ''].filter(Boolean).join(' ');
@@ -1197,6 +1214,15 @@ export const FeesView: React.FC<FeesViewProps> = ({ db, user, selectedBranch, on
                             </div>
                           ) : null}
                           <div className="text-[10px] text-[var(--mut)] italic break-words">{f.reason}</div>
+                          {(() => {
+                            if (f.type !== 'booking_cancel' || !f.booking_id || f.waived) return null;
+                            const dup = fees.find((x) => x.id !== f.id && x.type === 'booking_cancel' && x.booking_id === f.booking_id && !x.waived && (x.invoice || (x.created_at || '') < (f.created_at || '')));
+                            return dup ? (
+                              <div className="text-[10px] font-semibold text-[var(--rd)] break-words">
+                                {dup.invoice ? `Duplicate: already charged on ${dup.no}, invoice ${dup.invoice}` : `Duplicate of ${dup.no}`}
+                              </div>
+                            ) : null;
+                          })()}
                         </td>
                         <td className={td}>{f.timing ? <Chip cls={TIMING_CHIP[f.timing]}>{TIMING_LABEL[f.timing]}</Chip> : <span className="text-[var(--mut)]">-</span>}</td>
                         <td className={`${td} text-right font-mono whitespace-nowrap`}>

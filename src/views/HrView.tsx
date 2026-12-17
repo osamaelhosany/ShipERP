@@ -205,6 +205,7 @@ const EmployeesPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSav
 
   const save = (ev: React.FormEvent) => {
     ev.preventDefault();
+    if (toMinor(f.salary || '0') < 0 || toMinor(f.allowances || '0') < 0) return alert('Salary and allowances cannot be negative.');
     const clean: EmpForm = {
       ...f,
       name: f.name.trim(),
@@ -403,7 +404,7 @@ const EmployeesPanel: React.FC<HrViewProps> = ({ db, user, selectedBranch, onSav
                     <td className="py-2.5 px-3"><div className="font-semibold text-[var(--ink)]">{e.name}</div>{e.national_id && <div className="text-[10px] text-[var(--mut)] font-mono">ID {e.national_id}</div>}</td>
                     <td className="py-2.5 px-3"><div>{e.title || '—'}</div><div className="text-[10px] text-[var(--mut)]">{e.dept}</div></td>
                     <td className="py-2.5 px-3">{branchName(e.branch_id)}</td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">{fmtDateOr(e.hire_date)}{e.contract_end && <div className="text-[10px] text-[var(--mut)]">to {fmtDate(e.contract_end)}</div>}</td>
+                    <td className="py-2.5 px-3 whitespace-nowrap">{fmtDateOr(e.hire_date)}{e.hire_date && e.hire_date > now && <div className="text-[10px] text-amber-500 font-bold">Not started yet</div>}{e.contract_end && <div className="text-[10px] text-[var(--mut)]">to {fmtDate(e.contract_end)}</div>}</td>
                     <td className="py-2.5 px-3"><div>{e.mobile || '—'}</div><div className="text-[10px] text-[var(--mut)]">{e.email}</div></td>
                     <td className="py-2.5 px-3 text-right font-mono whitespace-nowrap">{monthlyGross(e) ? `${e.currency || 'EGP'} ${fromMinor(monthlyGross(e))}` : '—'}</td>
                     <td className="py-2.5 px-3">

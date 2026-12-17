@@ -227,7 +227,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
                       <td className="py-2.5 px-3 text-right font-mono font-bold">{c.status === 'void' ? 'VOID' : fmtMoney(custodyOpen(c))}</td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         {canWrite && custodyOpen(c) > 0 && <button onClick={() => { setSettleId(c.id); setError(''); }} className={`${btnGhost} mr-1`}>Settle</button>}
-                        {canWrite && c.status !== 'void' && c.settlements.every((x) => x.void) && <button onClick={() => run(() => { onSaveDb(voidCustody(db, c.id, 'Voided', user.email)); onNotify?.(`${c.no} voided.`); })} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>}
+                        {canWrite && c.status !== 'void' && c.settlements.every((x) => x.void) && <button onClick={() => { const r = window.prompt(`Reason for voiding ${c.no} (its issue entry is reversed):`); if (r === null) return; run(() => { onSaveDb(voidCustody(db, c.id, r, user.email)); onNotify?.(`${c.no} voided and its issue entry reversed.`); }); }} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>}
                       </td>
                     </tr>
                     {open === c.id && (
@@ -239,7 +239,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
                             {c.settlements.map((x) => (
                               <tr key={x.id} className={x.void ? 'line-through opacity-50' : ''}>
                                 <td className="py-1 px-2">{fmtDate(x.date)}</td><td className="py-1 px-2">{x.kind === 'expense' ? 'Expense' : x.kind === 'excess' ? 'Excess paid to employee' : 'Rest returned'}</td><td className="py-1 px-2">{accountLabel(accById.get(x.acct))}</td><td className="py-1 px-2">{x.desc}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</td><td className="py-1 px-2 text-right font-mono">{x.amount}</td><td className="py-1 px-2 text-right font-mono">{x.tax || ''}</td>
-                                <td className="py-1 px-2 text-right">{canWrite && !x.void && <button onClick={() => run(() => onSaveDb(voidSettlement(db, c.id, x.id, 'Voided', user.email)))} className="text-red-400 text-[10px] font-bold cursor-pointer">Void</button>}</td>
+                                <td className="py-1 px-2 text-right">{canWrite && !x.void && <button onClick={() => { const r = window.prompt('Reason for voiding this settlement:'); if (r === null) return; run(() => onSaveDb(voidSettlement(db, c.id, x.id, r, user.email))); }} className="text-red-400 text-[10px] font-bold cursor-pointer">Void</button>}</td>
                               </tr>
                             ))}
                           </tbody>

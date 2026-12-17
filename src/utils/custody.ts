@@ -132,6 +132,7 @@ export function settleCustody(db: ShipERPDatabase, custodyId: string, input: Set
 }
 
 export function voidSettlement(db: ShipERPDatabase, custodyId: string, settlementId: string, reason: string, user: string): ShipERPDatabase {
+  if (!String(reason || '').trim()) throw new LedgerError('Enter the reason for voiding.');
   const c = (db.custodies || []).find((x) => x.id === custodyId);
   const s = c?.settlements.find((x) => x.id === settlementId);
   if (!c || !s || s.void) throw new LedgerError('Settlement not found.');
@@ -149,6 +150,7 @@ export function voidSettlement(db: ShipERPDatabase, custodyId: string, settlemen
 }
 
 export function voidCustody(db: ShipERPDatabase, custodyId: string, reason: string, user: string): ShipERPDatabase {
+  if (!String(reason || '').trim()) throw new LedgerError('Enter the reason for voiding.');
   const c = (db.custodies || []).find((x) => x.id === custodyId);
   if (!c || c.status === 'void') throw new LedgerError('Custody not found.');
   if (c.settlements.some((s) => !s.void)) throw new LedgerError('Void its settlements first.');

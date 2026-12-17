@@ -61,7 +61,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   const [invNo, setInvNo] = useState('');
   const [currency, setCurrency] = useState('USD');
   const [rate, setRate] = useState('48.50');
-  const [taxable, setTaxable] = useState(false);
+  const [taxable, setTaxable] = useState(true);
   const [docTitle, setDocTitle] = useState<'invoice' | 'statement'>('invoice');
   const [taxRate, setTaxRate] = useState(() => vatRateOn(db, new Date().toISOString().slice(0, 10)));
   const [lines, setLines] = useState<InvoiceLine[]>([
@@ -93,6 +93,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
     setEditingId(null);
     setInvNo('');
     setLines([{ desc: 'Ocean Freight', qty: 1, unit: '1000.00', tx: false }]);
+    setTaxable(true);
   };
 
   const handleEditClick = (inv: Invoice) => {
@@ -394,6 +395,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                 <option value="no">Non-Taxable</option>
                 <option value="yes">Taxable (VAT)</option>
               </select>
+              {!taxable && <p className="mt-1 text-[10px] text-amber-500 font-semibold">Non-Taxable: no VAT is charged on this invoice. Check this is right.</p>}
             </div>
 
             {taxable && (

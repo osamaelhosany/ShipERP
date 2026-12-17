@@ -369,6 +369,7 @@ export function recordReceipt(db: ShipERPDatabase, input: ReceiptInput, user: st
 }
 
 export function voidReceipt(db: ShipERPDatabase, id: string, reason: string, user: string): ShipERPDatabase {
+  if (!String(reason || '').trim()) throw new LedgerError('Enter the reason for voiding.');
   const r = (db.receipts || []).find((x) => x.id === id);
   if (!r || r.status !== 'posted') throw new LedgerError('Receipt not found or already void.');
   let next = db;
@@ -460,6 +461,7 @@ export function issueNote(db: ShipERPDatabase, input: NoteInput, user: string): 
 }
 
 export function voidNote(db: ShipERPDatabase, id: string, reason: string, user: string): ShipERPDatabase {
+  if (!String(reason || '').trim()) throw new LedgerError('Enter the reason for voiding.');
   const n = (db.arnotes || []).find((x) => x.id === id);
   if (!n || n.status !== 'posted') throw new LedgerError('Note not found or already void.');
   if (n.kind === 'debit' && allocatedTo(db, n.id) > 0) throw new LedgerError(`${n.no} has receipts allocated; void those first.`);
