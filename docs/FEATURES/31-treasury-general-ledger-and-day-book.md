@@ -33,3 +33,9 @@
 ## Developer Notes
 - The day book reads the ledger; it does not keep its own table. Anything that posts to a cash box appears here.
 - **Domain gaps:** no daily cash count / till closing with variance posting, and no cash-limit alert per box.
+
+## Available balance (December 2026, PR 45)
+
+Payout forms (bank withdrawals and transfers, cash vouchers, bill payments, asset purchases) show the paying account's available balance under the amount (`components/AvailableBalance.tsx`) and warn when the amount is more. A bank account can be set to **Allow overdraft** (`allow_overdraft`), which turns the warning into a note.
+
+The treasury day book fits the screen width without sideways scrolling.

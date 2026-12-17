@@ -27,3 +27,7 @@ Invalid/missing UCR for its scheme; Egyptian export without Nafeza scheme or val
 
 ## Tests
 `npx tsx --test src/utils/ucr.test.ts`
+
+## Document scans (December 2026, PR 45)
+
+Each document on a UCR file can carry an attached scan (PDF or image, up to 2 MB), kept with the record (`docs[].file`) and opened or downloaded from the row.
