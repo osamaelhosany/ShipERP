@@ -500,6 +500,14 @@ export const UsersView: React.FC<AdminViewProps> = ({
   );
 };
 
+/** Audit action key as words: "booking.cancelled" -> "Booking cancelled", "nafeza.release_do_on" -> "Nafeza release do on". */
+const AUDIT_NOUNS: Record<string, string> = { bl: 'B/L', bls: 'B/Ls', acid: 'ACID', ucr: 'UCR', si: 'SI', do: 'D/O', vgm: 'VGM', fx: 'FX', gl: 'GL', ap: 'AP', ar: 'AR', pass: 'password' };
+export function auditActionLabel(action: string): string {
+  const words = String(action || '').replace(/[._]+/g, ' ').trim().split(/\s+/).map((w) => AUDIT_NOUNS[w.toLowerCase()] || w.toLowerCase());
+  const out = words.join(' ');
+  return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
 /* ----------------------------------------------------
    ROLES & PERMISSIONS
    Roles are data: a name plus permission keys per screen (View / Create / Edit / Delete).
@@ -867,7 +875,7 @@ export const AuditView: React.FC<AdminViewProps> = ({ db }) => {
                 </td>
                 <td className="py-2.5 px-3 font-semibold text-[var(--ink)]">{a.user}</td>
                 <td className="py-2.5 px-3">
-                  <span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)] font-mono">{a.action}</span>
+                  <span className="inline-block px-2.5 py-0.5 rounded-full border text-[10px] font-bold border-[var(--ln)] text-[var(--ink)]" title={a.action}>{auditActionLabel(a.action)}</span>
                 </td>
                 <td className="py-2.5 px-3 font-mono text-xs">{a.detail}</td>
               </tr>
