@@ -7,7 +7,7 @@ This directory documents every feature implemented in ShipERP, grouped by depart
 ---
 
 ## Access model in one paragraph
-Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations and Import screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users and Audit log are admin only. Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
+Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations and Import screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users, Roles & permissions and Audit log are admin only; Report a problem is open to everyone. Since PR 44 roles are data: admin can edit a built-in role or create custom roles screen by screen (FEAT-23). Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
 
 ## Feature inventory
 
@@ -81,7 +81,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | Accounting | Treasury | Treasury general ledger (`treasury`) |
 | Accounting | Banks | Banks (`banks`), Bank reconciliation (`bankrec`), Cheques (`cheques`), Deposits & withdrawals (`banktx`), Bank statements (`bankstmt`) |
 | Accounting | Settings & reports | Currencies & FX rates (`rates`), Tax rates (`taxrates`), Tax reports (`taxreports`), Financial reports (`finreports`), Invoice layout (`invlayout`) |
-| Admin | — | HR, KPIs & commissions (`hr`), All categories (`masters`), Appearance (`appearance`), Company profile (`company`), Branches (`branches`), Users (`users`), Audit log (`audit`) |
+| Admin | — | HR, KPIs & commissions (`hr`), All categories (`masters`), Appearance (`appearance`), Company profile (`company`), Branches (`branches`), Users (`users`), Roles & permissions (`roles`), Audit log (`audit`), Report a problem (`problems`) |
 
 Routes `costs` (direct costs) and `refreport` (reference profitability) are still routed in `App.tsx` and reached from inside other screens.
 

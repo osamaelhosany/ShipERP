@@ -26,3 +26,7 @@
 
 ## Developer Notes
 - **Domain gaps:** no link between owned containers in master data (FEAT-21) and the asset register, no revaluation or impairment, and no separate tax depreciation book (Egyptian tax depreciation rates differ from accounting rates).
+
+## Available balance (December 2026, PR 45)
+
+Payout forms (bank withdrawals and transfers, cash vouchers, bill payments, asset purchases) show the paying account's available balance under the amount (`components/AvailableBalance.tsx`) and warn when the amount is more. A bank account can be set to **Allow overdraft** (`allow_overdraft`), which turns the warning into a note.

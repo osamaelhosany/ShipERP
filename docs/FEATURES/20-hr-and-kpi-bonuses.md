@@ -31,3 +31,7 @@
 - The old hard-coded KPI bonus column was removed.
 - **Access:** the commission register is also an Accounting screen, **Employee commissions** (`commissions` view, under Custodies in the sidebar), that renders the same `CommissionsPanel`. Finance sees every commission and the unpaid-by-employee table and can **Pay** approved commissions and **Undo payment**; it cannot add, edit, approve or delete (HR's job), which keeps accrual / approval and payment with different people. `viewer` cannot open it (pay data).
 - **Domain gaps:** no payroll run (salary, social insurance and income tax per Egyptian Law 91/2005 and the Social Insurance Law 148/2019 are not calculated or posted; the HR dashboard shows a payroll total only), no leave balances or attendance.
+
+## Checks (December 2026, PR 45)
+
+Salary and allowances cannot be negative. An employee whose hire date is in the future is marked *Not started yet*.

@@ -40,3 +40,7 @@ flowchart TD
 - **Cancelling with an issued B/L:** refused until the B/L is collected and voided.
 - **Finance approval:** finance opens Amend & cancel fees and approves or rejects pending fees (not its own unless admin), then raises the fee invoice (FEAT-10).
 - **Switch B/L:** warned when the first original set is not issued and surrendered.
+
+## Update (December 2026, PR 45)
+
+Plain **Cancel** needs a reason, is blocked by an issued or released B/L, cancels the booking's open B/Ls and lists the unpaid invoices to credit (marked *Needs credit note*). **Cancel + fee** charges the fee once per booking and only once the booking is cancelled (cancelling it at invoicing if needed).

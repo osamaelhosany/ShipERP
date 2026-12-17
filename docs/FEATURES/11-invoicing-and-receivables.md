@@ -40,3 +40,9 @@
 
 - **Excel export** (`src/utils/xlsxExport.ts`): each invoice row downloads that invoice as .xlsx, and *Export* downloads the filtered list as two sheets, invoices and charge lines.
 - Invoices print with the active invoice design when one is set (FEAT-17).
+
+## VAT codes and cancelled bookings (December 2026, PR 45)
+
+- New invoices default to **Taxable**; a Non-Taxable invoice shows a warning.
+- A line without VAT carries a VAT code: **0% zero-rated** (default: exports, international transport) or **Exempt** (`no_vat`). The VAT report shows those sales (FEAT-28).
+- An unpaid invoice of a cancelled booking is marked **Needs credit note**.

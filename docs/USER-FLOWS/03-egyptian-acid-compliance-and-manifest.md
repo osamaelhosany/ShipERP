@@ -42,3 +42,7 @@ flowchart TD
 ## 6. Error & Recovery Scenarios
 - **Invalid ACID / tax ID / exporter ID:** format error with the rule from `src/utils/nafeza.ts`.
 - **Manifest overdue:** alert remains until a filing is recorded; penalties apply outside the system.
+
+## Update (December 2026, PR 45)
+
+Readiness ticks are saved with who ticked them. A D/O carries free days and a validity date, can be printed, and needs the Issue D/O permission.

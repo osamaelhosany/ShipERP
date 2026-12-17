@@ -43,3 +43,9 @@ Legacy rows (`type` = booking / bl / manifest / cancel) are read through `normal
 ## Access note (December 2026)
 - Amend & cancel fees is an Operations screen that finance can also open (`FINANCE_SHARED_OPS_VIEWS` in `src/utils/roles.ts`), so finance can approve or reject discounted, waived or above-limit fees and raise the fee invoice. Operations records; finance approves (not its own fee unless admin): a four-eyes control on fee revenue. For finance users the screen appears under the Operations heading in the sidebar.
 - The Finance dashboard shows *Unbilled amend fees* and links to this screen only for roles that can open it.
+
+## Cancellation fee rules (December 2026, PR 45)
+
+- A booking cancellation fee needs a reason of a few words and an amount above zero (or a waiver).
+- It is charged **once per booking**: a second one is flagged *Duplicate* in the register and refused at invoicing.
+- It is charged **only on a cancelled booking**: if the booking is still active, ops or admin cancel it at invoicing (reason required, its open B/Ls cancelled with it); other roles are told to have it cancelled first.

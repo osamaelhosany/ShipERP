@@ -30,3 +30,7 @@
 - Income tax is an estimate and is not posted; the balance sheet uses profit before tax. Post the provision with a manual journal at year end.
 - Direct costs (FEAT-13) do not post journals, so they are not in the statements; enter them as vendor bills (FEAT-27) to include them.
 - **Domain gaps:** no Egyptian VAT return form layout (Form 10) or ETA e-invoice reconciliation, no VAT settlement journal that clears `2210` / `1510` to VAT payable, no cash-flow statement, no comparative period columns.
+
+## Zero-rated and exempt sales (December 2026, PR 45)
+
+The VAT return shows zero-rated and exempt sales for the period in EGP (`noVatSales` in `utils/statements.ts`), from invoice lines without VAT, split by their VAT code (FEAT-11).

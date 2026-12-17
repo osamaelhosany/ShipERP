@@ -33,3 +33,7 @@
 ## Developer Notes
 - Some validation messages still use `window.alert`.
 - **Domain gaps:** no withholding tax deducted on vendor payments (Egyptian WHT on services), no purchase orders / three-way match, and no recurring vendor accruals (e.g. monthly slot or terminal charges) for month-end.
+
+## Available balance (December 2026, PR 45)
+
+Payout forms (bank withdrawals and transfers, cash vouchers, bill payments, asset purchases) show the paying account's available balance under the amount (`components/AvailableBalance.tsx`) and warn when the amount is more. A bank account can be set to **Allow overdraft** (`allow_overdraft`), which turns the warning into a note.

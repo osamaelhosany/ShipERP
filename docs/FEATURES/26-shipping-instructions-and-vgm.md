@@ -49,3 +49,7 @@
 - **Client-Side OOXML Engine:** Because `.docx` generation and parsing run 100% client-side with `jszip` + `DOMParser`, no server LibreOffice or conversion service is required; however, uploaded `.docx` files must store data in standard `<w:t>` elements inside a 2-column table or `Field: Value` paragraphs (`word/document.xml`).
 - **Tare Defaults:** the Containers & VGM window uses `20GP: 2200 KG`, `40GP: 3700 KG`, and `40HC: 3900 KG` as initial tare weights when creating a new VGM submission.
 - **Domain gaps:** no electronic VGM submission to the terminal or carrier (EDI VERMAS), no SI submission by EDI (IFTMIN) or portal, and no automatic check that the SI arrived before the SI cut-off beyond the dashboard alert.
+
+## Container search (December 2026, PR 45)
+
+The container no. field on an SI searches the container register (All categories › Containers) and fills the container type when it is empty.
