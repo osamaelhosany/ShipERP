@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar → **Accounting** → *Banks*: **Banks** (`banks`), **Bank reconciliation** (`bankrec`), **Cheques** (`cheques`), **Deposits & withdrawals** (`banktx`), **Bank statements** (`bankstmt`). All five open `BankingView` on the matching tab.
+- **Accessibility:** Sidebar → **Accounting**: **Bank transactions** (`banktx`, tabs *Debit / credit transactions*, *Cheques* `cheques`, *Bank accounts* `banks`), **Bank statements** (`bankstmt`), **Bank reconciliation** (`bankrec`). Statements and reconciliation open on their own, without the old five-tab bar. The `banks` and `cheques` keys still route to Bank transactions on that tab and keep their own permissions.
 - **Banks:** add / edit bank accounts (bank, branch, IBAN with Egyptian 29-character length check, SWIFT, currency, opening balance). Each is a *Banks* account in the chart of accounts. The list shows book balance and last reconciliation.
 - **Bank reconciliation:** pick the account and statement date, tick cleared items (ledger postings and legacy movements), enter the statement balance and see the difference. Bank charges or interest found on the statement can be posted from here. **Lock** when the difference is zero; **Undo** the last reconciliation.
 - **Cheques** (one register):
@@ -18,7 +18,7 @@
   - **Cheque books** per bank account give issued cheques their next serial; spoiled leaves and cancelled cheques stay in the register.
   - Optional allocation to the oldest open invoices or bills. Cheques due soon are highlighted.
   - Printable **cheque voucher** with the amount in words (`ChequeVoucherDoc`).
-- **Deposits & withdrawals:** deposit, withdrawal, transfer between accounts (with FX when currencies differ), bank charges, interest.
+- **Debit / credit transactions:** post a deposit, withdrawal, transfer between accounts (with FX when currencies differ), bank charges or interest. Below the form, a register of bank movements for one bank or all, by period, with **Debit (in)** and **Credit (out)** columns, the other account, status and per-currency totals; *Include receipts, bill payments and cheques* widens it to every movement on the banks.
 - **Bank statements:** printable statement with running balance and reconciled marks.
 
 ## Technical Implementation

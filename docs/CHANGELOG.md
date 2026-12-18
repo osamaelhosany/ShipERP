@@ -1,5 +1,16 @@
 # Documentation Changelog
 
+## 2026-12-18 — Accounting restructure
+
+Accounting split into three sidebar departments, in Osama's order:
+- **Accounting:** Chart of accounts (new *Account ledger (debit / credit)* tab, moved from Treasury), Treasury (debit / credit) (day book + cash & bank summary), Bank transactions (new debit / credit register by bank and period; Cheques and Bank accounts as tabs), Bank statements, Bank reconciliation. A *More* group keeps financial and tax reports, custodies, commissions, FX and tax rates, invoice layout.
+- **Customers & agents:** Clients & agents, Invoices, Receipts / debit & credit notes, Reports.
+- **Vendors:** Vendors, Bills & pay bills, Reports.
+
+Removed as weak or duplicated: Client statements and Agent statements (`StatementsView`, invoice-only; Reports › Statement of account replaces them), the Treasury *Cash receipt & payment vouchers* tab (the day book posts the same movements), the unreachable `CostsView` screen (Bills keeps its Direct costs tab), the dead `InvLayoutView`, and the five-tab bar repeated on every bank screen. Saved roles with `stmt` / `agstmt` / `costs` keys are read as `arreports` / `bills` (`upgradeRetiredPermissions`).
+
+Docs: FEAT README (catalogue and sidebar map), FEAT-12, 13, 14, 31, 32, project structure. Tests: new `rolesRetired.test.ts`.
+
 ## 2026-12-17 — Docs for PRs 43, 44 and 45
 
 These PRs changed code only. Documented now:

@@ -136,11 +136,11 @@ export const ImportView: React.FC<Props> = ({ tab, db, user, onSaveDb, onNotify,
     if (readOnly) return;
     const linked = [invOf(f.invoice_id), invOf(f.dnd_invoice_id)].filter(Boolean) as Invoice[];
     if (f.deposit_journal_id || f.refund_journal_id) {
-      say(`${f.no} cannot be deleted: its container deposit is posted to the ledger (journal ${jno(f.deposit_journal_id)}). Reverse the journal in Accounting › Journals first.`);
+      say(`${f.no} cannot be deleted: its container deposit is posted to the ledger (journal ${jno(f.deposit_journal_id)}). Reverse the journal in Chart of accounts › Journal entries first.`);
       return;
     }
     if (linked.length) {
-      say(`${f.no} cannot be deleted: invoice ${linked.map((i) => i.no).join(', ')} is posted to the ledger. Delete or credit the invoice in Accounting › Invoices first.`);
+      say(`${f.no} cannot be deleted: invoice ${linked.map((i) => i.no).join(', ')} is posted to the ledger. Delete or credit the invoice in Customers & agents › Invoices first.`);
       return;
     }
     if (f.do_no && armed !== 'del' + f.id) {

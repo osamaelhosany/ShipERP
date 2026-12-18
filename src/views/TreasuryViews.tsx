@@ -3,11 +3,11 @@ import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { AccountItem } from '../types/erp';
 import { toMinor } from '../utils/calculations';
-import { ACCOUNT_TYPES, LedgerError, accountBalance, descendantIds, fmtMoney, fxRate, isDebitNormal, isMoneyAccount, normalizeAccountType, postEntry, postings } from '../utils/ledger';
+import { ACCOUNT_TYPES, LedgerError, accountBalance, fmtMoney, fxRate, isMoneyAccount, normalizeAccountType } from '../utils/ledger';
 import { custodyByEmployee, custodyOpen, isCustodyDue, issueCustody, settleCustodyFull, voidCustody, voidSettlement } from '../utils/custody';
-import { LedgerPanelProps, SOURCE_LABELS, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls, thCls } from './LedgerPanels';
+import { LedgerPanelProps, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls, thCls } from './LedgerPanels';
 import { TabBar } from './ReceivablesView';
-import { Plus, Printer, X, Ban, AlertTriangle } from 'lucide-react';
+import { Plus, X, Ban, AlertTriangle } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate, fmtDateOr } from '../utils/dates';
 import { TreasuryDayBook } from './TreasuryDayBook';
@@ -259,105 +259,36 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
   );
 };
 
-/* ===================================================================== Treasury general ledger */
+/* ===================================================================== Treasury */
 
+/**
+ * Treasury: the daily debit / credit register of the cash boxes (day book, one per currency) and the
+ * period summary of every cash box and bank. Sundry cash movements are typed straight into the day book;
+ * a single account's ledger lives under Chart of accounts › Account ledger.
+ */
 export const TreasuryView: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
-  const canWrite = canWriteFinance(user);
   const all = db.acct || [];
   const money = all.filter((a) => isMoneyAccount(a) && !a.is_group);
-  const [tab, setTab] = useState<'daybook' | 'summary' | 'ledger' | 'voucher'>('daybook');
-  const [acctId, setAcctId] = useState(money[0]?.id || all[0]?.id || '');
+  const [tab, setTab] = useState<'daybook' | 'summary'>('daybook');
   const [from, setFrom] = useState(`${today().slice(0, 8)}01`);
   const [to, setTo] = useState(today());
-  const [v, setV] = useState({ kind: 'payment' as 'payment' | 'receipt', date: today(), acct: money[0]?.id || '', counter: '', amount: '', memo: '', ref_id: '' });
-  const [error, setError] = useState('');
   const branch = selectedBranch;
-
-  const acc = all.find((a) => a.id === acctId);
-  const ids = acc ? [acc.id, ...descendantIds(db, acc.id)] : [];
-  const sign = acc && isDebitNormal(acc.type) ? 1 : -1;
-  // Opening = account opening + postings before `from`.
-  const before = acc ? accountBalance(db, acc, { to: from ? prevDay(from) : undefined, branch }) : null;
-  const opening = from ? before?.closingFc || 0 : before?.openingFc || 0;
-  const rows = acc ? postings(db, { acct: ids, from: from || undefined, to: to || undefined, branch }) : [];
-  let bal = opening;
-  const lines = rows.map((p) => {
-    const fc = p.currency === acc!.currency ? p.fc : Math.round(p.base / (fxRate(db, acc!.currency, p.date) || 1));
-    bal += sign * fc;
-    return { p, fc, bal };
-  });
-  const totDr = lines.reduce((s, l) => s + (l.fc > 0 ? l.fc : 0), 0);
-  const totCr = lines.reduce((s, l) => s + (l.fc < 0 ? -l.fc : 0), 0);
-
-  const ledgerNode = acc && (
-    <div className="p-8 text-[12px] text-black bg-white">
-      <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
-        <div><div className="text-xl font-extrabold">{db.brand?.name || 'ShipERP'}</div><div className="text-[10px]">General ledger</div></div>
-        <div className="text-right"><div className="text-lg font-bold">{acc.code} {acc.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div></div>
-      </div>
-      <table className="w-full border-collapse">
-        <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Voucher</th><th>Source</th><th>Description</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
-        <tbody>
-          <tr><td colSpan={6} className="py-1 italic">Opening balance</td><td className="text-right font-mono">{fmtMoney(opening)}</td></tr>
-          {lines.map(({ p, fc, bal: b }) => (
-            <tr key={p.id} className="border-b border-gray-200"><td className="py-1">{fmtDate(p.date)}</td><td className="font-mono">{p.no}</td><td>{SOURCE_LABELS[p.source] || p.source}</td><td>{[p.party_name, p.memo].filter(Boolean).join(' · ')}</td><td className="text-right font-mono">{fc > 0 ? fmtMoney(fc) : ''}</td><td className="text-right font-mono">{fc < 0 ? fmtMoney(-fc) : ''}</td><td className="text-right font-mono">{fmtMoney(b)}</td></tr>
-          ))}
-        </tbody>
-        <tfoot><tr className="border-t-2 border-black font-bold"><td colSpan={4} className="py-1">Totals / closing balance</td><td className="text-right font-mono">{fmtMoney(totDr)}</td><td className="text-right font-mono">{fmtMoney(totCr)}</td><td className="text-right font-mono">{fmtMoney(bal)}</td></tr></tfoot>
-      </table>
-    </div>
-  );
-
-  const postVoucher = (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    try {
-      const t = money.find((a) => a.id === v.acct);
-      if (!t) throw new LedgerError('Choose the cash box or bank.');
-      if (!v.counter) throw new LedgerError('Choose the other account.');
-      if (!v.memo.trim()) throw new LedgerError('Enter a description.');
-      const rate = fxRate(db, t.currency, v.date);
-      const isPay = v.kind === 'payment';
-      const { db: next, entry } = postEntry(
-        db,
-        {
-          date: v.date,
-          memo: `${isPay ? 'Payment voucher' : 'Receipt voucher'}: ${v.memo.trim()}`,
-          source: 'treasury',
-          ref_id: v.ref_id || undefined,
-          branch_id: selectedBranch === 'all' ? undefined : selectedBranch,
-          lines: [
-            { acct: t.id, amount: v.amount, rate, side: isPay ? 'credit' : 'debit', memo: v.memo.trim() },
-            { acct: v.counter, amount: v.amount, currency: t.currency, rate, side: isPay ? 'debit' : 'credit', memo: v.memo.trim() },
-          ],
-        },
-        user.email
-      );
-      onSaveDb(next);
-      onNotify?.(`${entry.no} posted.`);
-      setV({ ...v, amount: '', memo: '' });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    }
-  };
 
   return (
     <div className="space-y-5">
-      <TabBar active={tab} onChange={(k) => setTab(k as typeof tab)} tabs={[{ key: 'daybook', label: 'Treasury day book' }, { key: 'summary', label: 'Treasury summary' }, { key: 'ledger', label: 'General ledger (debit / credit)' }, { key: 'voucher', label: 'Cash receipt & payment vouchers' }]} />
+      <TabBar active={tab} onChange={(k) => setTab(k as typeof tab)} tabs={[{ key: 'daybook', label: 'Daily transactions (debit / credit)' }, { key: 'summary', label: 'Cash & bank summary' }]} />
       {tab === 'daybook' && <TreasuryDayBook db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} onPrint={onPrint} />}
-      {tab !== 'voucher' && tab !== 'daybook' && (
+      {tab === 'summary' && (
         <div className="flex flex-wrap items-end gap-3">
-          {tab === 'ledger' && <label className={`${labelCls} min-w-[280px]`}>Account<select value={acctId} onChange={(e) => setAcctId(e.target.value)} className={inputCls}><AccountOptions accounts={all} /></select></label>}
           <label className={labelCls}>From<DateInput value={from} onChange={(e) => setFrom(e.target.value)} className={inputCls} /></label>
           <label className={labelCls}>To<DateInput value={to} onChange={(e) => setTo(e.target.value)} className={inputCls} /></label>
-          {tab === 'ledger' && ledgerNode && onPrint && <button onClick={() => onPrint(ledgerNode)} className={`${btnPrimary} mb-0.5`}><Printer className="w-3.5 h-3.5 inline" /> Print</button>}
         </div>
       )}
 
       {tab === 'summary' && (
         <div className={cardCls}>
           <table className="w-full text-left text-xs border-collapse">
-            <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Account</th><th className={thCls}>Kind</th><th className={`${thCls} text-right`}>Opening</th><th className={`${thCls} text-right`}>Debit (in)</th><th className={`${thCls} text-right`}>Credit (out)</th><th className={`${thCls} text-right`}>Closing</th><th className={`${thCls} text-right`}>Closing EGP</th><th /></tr></thead>
+            <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Account</th><th className={thCls}>Kind</th><th className={`${thCls} text-right`}>Opening</th><th className={`${thCls} text-right`}>Debit (in)</th><th className={`${thCls} text-right`}>Credit (out)</th><th className={`${thCls} text-right`}>Closing</th><th className={`${thCls} text-right`}>Closing EGP</th></tr></thead>
             <tbody className="divide-y divide-[var(--ln)]">
               {money.map((a) => {
                 const pre = accountBalance(db, a, { to: from ? prevDay(from) : undefined, branch });
@@ -374,41 +305,19 @@ export const TreasuryView: React.FC<LedgerPanelProps & { onPrint?: (node: React.
                     <td className="py-2.5 px-3 text-right font-mono text-red-400">{fmtMoney(per.creditFc)}</td>
                     <td className={`py-2.5 px-3 text-right font-mono font-bold ${close < 0 ? 'text-red-500' : ''}`}>{fmtMoney(close)}</td>
                     <td className="py-2.5 px-3 text-right font-mono text-[var(--mut)]">{fmtMoney(Math.round(close * rate))}</td>
-                    <td className="py-2.5 px-3 text-right"><button className={btnGhost} onClick={() => { setAcctId(a.id); setTab('ledger'); }}>Ledger</button></td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-          <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">A negative cash box balance means more was paid out than recorded in; check for missing receipts. Closing EGP uses the rate on the "to" date.</p>
+          <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">A negative cash box balance means more was paid out than recorded in; check for missing receipts. Closing EGP uses the rate on the "to" date. One account's debit / credit detail: Chart of accounts › Account ledger.</p>
         </div>
-      )}
-
-      {tab === 'ledger' && <div className={cardCls}>{ledgerNode ? <div className="border border-[var(--ln)] rounded-xl overflow-hidden">{ledgerNode}</div> : <p className="text-xs italic text-[var(--mut)] m-0">Choose an account.</p>}</div>}
-
-      {tab === 'voucher' && canWrite && (
-        <form onSubmit={postVoucher} className={`${cardCls} space-y-3`}>
-          <h3 className="text-base font-bold text-[var(--ink)] m-0">Cash receipt / payment voucher</h3>
-          <p className="text-[11px] text-[var(--mut)] m-0">For treasury movements that are not a client receipt, a bill payment or a custody: petty expenses, owner deposits, loan receipts, sundry income. Payment: Dr the other account / Cr the cash box or bank. Receipt: the reverse.</p>
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <label className={labelCls}>Voucher<select value={v.kind} onChange={(e) => setV({ ...v, kind: e.target.value as 'payment' | 'receipt' })} className={inputCls}><option value="payment">Payment (money out)</option><option value="receipt">Receipt (money in)</option></select></label>
-            <label className={labelCls}>Cash box / bank<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={v.acct} onChange={(qv) => setV({ ...v, acct: qv })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
-            <label className={labelCls}>{v.kind === 'payment' ? 'Charged to (debit)' : 'Received for (credit)'}<select value={v.counter} onChange={(e) => setV({ ...v, counter: e.target.value })} className={inputCls}><option value="">Select account…</option><AccountOptions accounts={all.filter((a) => !a.is_group && a.id !== v.acct && !a.sys)} /></select></label>
-            <label className={labelCls}>Date<DateInput value={v.date} onChange={(e) => setV({ ...v, date: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Amount ({money.find((a) => a.id === v.acct)?.currency})<input type="number" step="0.01" value={v.amount} onChange={(e) => setV({ ...v, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
-            <label className={`${labelCls} sm:col-span-2`}>Description *<input value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} className={inputCls} /></label>
-            <label className={labelCls}>Reference<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={v.ref_id} onChange={(qv) => setV({ ...v, ref_id: qv })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</QuickSelect></label>
-          </div>
-          <p className="text-[10px] text-[var(--mut)] m-0">Control accounts (receivables, payables, custodies, VAT) are not offered here: use receipts, bill payments and custodies so the client, vendor or employee balance stays right.</p>
-          <div className="flex justify-end"><button type="submit" className={btnPrimary}>Post voucher</button></div>
-          {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
-        </form>
       )}
     </div>
   );
 };
 
-function prevDay(d: string): string {
+export function prevDay(d: string): string {
   const t = new Date(`${d}T00:00:00Z`);
   t.setUTCDate(t.getUTCDate() - 1);
   return t.toISOString().slice(0, 10);

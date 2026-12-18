@@ -5,8 +5,9 @@ import { fmtDate } from '../utils/dates';
 import { ChartOfAccountsPanel, JournalPanel, TrialBalancePanel } from './LedgerPanels';
 import { FixedAssetsPanel } from './FixedAssetsPanel';
 import { PeriodClosePanel } from './PeriodClosePanel';
+import { AccountLedgerPanel } from './AccountLedgerPanel';
 import { lockedThrough } from '../utils/ledger';
-import { BookOpen, Layers, Scale, Truck, Lock } from 'lucide-react';
+import { BookOpen, Layers, Scale, Truck, Lock, ListOrdered } from 'lucide-react';
 
 interface AccountingViewProps {
   db: ShipERPDatabase;
@@ -14,6 +15,7 @@ interface AccountingViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
+  onPrint?: (node: React.ReactNode) => void;
 }
 
 /** Kept for older imports: account type list and helpers now live in utils/ledger.ts. */
@@ -21,19 +23,20 @@ export const ACCOUNT_TYPE_OPTIONS = ACCOUNT_TYPES;
 export { normalizeAccountType };
 export const getAccountTypeMeta = accountTypeMeta;
 
-type Tab = 'coa' | 'assets' | 'journal' | 'trial' | 'close';
+type Tab = 'coa' | 'ledger' | 'journal' | 'trial' | 'close' | 'assets';
 
-export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
+export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
   const [activeTab, setActiveTab] = useState<Tab>('coa');
 
   const accounts = db.acct || [];
 
   const tabs: Array<{ key: Tab; label: string; icon: React.ReactNode }> = [
     { key: 'coa', label: `Chart of accounts (${accounts.length})`, icon: <Layers className="w-4 h-4" /> },
-    { key: 'assets', label: `Fixed assets & depreciation (${(db.assets || []).filter((a) => a.status === 'active').length})`, icon: <Truck className="w-4 h-4" /> },
+    { key: 'ledger', label: 'Account ledger (debit / credit)', icon: <ListOrdered className="w-4 h-4" /> },
     { key: 'journal', label: `Journal entries (${(db.journals || []).length})`, icon: <BookOpen className="w-4 h-4" /> },
     { key: 'trial', label: 'Trial balance', icon: <Scale className="w-4 h-4" /> },
     { key: 'close', label: lockedThrough(db) ? `Period close (closed to ${fmtDate(lockedThrough(db))})` : 'Period close', icon: <Lock className="w-4 h-4" /> },
+    { key: 'assets', label: `Fixed assets & depreciation (${(db.assets || []).filter((a) => a.status === 'active').length})`, icon: <Truck className="w-4 h-4" /> },
   ];
   const panelProps = { db, user, selectedBranch, onSaveDb, onNotify };
 
@@ -56,6 +59,7 @@ export const AccountingView: React.FC<AccountingViewProps> = ({ db, user, select
       </div>
 
       {activeTab === 'coa' && <ChartOfAccountsPanel {...panelProps} />}
+      {activeTab === 'ledger' && <AccountLedgerPanel {...panelProps} onPrint={onPrint} />}
       {activeTab === 'assets' && <FixedAssetsPanel {...panelProps} />}
       {activeTab === 'journal' && <JournalPanel {...panelProps} />}
       {activeTab === 'trial' && <TrialBalancePanel {...panelProps} />}

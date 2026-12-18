@@ -248,7 +248,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
   const handlePayInvoice = (inv: Invoice) => {
     if (inv.legacy_gl) {
-      alert('This invoice was created before the general ledger. Post earlier invoices first (Accounting › Client & agent reports).');
+      alert('This invoice was created before the general ledger. Post earlier invoices first (Customers & agents › Reports).');
       return;
     }
     setPayInv(inv);

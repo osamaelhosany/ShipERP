@@ -220,7 +220,7 @@ export const ReceiptForm: React.FC<LedgerPanelProps & { initialParty?: string; i
         <button type="submit" className={`${btnPrimary} py-2.5`}>Post receipt</button>
       </div>
       <p className="text-[10px] text-[var(--mut)] m-0">
-        Allocations clear each document at its booked rate; any difference to today's rate is posted to FX gains / losses. Money not allocated stays on the account as an advance. Post-dated cheques go through Banks › Cheques.
+        Allocations clear each document at its booked rate; any difference to today's rate is posted to FX gains / losses. Money not allocated stays on the account as an advance. Post-dated cheques go through Bank transactions › Cheques.
       </p>
       {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
     </form>

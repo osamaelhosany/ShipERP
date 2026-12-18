@@ -1,5 +1,7 @@
 # FEAT-12: Client & Agent Statements of Account
 
+> **Removed (accounting restructure, Dec 2026).** These screens listed invoices only, so receipts, debit and credit notes never reached the statement. Use **Customers & agents › Reports › Statement of account** (FEAT-29), which reads the ledger. Saved roles holding `stmt.view` / `agstmt.view` are read as `arreports.view`. The text below describes the removed screens.
+
 ## Feature Information
 - **Feature Name:** Client & Agent Statements of Account
 - **Feature ID:** `FEAT-12`
