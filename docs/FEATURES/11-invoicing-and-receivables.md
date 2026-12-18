@@ -16,7 +16,7 @@
   - Lines: pick a **service item** (only items used on invoices; “+ Add new service item”), description, quantity, unit price, VAT flag per line.
   - VAT: taxable toggle and rate, defaulting to the VAT rate in force on the invoice date (FEAT-34).
   - **Printed title:** *Invoice* (tax invoice) or *Statement*.
-- **List:** search, status, **Receive payment** (opens the receipt form, FEAT-29, pre-filled with this invoice), **Print** (A4 `InvoiceDoc`), **Edit**, two-click **Delete**.
+- **List:** search, status, **Receive payment** (opens the receipt form, FEAT-29, pre-filled with this invoice), **Print** (A4 `InvoiceDoc`), a receipt icon that prints the latest receipt voucher of the invoice (FEAT-29), **Edit**, two-click **Delete**.
 - **Rules:**
   - Customer required; at least one line with a description and a positive price.
   - An invoice with receipts or credit notes cannot be deleted or reduced below what is already settled; issue a credit note instead.

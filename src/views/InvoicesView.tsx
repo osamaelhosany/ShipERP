@@ -17,6 +17,7 @@ import {
   getRateOfForDate,
 } from '../utils/calculations';
 import { ReceiptForm } from './ReceivablesView';
+import { receiptPrint } from '../components/documents/PrintLayoutDocs';
 import { allocatedTo, creditedTo, invoiceOpen, invoiceParty } from '../utils/receivables';
 import { fmtMoney } from '../utils/ledger';
 import { Printer, Edit3, Trash2, CheckCircle2, Plus, X, Receipt, FileSpreadsheet } from 'lucide-react';
@@ -31,6 +32,8 @@ interface InvoicesViewProps {
   selectedBranch: string;
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onPrintInvoice: (inv: Invoice) => void;
+  /** Prints a receipt voucher (or another single document). */
+  onPrintDoc?: (node: React.ReactNode) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -40,9 +43,15 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
   selectedBranch,
   onSaveDb,
   onPrintInvoice,
+  onPrintDoc,
   onNotify,
 }) => {
   const [payInv, setPayInv] = useState<Invoice | null>(null);
+  const [postedReceipt, setPostedReceipt] = useState<string | null>(null);
+  const postedReceiptRec = postedReceipt ? (db.receipts || []).find((r) => r.id === postedReceipt) : undefined;
+  /** Latest posted receipt that settled this invoice. */
+  const lastReceipt = (invId: string) =>
+    [...(db.receipts || [])].reverse().find((r) => r.status === 'posted' && r.allocations.some((a) => a.doc_id === invId));
   const allowedBranches =
     user.role === 'admin'
       ? db.branches.filter((b) => b.active)
@@ -281,6 +290,17 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {postedReceiptRec && (
+        <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs">
+          <span className="font-semibold text-[var(--ink)]">Receipt {postedReceiptRec.no} posted.</span>
+          {onPrintDoc && (
+            <button onClick={() => onPrintDoc(receiptPrint(db, postedReceiptRec))} className="px-3 py-1.5 rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer">
+              <Printer className="w-3.5 h-3.5 inline -mt-0.5" /> Print receipt voucher
+            </button>
+          )}
+          <button onClick={() => setPostedReceipt(null)} className="ml-auto p-1 text-[var(--mut)] cursor-pointer" aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
       {/* Creation / Edit Form */}
       {canWrite && (
         <form
@@ -653,6 +673,17 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
                         <FileSpreadsheet className="w-3.5 h-3.5" />
                         <span>Excel</span>
                       </button>
+                      {onPrintDoc && lastReceipt(inv.id) && (
+                        <button
+                          onClick={() => onPrintDoc(receiptPrint(db, lastReceipt(inv.id)!))}
+                          title={`Print receipt voucher ${lastReceipt(inv.id)!.no}`}
+                          aria-label={`Print receipt voucher ${lastReceipt(inv.id)!.no}`}
+                          className="flex items-center gap-1 px-2 py-1 rounded-lg border border-[var(--ln)] hover:bg-[var(--ln)]/30 text-xs font-semibold text-[var(--ink)]"
+                        >
+                          <Receipt className="w-3.5 h-3.5" />
+                          <span className="sr-only">Receipt</span>
+                        </button>
+                      )}
 
                       {canWrite && inv.status === 'unpaid' && (
                         <button
@@ -712,6 +743,7 @@ export const InvoicesView: React.FC<InvoicesViewProps> = ({
               onNotify={onNotify}
               initialParty={`${invoiceParty(db, payInv).kind}|${invoiceParty(db, payInv).id}`}
               initialDocId={payInv.id}
+              onPosted={setPostedReceipt}
               onDone={() => setPayInv(null)}
             />
           </div>

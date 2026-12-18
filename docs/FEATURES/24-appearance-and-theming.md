@@ -37,8 +37,8 @@
 - **Adding Theme Tokens:** Define additional CSS variables inside `:root, :root[data-theme="ocean"]` and `:root[data-theme="harbor"]` in `src/index.css`.
 
 ## Document print layouts
-- **Admin › Appearance → Document Print Layouts:** choose layout **A**, **B** or **C** for the booking confirmation, the bill of lading and the cargo manifest, per company (`db.print_layouts`). All layouts are A4 and English only.
-- Source: `src/components/documents/printLayouts.ts` (`LAYOUT_OPTIONS`, HTML builders), `printLayouts.css`, `PrintLayoutDocs.tsx`, `src/utils/printData.ts` (`resolveLayouts`, print data mapping, tested in `printData.test.ts`).
+- **Admin › Appearance → Document Print Layouts:** choose layout **A**, **B** or **C** for the booking confirmation, the bill of lading, the cargo manifest, the receipt voucher and the payment voucher, per company (`db.print_layouts`). Vouchers: A classic voucher, B modern, C two copies per page (original and accounts copy) with a cut line. All layouts are A4 and English only.
+- Source: `src/components/documents/printLayouts.ts` (`LAYOUT_OPTIONS`, HTML builders), `voucherLayouts.ts` (`VOUCHER_LAYOUT_OPTIONS`; data from `src/utils/vouchers.ts`, tested in `vouchers.test.ts`), `printLayouts.css`, `PrintLayoutDocs.tsx`, `src/utils/printData.ts` (`resolveLayouts`, print data mapping, tested in `printData.test.ts`).
 
 ## Dates
 - Every date is shown and typed as **dd/mm/yyyy** without time, whatever the browser locale (`src/utils/dates.ts`: `fmtDate`, `fmtDateOr`, `parseDmy`, `toIsoDate`, `isoDay`; `src/components/DateInput.tsx`). Storage stays ISO `YYYY-MM-DD`.
@@ -47,4 +47,4 @@
 
 - **Invoice designs:** pick which of the five presets or saved invoice designs prints invoices, or none (standard print); open the invoice designer (FEAT-17).
 - **Import department documents:** live A4 previews of the four import designs (Classic, Modern, Minimal, Compact) for any import document; the choice applies to the whole company and is the same setting as Import › Print documents (`db.print_layouts.import`, FEAT-35).
-- **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest, import documents) print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.
+- **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document, grouped Operations (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest, VGM declaration, import documents) and Finance (receipt voucher, payment voucher, debit / credit notes, cheque vouchers, vendor bill, statements of account, reports and ledgers), print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.

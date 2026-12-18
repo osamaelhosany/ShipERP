@@ -22,6 +22,8 @@ import {
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 interface EntityViewProps {
   db: ShipERPDatabase;
@@ -265,7 +267,7 @@ export const ClientsView: React.FC<EntityViewProps> = ({
       startDate={fromDate}
       endDate={toDate}
       invoices={stmtInvoices}
-      brand={db.brand}
+      brand={docBrand(db, 'statement')}
       agentCommissionPct={
         activeAgentObj?.commission ? parseFloat(String(activeAgentObj.commission)) : undefined
       }
@@ -1457,9 +1459,7 @@ export const VendorsView: React.FC<EntityViewProps> = ({
                 onClick={() =>
                   onPrintStatement(
                     <div className="bl max-w-[900px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
-                      <h2 className="text-lg font-black uppercase m-0 mb-1">
-                        {db.brand?.name || 'ShipERP'} — VENDORS PAYABLES & SPEND REPORT
-                      </h2>
+                      <Letterhead brand={docBrand(db, 'report')} title="Vendors payables & spend report" />
                       <p className="text-[11px] text-gray-600 mb-4">
                         Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Consolidated in EGP
                       </p>

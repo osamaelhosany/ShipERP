@@ -9,6 +9,7 @@ import { docBrand } from '../components/documents/docHeaders';
 import { DesignThumb } from '../components/documents/InvoiceDesignDoc';
 import { PRESETS, resolveDesignStore, sampleCtx } from '../components/documents/invoiceDesign';
 import { LAYOUT_OPTIONS } from '../components/documents/printLayouts';
+import { VOUCHER_LAYOUT_OPTIONS } from '../components/documents/voucherLayouts';
 import { resolveLayouts, type LayoutKey, type PrintLayouts } from '../utils/printData';
 import { 
   Building2, GitBranch, ShieldCheck, History, Palette, 
@@ -568,10 +569,13 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
     { key: 'booking', title: 'Booking confirmation', hint: 'Printed from Bookings > Print confirmation.' },
     { key: 'bl', title: 'Bill of lading / sea waybill', hint: 'Used for drafts, originals and copies. Containers and seals come from the booking container list.' },
     { key: 'manifest', title: 'Cargo manifest', hint: 'Landscape A4. The dangerous goods manifest keeps its own IMDG format.' },
+    { key: 'receipt', title: 'Receipt voucher', hint: 'Money received from clients and agents. Printed from Receipts and from an invoice after Receive payment.' },
+    { key: 'payment', title: 'Payment voucher', hint: 'Money paid to vendors. Printed from Vendor bills > Bill payments after Pay bills.' },
   ];
+  const layoutOptions = { ...LAYOUT_OPTIONS, receipt: VOUCHER_LAYOUT_OPTIONS, payment: VOUCHER_LAYOUT_OPTIONS };
   const handleSelectLayout = (doc: keyof PrintLayouts, key: LayoutKey) => {
     onSaveDb({ ...db, print_layouts: { ...layouts, [doc]: key } });
-    const name = LAYOUT_OPTIONS[doc].find((o) => o.key === key)?.name || key;
+    const name = layoutOptions[doc].find((o) => o.key === key)?.name || key;
     if (onNotify) onNotify(`${docGroups.find((g) => g.key === doc)?.title} will print with layout ${key}: ${name}`);
   };
 
@@ -671,7 +675,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
             <Printer className="w-5 h-5 text-[var(--ac)]" /> Document Print Layouts
           </h3>
           <p className="text-xs text-[var(--mut)] mt-1 mb-0">
-            Choose how each document prints for the whole company. All layouts are A4 and use the logo and details from Company Profile.
+            Choose how each document prints for the whole company. All layouts are A4; the logo and company details each one prints are set under Document headers below.
           </p>
         </div>
         {docGroups.map((g) => (
@@ -681,7 +685,7 @@ export const AppearanceView: React.FC<AdminViewProps> = ({
               <span className="text-[11px] text-[var(--mut)]">{g.hint}</span>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {LAYOUT_OPTIONS[g.key].map((o) => {
+              {layoutOptions[g.key].map((o) => {
                 const active = layouts[g.key] === o.key;
                 return (
                   <button

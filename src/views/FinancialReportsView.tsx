@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 interface ReportsViewProps {
   db: ShipERPDatabase;
@@ -89,9 +91,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
 
   const printableDoc = (
     <div className="bl max-w-[920px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
-      <h2 className="text-lg font-black uppercase m-0 mb-1">
-        {db.brand?.name || 'ShipERP'} — VAT RETURN WORKSHEET
-      </h2>
+      <Letterhead brand={docBrand(db, 'report')} title="VAT return worksheet" />
       <p className="text-[11px] text-gray-600 mb-4">
         Tax registration no.: {db.brand?.tax_no || '—'} | Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Currency: EGP
         {periodClosed ? ` | Period closed through ${fmtDate(lockDate)}` : ' | Period open: figures can still change'}
@@ -471,9 +471,7 @@ export const FinancialReportsView: React.FC<ReportsViewProps> = ({
 
   const printableDoc = (
     <div className="bl max-w-[920px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
-      <h2 className="text-lg font-black uppercase m-0 mb-1">
-        {db.brand?.name || 'ShipERP'} — FINANCIAL STATEMENTS
-      </h2>
+      <Letterhead brand={docBrand(db, 'report')} title="Financial statements" />
       <p className="text-[11px] text-gray-600 mb-4">
         Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | Functional currency: EGP | Source: general ledger
       </p>

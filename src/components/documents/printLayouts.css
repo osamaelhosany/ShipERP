@@ -226,3 +226,76 @@
   .pl-doc .sheet.land{width:297mm;min-height:209mm}
   .pl-doc .sheet:last-child{break-after:auto;page-break-after:auto}
 }
+/* ============ RECEIPT / PAYMENT VOUCHERS (A/B/C) ============ */
+.pl-doc .sheet .mut{color:#666;font-weight:400}
+.pl-doc .sheet .b{font-weight:700}
+.pl-doc .vwm{position:absolute;left:0;right:0;top:430px;text-align:center;font-size:150px;font-weight:800;color:rgba(200,16,46,.12);transform:rotate(-24deg);pointer-events:none;letter-spacing:.1em;white-space:nowrap}
+.pl-doc .vvoid{margin-top:10px;border:2px solid #c8102e;color:#c8102e;font-weight:800;padding:4px 8px;display:inline-block;letter-spacing:.04em}
+.pl-doc .vt th,.pl-doc .vt td{padding:4px 5px;text-align:left;vertical-align:top}
+.pl-doc .vt th.r,.pl-doc .vt td.r{text-align:right}
+.pl-doc .vsg{display:grid;gap:26px;margin-top:46px;font-size:9.5px;text-align:center}
+.pl-doc .vsg .ln{border-bottom:1px solid #000;height:22px;position:relative;margin-bottom:4px}
+.pl-doc .vsg .ln span{position:absolute;left:0;right:0;bottom:3px;font-size:8.5px;color:#555}
+/* ---------- A: classic boxed ---------- */
+.pl-doc .va .top{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:2px solid #000;padding-bottom:8px;margin-bottom:12px}
+.pl-doc .va .ttl{text-align:right}
+.pl-doc .va .ttl h4{margin:0 0 2px;font-size:21px;letter-spacing:.03em}
+.pl-doc .va .g{display:grid;border:1px solid #000;border-width:1px 0 0 1px;margin-bottom:8px}
+.pl-doc .va .g>div{border:1px solid #000;border-width:0 1px 1px 0;padding:4px 7px;min-height:36px}
+.pl-doc .va .g small{display:block;font-size:7.6px;text-transform:uppercase;color:#333;font-weight:700;letter-spacing:.02em;margin-bottom:1px}
+.pl-doc .va .g b{font-size:11px}
+.pl-doc .va .g b.amt{font-size:16px}
+.pl-doc .va .sh{background:#000;color:#fff;font-weight:700;font-size:9px;padding:3px 6px;text-transform:uppercase;letter-spacing:.04em;margin:12px 0 0}
+.pl-doc .va .vt td,.pl-doc .va .vt th{border:1px solid #000}
+.pl-doc .va .vt th{background:#e6e6e6;font-size:8px;text-transform:uppercase}
+.pl-doc .va .vt tr.tt td{font-weight:700;background:#f3f3f3}
+.pl-doc .va .pp{margin:7px 0 0}
+.pl-doc .va .ft{margin-top:18px;border-top:1px solid #000;padding-top:5px;font-size:8.5px;color:#444}
+/* ---------- B: modern ---------- */
+.pl-doc .vb{padding:0!important;font-family:Inter,Arial,sans-serif}
+.pl-doc .vb .hd{background:#0e3a5b;color:#fff;padding:26px 36px 22px;display:flex;justify-content:space-between;gap:20px}
+.pl-doc .vb .hd .no{text-align:right}
+.pl-doc .vb .hd .no small{display:block;font-size:9.5px;color:#b9cde0;letter-spacing:.08em;font-weight:700}
+.pl-doc .vb .hd .no b{display:block;font-size:22px;font-weight:800}
+.pl-doc .vb .hd .st{display:inline-block;margin-top:6px;color:#fff;font-weight:700;font-size:9.5px;padding:3px 10px;border-radius:99px;letter-spacing:.05em}
+.pl-doc .vb .bd{padding:22px 36px 28px}
+.pl-doc .vb h5{font-size:9px;color:#0e3a5b;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 7px}
+.pl-doc .vb .card h5{margin:0 0 5px}
+.pl-doc .vb .hero{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;background:#eef3f8;border-radius:10px;padding:14px 16px;border-left:5px solid #0e3a5b}
+.pl-doc .vb .hero small{display:block;font-size:8.5px;color:#556;text-transform:uppercase;letter-spacing:.05em;font-weight:700}
+.pl-doc .vb .hero b{display:block;font-size:26px;font-weight:800;color:#0e3a5b;margin:2px 0 4px}
+.pl-doc .vb .hero span{font-size:9.5px;font-weight:600}
+.pl-doc .vb .kv{display:grid;grid-template-columns:92px 1fr;gap:4px 10px;margin:0;font-size:10.5px;align-content:center}
+.pl-doc .vb .kv dt{color:#667}
+.pl-doc .vb .kv dd{margin:0;font-weight:600}
+.pl-doc .vb .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.pl-doc .vb .card{border:1px solid #d6dde5;border-radius:10px;padding:11px 13px;line-height:1.45}
+.pl-doc .vb .vt th{font-size:8.5px;color:#667;text-transform:uppercase;letter-spacing:.03em;border-bottom:1.5px solid #0e3a5b;padding:5px 6px}
+.pl-doc .vb .vt td{padding:6px;border-bottom:1px solid #e3e7ec}
+.pl-doc .vb .vt tr.tt td{border-bottom:0;font-weight:700;color:#0e3a5b}
+.pl-doc .vb .foot{font-size:8.5px;color:#555;margin-top:18px;border-top:1px solid #d6dde5;padding-top:8px;display:flex;justify-content:space-between;gap:20px}
+/* ---------- C: two copies on one A4 ---------- */
+.pl-doc .sheet.vc{padding:22px 32px!important;display:flex;flex-direction:column;box-sizing:border-box;height:1123px}
+.pl-doc .vc .half{flex:1 1 0;min-height:0;overflow:hidden;display:flex;flex-direction:column;border:1.5px solid #000;padding:12px 14px}
+.pl-doc .vc .top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:1.5px solid #000;padding-bottom:6px;margin-bottom:8px}
+.pl-doc .vc .logo .nm{font-size:14px}
+.pl-doc .vc .ttl{text-align:right}
+.pl-doc .vc .ttl h4{margin:0;font-size:16px;letter-spacing:.04em}
+.pl-doc .vc .cp{display:inline-block;margin-top:3px;border:1px solid #000;padding:1px 6px;font-size:8px;font-weight:700;letter-spacing:.06em}
+.pl-doc .vc .row{display:grid;grid-template-columns:1fr 1fr 1fr 1.4fr;border:1px solid #000;margin-bottom:7px}
+.pl-doc .vc .row>div{padding:3px 6px;border-left:1px solid #000}
+.pl-doc .vc .row>div:first-child{border-left:0}
+.pl-doc .vc .row small{display:block;font-size:7.4px;text-transform:uppercase;font-weight:700;color:#333}
+.pl-doc .vc .row .amt{background:#f0f0f0}
+.pl-doc .vc .row .amt b{font-size:13px}
+.pl-doc .vc .kv{padding:3px 0;border-bottom:1px dotted #999}
+.pl-doc .vc .kv>span:first-child{display:inline-block;min-width:96px;color:#555}
+.pl-doc .vc .vt{margin-top:7px}
+.pl-doc .vc .vt th{font-size:7.6px;text-transform:uppercase;border-bottom:1px solid #000;background:#ececec}
+.pl-doc .vc .vt td{border-bottom:1px solid #ddd;font-size:9.5px}
+.pl-doc .vc .vt tr.tt td{font-weight:700;border-bottom:0}
+.pl-doc .vc .vsg{margin-top:auto;padding-top:26px}
+.pl-doc .vc .cut{position:relative;border-top:1.5px dashed #777;margin:14px 0;height:0}
+.pl-doc .vc .cut span{position:absolute;left:50%;top:-8px;transform:translateX(-50%);background:#fff;padding:0 8px;font-size:9px;color:#777}
+.pl-doc .vc .vwm{font-size:110px;top:470px}
+@media print{.pl-doc .sheet.vc{height:296mm;min-height:0}}

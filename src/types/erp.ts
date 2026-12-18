@@ -1316,7 +1316,7 @@ export interface ShipERPDatabase {
   /** Nafeza onboarding checklist for the line / agency (registration, e-Tokens, EDI tests). */
   nafeza?: { setup?: Record<string, boolean> };
   /** Chosen print layout per document (Admin > Appearance). */
-  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
+  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; receipt?: 'A' | 'B' | 'C'; payment?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
   m: Record<string, MasterGenericItem[]>;
   audit: AuditEntry[];
   seeded_items?: number;

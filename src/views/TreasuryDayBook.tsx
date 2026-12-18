@@ -11,6 +11,8 @@ import { LedgerPanelProps, SOURCE_LABELS, accountLabel, btnGhost, btnPrimary, ca
 import { TabBar } from './ReceivablesView';
 import { AccountOptions } from './TreasuryViews';
 import { saveFile } from '../utils/saveFile';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const cell = 'border border-[var(--ln)] px-2 py-1.5 align-top';
@@ -277,10 +279,9 @@ export const TreasuryDayBook: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
   const boxName = boxId ? accountLabel((db.acct || []).find((a) => a.id === boxId)!) : `All ${currency} cash boxes`;
   const printNode = (
     <div className="p-6 text-[9px] text-black bg-white">
-      <div className="flex justify-between border-b-2 border-black pb-2 mb-3">
-        <div><div className="text-lg font-extrabold">{db.brand?.name || 'ShipERP'}</div><div className="text-[10px]">Treasury day book</div></div>
-        <div className="text-right"><div className="text-sm font-bold">{boxName}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {currency}</div></div>
-      </div>
+      <Letterhead brand={docBrand(db, 'report')} title="Treasury day book" className="!pb-2 !mb-3">
+        <div className="text-sm font-bold">{boxName}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {currency}</div>
+      </Letterhead>
       <table className="w-full border-collapse [&_td]:border [&_td]:border-gray-300 [&_td]:px-1 [&_td]:py-0.5 [&_th]:border [&_th]:border-gray-400 [&_th]:px-1 [&_th]:bg-gray-100">
         <thead><tr className="text-left"><th className="py-1">Date</th><th>Employee</th><th>Client / agent</th><th>Vendor</th><th>Account type</th><th>Description</th><th>Ref.</th><th>Booking</th><th>B/L</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th><th>Cur.</th></tr></thead>
         <tbody>

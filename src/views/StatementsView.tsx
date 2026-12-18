@@ -3,6 +3,7 @@ import { ShipERPDatabase, User } from '../types/erp';
 import { StatementDoc } from '../components/documents/StatementDoc';
 import { Printer } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
+import { docBrand } from '../components/documents/docHeaders';
 
 interface StatementsViewProps {
   db: ShipERPDatabase;
@@ -69,7 +70,7 @@ export const StatementsView: React.FC<StatementsViewProps> = ({
       startDate={startDate}
       endDate={endDate}
       invoices={matchedInvoices}
-      brand={db.brand}
+      brand={docBrand(db, 'statement')}
       agentCommissionPct={agentCommission}
       creditTermsText={creditTerms}
       creditLimitText={creditLimit}
