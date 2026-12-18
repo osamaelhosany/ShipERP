@@ -4,6 +4,7 @@ import { InvoiceDesignerView } from './views/InvoiceDesignerView';
 import { InvoiceDesignDoc } from './components/documents/InvoiceDesignDoc';
 import { activeDesign, buildCtx } from './components/documents/invoiceDesign';
 import React, { useState, useEffect } from 'react';
+import { ProblemReportsView } from './views/ProblemReportsView';
 import {
   ShipERPDatabase,
   User,
@@ -34,7 +35,7 @@ import {
 
 // Views
 import { DashboardView } from './views/DashboardView';
-import { canSeeView } from './utils/roles';
+import { setRoleRegistry, canSeeView } from './utils/roles';
 import { ShippingInstructionView } from './views/ShippingInstructionView';
 import { BookingsView } from './views/BookingsView';
 import { BlsView } from './views/BlsView';
@@ -72,7 +73,7 @@ import {
 import { MastersView } from './views/MastersView';
 import { CommissionsPanel } from './views/HrView';
 import { 
-  CompanyView, BranchesView, UsersView, AuditView, AppearanceView 
+  CompanyView, BranchesView, UsersView, RolesView, AuditView, AppearanceView 
 } from './views/AdminViews';
 import { fmtDate, fmtDateOr } from './utils/dates';
 
@@ -123,6 +124,8 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   company: 'COMPANY PROFILE',
   branches: 'BRANCHES',
   users: 'USERS & RBAC',
+  roles: 'ROLES & PERMISSIONS',
+  problems: 'PROBLEM REPORTS',
   audit: 'AUDIT LOG',
   appearance: 'APPEARANCE & THEME',
 };
@@ -209,6 +212,9 @@ export default function App() {
     localStorage.setItem('shiperp.theme', nextTheme);
     document.documentElement.setAttribute('data-theme', nextTheme);
   };
+
+  // Custom roles and edited role permissions drive screen access.
+  if (db) setRoleRegistry(db.roles);
 
   // Department access: a screen outside the user's department falls back to the dashboard.
   useEffect(() => {
@@ -840,6 +846,19 @@ export default function App() {
 
           {currentView === 'users' && (
             <UsersView
+              db={db}
+              user={currentUser}
+              onSaveDb={handleSaveDb}
+              onNotify={notify}
+            />
+          )}
+
+          {currentView === 'problems' && (
+            <ProblemReportsView db={db} user={currentUser} onSaveDb={handleSaveDb} onNotify={notify} />
+          )}
+
+          {currentView === 'roles' && (
+            <RolesView
               db={db}
               user={currentUser}
               onSaveDb={handleSaveDb}

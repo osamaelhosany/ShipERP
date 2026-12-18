@@ -34,3 +34,7 @@
 - Custody amounts are tracked in EGP for balances (`CUSTODY_BASE = 'EGP'`); a foreign-currency custody is converted at its own rate.
 - Rows that custodies post into a cash box show in the treasury day book but are locked there; change them from this screen.
 - **Domain gap:** no custody limit per employee and no approval step before issue.
+
+## Void reasons (December 2026, PR 45)
+
+Voiding a custody or one of its settlements asks for a reason, kept on the reversal.

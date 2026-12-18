@@ -48,3 +48,7 @@
 - **Invoice designs:** pick which of the five presets or saved invoice designs prints invoices, or none (standard print); open the invoice designer (FEAT-17).
 - **Import department documents:** live A4 previews of the four import designs (Classic, Modern, Minimal, Compact) for any import document; the choice applies to the whole company and is the same setting as Import › Print documents (`db.print_layouts.import`, FEAT-35).
 - **Document headers** (`DocHeadersPanel.tsx`, `docHeaders.ts`, `db.doc_headers`): per document, grouped Operations (shipping instruction, shipping declaration, booking confirmation, B/L, cargo manifest, VGM declaration, import documents) and Finance (receipt voucher, payment voucher, debit / credit notes, cheque vouchers, vendor bill, statements of account, reports and ledgers), print the logo or not, its height, and which company details print in a chosen order, with a live preview. The details come from the company print profile.
+
+## Tables and inputs (December 2026, PRs 39 and 43)
+
+Every table is sortable by clicking its column headers (`utils/tableSort.ts`, loaded in `main.tsx`). Date fields keep room for the calendar icon and inputs never overflow their cell.

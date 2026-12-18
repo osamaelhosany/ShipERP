@@ -7,6 +7,16 @@
 - FEAT-24: Receipt voucher and Payment voucher in Document Print Layouts. Document headers now cover every print: VGM declaration, receipt and payment vouchers, debit / credit notes, cheque vouchers, vendor bill, statements of account, reports and ledgers (tax invoices keep the invoice designer).
 - Tests: new `vouchers.test.ts`.
 
+## 2026-12-17 — Docs for PRs 43, 44 and 45
+
+These PRs changed code only. Documented now:
+- **FEAT-23:** Roles & permissions (roles as data, screen × View/Create/Edit/Delete matrix, Special actions with Issue D/O), Report a problem tickets and the admin register, audit actions shown as words. Feature catalogue and sidebar map.
+- **FEAT-03 / FEAT-04 / WF-05:** Cancel asks a reason, is blocked by an issued B/L, cancels open B/Ls (new `cancelled` B/L status), lists unpaid invoices. **FEAT-10:** cancellation fee once per booking and only on a cancelled booking, reason and amount checks.
+- **FEAT-11 / FEAT-28:** Taxable default, zero-rated / exempt VAT codes, Needs credit note, zero-rated and exempt sales in the VAT return.
+- **FEAT-06 / WF-03:** readiness saved with who ticked it; D/O free days, validity, gate-out count, Print D/O, Issue D/O permission. **FEAT-07:** UCR document scans. **FEAT-26:** SI container search.
+- **FEAT-27 / 31 / 32 / 33:** available balance on payout forms, Allow overdraft. **FEAT-29 / 30:** void reasons. **FEAT-20:** salary checks, *Not started yet*.
+- **FEAT-24 / UI guide:** sortable tables, input layout; 49 screens. Data models.
+
 ## 2026-12-15 — Docs for PR 38 (Import operations department)
 
 PR 38 changed code only. Documented now:

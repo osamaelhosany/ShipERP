@@ -44,3 +44,7 @@
 - Invoices that have receipts allocated cannot be deleted or reduced below the allocated amount; correct them with a credit note.
 - The older statement screens (`stmt`, `agstmt`, FEAT-12) still read invoices directly; the ledger-based statement in **Client & agent reports** is the one that matches the books.
 - **Domain gaps:** no withholding-tax deduction on receipts (Egyptian WHT 1/3/5% is set up in Tax rates but not applied at collection), no dunning letters, and no ETA e-receipt (Egyptian Tax Authority) submission.
+
+## Void reasons (December 2026, PR 45)
+
+Voiding a receipt or note needs a reason; an empty one is refused (also for bill payments, FEAT-27, and custodies and their settlements, FEAT-30).

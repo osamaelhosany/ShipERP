@@ -41,3 +41,8 @@
 - **Freight on approval:** `calculateLinerFreight` uses fixed rates (20GP $950, 40GP $1,600, 40HC $1,750, LCL $85 / CBM, minimum 1) and the invoice is created non-taxable in USD. Tariffs in master data (FEAT-21) are not used yet; ocean freight on exports is generally zero-rated for Egyptian VAT, but local charges are not, so a second, taxable local-charges invoice still has to be raised by hand.
 - `handleCancelBooking` uses `window.confirm`.
 - **Domain gaps:** no space / allocation control per voyage (no overbooking check against vessel TEU or slot allocation), no rollover of a booking to another voyage, no EDI booking messages (IFTMBF / IFTMBC), and no demurrage & detention free-time terms on the booking.
+
+## Cancellation (December 2026, PR 45)
+
+- **Cancel** asks for a reason and lists what it does (`utils/bookingCancel.ts`): it is refused while any B/L of the booking is issued or released; it cancels the booking's draft / approved B/Ls with it; it names the unpaid invoices that stay on the client's account so a credit note can be issued. The audit entry carries the reason and the cancelled B/Ls.
+- To charge for cancelling, use **Cancel + fee** (FEAT-10).

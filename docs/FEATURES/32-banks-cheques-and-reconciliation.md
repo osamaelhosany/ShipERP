@@ -37,3 +37,7 @@
 - The old reconciliation tab inside Chart of accounts was removed; reconciliation now works on ledger lines.
 - **Check:** `postBankTx` posts *interest* to the FX gains / losses account (`4900`) when no counter account is chosen. A dedicated interest income account would be more correct.
 - **Domain gaps:** no bank statement import (CSV / MT940 / CAMT.053) for automatic matching, and no letters of guarantee or bank facilities register.
+
+## Available balance (December 2026, PR 45)
+
+Payout forms (bank withdrawals and transfers, cash vouchers, bill payments, asset purchases) show the paying account's available balance under the amount (`components/AvailableBalance.tsx`) and warn when the amount is more. A bank account can be set to **Allow overdraft** (`allow_overdraft`), which turns the warning into a note.

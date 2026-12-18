@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { AccountItem } from '../types/erp';
 import { toMinor } from '../utils/calculations';
@@ -120,7 +121,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
             <label className={`${labelCls} sm:col-span-2`}>Purpose *<input value={f.purpose} onChange={(e) => setF({ ...f, purpose: e.target.value })} className={inputCls} placeholder="e.g. Port dues and customs stamps, vessel call MV Pharos" /></label>
             <label className={labelCls}>Date<DateInput value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Paid from *<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }, { category: 'bank_accounts', initial: { type: 'bank' } }]} value={f.acct} onChange={(qv) => setF({ ...f, acct: qv })} className={inputCls}>{money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}</QuickSelect></label>
-            <label className={labelCls}>Amount ({money.find((a) => a.id === f.acct)?.currency}) *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /></label>
+            <label className={labelCls}>Amount ({money.find((a) => a.id === f.acct)?.currency}) *<input type="number" step="0.01" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} className={`${inputCls} font-mono`} /><AvailableBalance db={db} acct={money.find((a) => a.id === f.acct)} amount={f.amount} /></label>
             <label className={labelCls}>Settle by (due date)<DateInput value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} className={inputCls} /></label>
             <label className={labelCls}>Reference<QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={{ category: 'references' }} value={f.ref_id} onChange={(qv) => setF({ ...f, ref_id: qv })} className={inputCls}><option value="">None</option>{(db.refs || []).map((r) => <option key={r.id} value={r.id}>{r.no}</option>)}</QuickSelect></label>
           </div>
@@ -229,7 +230,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
                       <td className="py-2.5 px-3 text-right font-mono font-bold">{c.status === 'void' ? 'VOID' : fmtMoney(custodyOpen(c))}</td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                         {canWrite && custodyOpen(c) > 0 && <button onClick={() => { setSettleId(c.id); setError(''); }} className={`${btnGhost} mr-1`}>Settle</button>}
-                        {canWrite && c.status !== 'void' && c.settlements.every((x) => x.void) && <button onClick={() => run(() => { onSaveDb(voidCustody(db, c.id, 'Voided', user.email)); onNotify?.(`${c.no} voided.`); })} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>}
+                        {canWrite && c.status !== 'void' && c.settlements.every((x) => x.void) && <button onClick={() => { const r = window.prompt(`Reason for voiding ${c.no} (its issue entry is reversed):`); if (r === null) return; run(() => { onSaveDb(voidCustody(db, c.id, r, user.email)); onNotify?.(`${c.no} voided and its issue entry reversed.`); }); }} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>}
                       </td>
                     </tr>
                     {open === c.id && (
@@ -241,7 +242,7 @@ export const CustodyView: React.FC<LedgerPanelProps> = ({ db, user, selectedBran
                             {c.settlements.map((x) => (
                               <tr key={x.id} className={x.void ? 'line-through opacity-50' : ''}>
                                 <td className="py-1 px-2">{fmtDate(x.date)}</td><td className="py-1 px-2">{x.kind === 'expense' ? 'Expense' : x.kind === 'excess' ? 'Excess paid to employee' : 'Rest returned'}</td><td className="py-1 px-2">{accountLabel(accById.get(x.acct))}</td><td className="py-1 px-2">{x.desc}{x.receipt_no ? ` · ${x.receipt_no}` : ''}</td><td className="py-1 px-2 text-right font-mono">{x.amount}</td><td className="py-1 px-2 text-right font-mono">{x.tax || ''}</td>
-                                <td className="py-1 px-2 text-right">{canWrite && !x.void && <button onClick={() => run(() => onSaveDb(voidSettlement(db, c.id, x.id, 'Voided', user.email)))} className="text-red-400 text-[10px] font-bold cursor-pointer">Void</button>}</td>
+                                <td className="py-1 px-2 text-right">{canWrite && !x.void && <button onClick={() => { const r = window.prompt('Reason for voiding this settlement:'); if (r === null) return; run(() => onSaveDb(voidSettlement(db, c.id, x.id, r, user.email))); }} className="text-red-400 text-[10px] font-bold cursor-pointer">Void</button>}</td>
                               </tr>
                             ))}
                           </tbody>

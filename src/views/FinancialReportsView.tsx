@@ -4,7 +4,7 @@ import { RefReportView } from './ReferenceViews';
 import { ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, convertToEgp } from '../utils/calculations';
 import { postings as ledgerPostings, isDebitNormal, fmtMoney, lockedThrough } from '../utils/ledger';
-import { profitAndLoss, balanceSheet, vatReturn, StatementSection, VatRow } from '../utils/statements';
+import { profitAndLoss, balanceSheet, vatReturn, noVatSales, StatementSection, VatRow } from '../utils/statements';
 import { normalizeAccountType, getAccountTypeMeta } from './AccountingView';
 import {
   FileSpreadsheet,
@@ -71,6 +71,7 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
   };
 
   const vat = vatReturn(db, { from: fromDate || undefined, to: toDate || undefined, branchOk });
+  const noVat = noVatSales(db, { from: fromDate || undefined, to: toDate || undefined, branchOk });
   const pnl = profitAndLoss(db, { from: fromDate || undefined, to: toDate || undefined, branchOk });
   const estPreTaxProfit = Math.max(0, pnl.netProfit);
   const estCorpTax = Math.round((estPreTaxProfit * corpTaxPct) / 100);
@@ -246,6 +247,8 @@ export const TaxesReportView: React.FC<ReportsViewProps> = ({
           <div className="text-[11px] text-[var(--mut)] mt-1">
             Taxable sales: EGP {fmtMoney(vat.outputBase)}
           </div>
+          {noVat.zeroRated !== 0 && <div className="text-[11px] text-[var(--mut)]">Zero-rated sales (0%): EGP {fmtMoney(noVat.zeroRated)}</div>}
+          {noVat.exempt !== 0 && <div className="text-[11px] text-[var(--mut)]">Exempt sales: EGP {fmtMoney(noVat.exempt)}</div>}
         </div>
 
         <div className="p-5 rounded-2xl border border-[var(--ln)] bg-[var(--sf)]">

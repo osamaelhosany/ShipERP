@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { bookingCancelImpact, cancelBookingBls } from '../utils/bookingCancel';
 import {
   ShipERPDatabase,
   User,
@@ -808,13 +809,26 @@ export const BookingsView: React.FC<BookingsViewProps> = ({
   };
 
   const handleCancelBooking = (b: Booking) => {
-    if (!confirm(`Cancel booking ${b.no}?`)) return;
+    const imp = bookingCancelImpact(db, b.id);
+    if (imp.blocked.length) return alert(`Booking ${b.no} can't be cancelled: B/L ${imp.blocked.join(', ')} is issued or released.`);
+    const reason = window.prompt(
+      [
+        `Cancel booking ${b.no}? It can no longer be edited or approved. To charge for cancelling, use Cancel + fee instead.`,
+        imp.openBls.length ? `Also cancels: ${imp.openBls.join(', ')}.` : '',
+        imp.unpaid.length ? `Stays unpaid on the client's account: ${imp.unpaid.join(', ')}. Issue a credit note if the client isn't charged.` : '',
+        '',
+        'Reason:',
+      ].filter((x, i, a) => x || i === a.length - 2).join('\n'),
+    );
+    if (reason === null) return;
+    if (!reason.trim()) return alert('Enter the reason for cancelling.');
     const newDb = { ...db };
     const bkg = newDb.bookings.find((x) => x.id === b.id);
     if (!bkg) return;
     bkg.status = 'cancelled';
     bkg.cancelled_on = nowIso().slice(0, 10);
-    logAudit(newDb, 'booking.cancelled', bkg.no, user.email);
+    cancelBookingBls(newDb, b.id);
+    logAudit(newDb, 'booking.cancelled', `${bkg.no}: ${reason.trim()}${imp.openBls.length ? ` (B/Ls cancelled: ${imp.openBls.join(', ')})` : ''}`, user.email);
     onSaveDb(newDb);
   };
 

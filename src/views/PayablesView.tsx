@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { AvailableBalance } from '../components/AvailableBalance';
 import { QuickSelect } from '../components/MasterForm';
 import { ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
@@ -101,6 +102,7 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
           <QuickSelect db={db} user={user} onSaveDb={onSaveDb} onNotify={onNotify} add={[{ category: 'bank_accounts', initial: { type: 'bank' } }, { category: 'bank_accounts', initial: { type: 'cash' }, label: '+ Add new cash box…' }]} value={acct} onChange={(qv) => setAcct(qv)} className={inputCls}>
             {money.map((a) => <option key={a.id} value={a.id}>{accountLabel(a)}</option>)}
           </QuickSelect>
+          <AvailableBalance db={db} acct={account} amount={amount} />
         </label>
         <label className={labelCls}>
           Method

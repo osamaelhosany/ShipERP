@@ -33,3 +33,8 @@ Air-cargo ACI (from 1 Jan 2026, airlines), the importer's ACI request and the br
 
 ## Tests
 `npx tsx --test src/utils/nafeza.test.ts`
+
+## Readiness and D/O (December 2026, PR 45)
+
+- The agency **Nafeza readiness** checklist is saved for the whole company (`db.nafeza.setup`), with who ticked each item and when (`setup_by`).
+- **Delivery order:** enter the free days (`do_free_days`); the D/O is valid to the end of the free time and shows *valid until* or *expired*, with the count of containers gated out. **Print D/O** prints the delivery order (vessel / voyage, port of discharge, consignee, containers, validity, signature). Issuing a D/O needs the **Issue D/O** permission (`acid.issue_do`, FEAT-23).

@@ -1,4 +1,4 @@
-import type { UserRole } from '../types/erp';
+import type { RoleDef, UserRole } from '../types/erp';
 
 /**
  * Department access by user role.
@@ -22,10 +22,21 @@ export const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
   { value: 'viewer', label: 'Viewer (read-only)' },
 ];
 
-export const roleLabel = (r: UserRole | string): string => ROLE_OPTIONS.find((o) => o.value === r)?.label || String(r);
+export const roleLabel = (r: UserRole | string): string =>
+  registry.find((x) => x.id === r && !x.builtin)?.name || ROLE_OPTIONS.find((o) => o.value === r)?.label || String(r);
 
-/** Dashboards a role may open, in tab order. */
+/** Dashboards a role may open, in tab order. A custom role gets each department dashboard it has a screen in. */
 export function dashboardsFor(role: UserRole | string): Department[] {
+  const custom = customRole(role);
+  if (custom) {
+    const has = (views: string[]) => views.some((v) => custom.permissions.includes(`${v}.view`));
+    const out: Department[] = [];
+    if (has(OPS_VIEWS.filter((v) => !v.startsWith('imp_')))) out.push('ops');
+    if (has(OPS_VIEWS.filter((v) => v.startsWith('imp_')))) out.push('import');
+    if (has(FINANCE_VIEWS)) out.push('finance');
+    if (has(HR_VIEWS)) out.push('hr');
+    return out;
+  }
   switch (role) {
     case 'admin':
       return ['ops', 'import', 'finance', 'hr'];
@@ -49,14 +60,14 @@ export const FINANCE_VIEWS = [
 /** Operations screens finance also works in: fee approval and fee invoicing. */
 export const FINANCE_SHARED_OPS_VIEWS = ['fees'];
 export const HR_VIEWS = ['hr'];
-export const ADMIN_ONLY_VIEWS = ['company', 'branches', 'users', 'audit'];
+export const ADMIN_ONLY_VIEWS = ['company', 'branches', 'users', 'roles', 'audit'];
 /** Open to every signed-in user. */
-export const COMMON_VIEWS = ['dashboard', 'appearance'];
+export const COMMON_VIEWS = ['dashboard', 'appearance', 'problems'];
 /** Master data (ports, vessels, customers...) is needed by operations and finance alike. */
 export const SHARED_MASTER_VIEWS = ['masters'];
 
-/** Whether a role may open a screen. */
-export function canSeeView(role: UserRole | string, view: string): boolean {
+/** Default screen access of the built-in department roles. */
+export function builtinCanSeeView(role: UserRole | string, view: string): boolean {
   if (COMMON_VIEWS.includes(view)) return true;
   if (role === 'admin') return true;
   if (ADMIN_ONLY_VIEWS.includes(view)) return false;
@@ -73,4 +84,129 @@ export function canSeeView(role: UserRole | string, view: string): boolean {
     default:
       return false;
   }
+}
+
+/* ---------------- Roles & permissions (roles as data) ---------------- */
+
+export const PERMISSION_ACTIONS = ['view', 'create', 'edit', 'delete'] as const;
+export type PermissionAction = (typeof PERMISSION_ACTIONS)[number];
+
+/** Every screen a role can be granted, grouped like the sidebar. */
+export const PERMISSION_MODULES: Array<{ group: string; key: string; label: string }> = [
+  { group: 'Operations', key: 'shipping_inst', label: 'Shipping instructions' },
+  { group: 'Operations', key: 'bookings', label: 'Bookings' },
+  { group: 'Operations', key: 'bls', label: 'Bills of lading' },
+  { group: 'Operations', key: 'manifest', label: 'Manifest' },
+  { group: 'Operations', key: 'manifestreports', label: 'Manifest reports' },
+  { group: 'Operations', key: 'acid', label: 'NAFEZA ACID' },
+  { group: 'Operations', key: 'ucr', label: 'UCR tracking' },
+  { group: 'Operations', key: 'refs', label: 'References' },
+  { group: 'Operations', key: 'storage', label: 'Container storage' },
+  { group: 'Operations', key: 'fees', label: 'Amend & cancel fees' },
+  { group: 'Import', key: 'imp_files', label: 'Import files' },
+  { group: 'Import', key: 'imp_do', label: 'Delivery orders & release' },
+  { group: 'Import', key: 'imp_dnd', label: 'Demurrage & detention' },
+  { group: 'Import', key: 'imp_reports', label: 'Import dashboard' },
+  { group: 'Import', key: 'imp_rates', label: 'Import rates' },
+  { group: 'Accounting', key: 'accounting', label: 'Chart of accounts' },
+  { group: 'Accounting', key: 'clients', label: 'Clients & agents' },
+  { group: 'Accounting', key: 'invoices', label: 'Invoices' },
+  { group: 'Accounting', key: 'receipts', label: 'Receipts, debit & credit notes' },
+  { group: 'Accounting', key: 'stmt', label: 'Client statements' },
+  { group: 'Accounting', key: 'agstmt', label: 'Agent statements' },
+  { group: 'Accounting', key: 'arreports', label: 'Client & agent reports' },
+  { group: 'Accounting', key: 'vendors', label: 'Vendors' },
+  { group: 'Accounting', key: 'bills', label: 'Bills & payments' },
+  { group: 'Accounting', key: 'apreports', label: 'Vendor reports' },
+  { group: 'Accounting', key: 'costs', label: 'Direct costs' },
+  { group: 'Accounting', key: 'refreport', label: 'Reference profitability' },
+  { group: 'Accounting', key: 'custody', label: 'Employee custodies' },
+  { group: 'Accounting', key: 'commissions', label: 'Employee commissions' },
+  { group: 'Accounting', key: 'treasury', label: 'Treasury general ledger' },
+  { group: 'Accounting', key: 'banks', label: 'Banks' },
+  { group: 'Accounting', key: 'bankrec', label: 'Bank reconciliation' },
+  { group: 'Accounting', key: 'cheques', label: 'Cheques' },
+  { group: 'Accounting', key: 'banktx', label: 'Deposits & withdrawals' },
+  { group: 'Accounting', key: 'bankstmt', label: 'Bank statements' },
+  { group: 'Accounting', key: 'rates', label: 'Currencies & FX rates' },
+  { group: 'Accounting', key: 'taxrates', label: 'Tax rates' },
+  { group: 'Accounting', key: 'taxreports', label: 'Tax reports' },
+  { group: 'Accounting', key: 'finreports', label: 'Financial reports' },
+  { group: 'Accounting', key: 'invlayout', label: 'Invoice layout' },
+  { group: 'Admin', key: 'hr', label: 'HR, KPIs & commissions' },
+  { group: 'Admin', key: 'masters', label: 'All categories' },
+  { group: 'Admin', key: 'company', label: 'Company profile' },
+  { group: 'Admin', key: 'branches', label: 'Branches' },
+  { group: 'Admin', key: 'users', label: 'Users' },
+  { group: 'Admin', key: 'roles', label: 'Roles & permissions' },
+  { group: 'Admin', key: 'audit', label: 'Audit log' },
+];
+
+/** Screens that are read-only by nature: only the View permission applies. */
+export const VIEW_ONLY_MODULES = new Set([
+  'manifestreports', 'stmt', 'agstmt', 'arreports', 'apreports', 'refreport', 'bankstmt', 'taxreports', 'finreports', 'imp_reports', 'audit',
+]);
+
+export const permKey = (module: string, action: PermissionAction) => `${module}.${action}`;
+
+export function modulePermissionKeys(module: string): string[] {
+  return VIEW_ONLY_MODULES.has(module) ? [permKey(module, 'view')] : PERMISSION_ACTIONS.map((a) => permKey(module, a));
+}
+
+/** Dedicated operations granted on their own (the matrix's "Special actions" column). */
+export const SPECIAL_PERMISSIONS: Array<{ module: string; key: string; label: string; defaultFor: string[] }> = [
+  { module: 'acid', key: 'acid.issue_do', label: 'Issue D/O', defaultFor: ['ops'] },
+];
+
+export const ALL_PERMISSION_KEYS: string[] = [
+  ...PERMISSION_MODULES.flatMap((m) => modulePermissionKeys(m.key)),
+  ...SPECIAL_PERMISSIONS.map((p) => p.key),
+];
+
+/** Permissions a built-in role starts with: what its department opens today (viewer gets View only). */
+export function builtinPermissions(role: UserRole | string): string[] {
+  if (role === 'admin') return [...ALL_PERMISSION_KEYS];
+  return [
+    ...PERMISSION_MODULES.filter((m) => builtinCanSeeView(role, m.key)).flatMap((m) =>
+      role === 'viewer' ? [permKey(m.key, 'view')] : modulePermissionKeys(m.key),
+    ),
+    ...SPECIAL_PERMISSIONS.filter((p) => p.defaultFor.includes(String(role))).map((p) => p.key),
+  ];
+}
+
+/** The role list shown on Roles & permissions: built-ins (as saved, or their defaults) then custom roles. */
+export function resolveRoles(saved: RoleDef[] | undefined): RoleDef[] {
+  const list = saved || [];
+  const builtins: RoleDef[] = ROLE_OPTIONS.map((o) => {
+    const s = list.find((r) => r.id === o.value);
+    return { id: o.value, name: o.label, builtin: true, permissions: o.value === 'admin' ? [...ALL_PERMISSION_KEYS] : s?.permissions ?? builtinPermissions(o.value) };
+  });
+  return [...builtins, ...list.filter((r) => !r.builtin)];
+}
+
+let registry: RoleDef[] = [];
+/** Called by the app with the saved roles so screen access follows them. */
+export function setRoleRegistry(saved: RoleDef[] | undefined): void {
+  registry = saved || [];
+}
+
+/** A custom role, or a built-in whose permissions were edited (admin is never overridden). */
+function customRole(role: UserRole | string): RoleDef | undefined {
+  if (role === 'admin') return undefined;
+  return registry.find((r) => r.id === role);
+}
+
+/** Whether a role holds a permission key (admin holds all). */
+export function hasPermission(role: UserRole | string, key: string): boolean {
+  if (role === 'admin') return true;
+  const r = customRole(role);
+  return r ? r.permissions.includes(key) : builtinPermissions(role).includes(key);
+}
+
+/** Whether a role may open a screen. */
+export function canSeeView(role: UserRole | string, view: string): boolean {
+  if (COMMON_VIEWS.includes(view)) return true;
+  if (role === 'admin') return true;
+  const r = customRole(role);
+  return r ? r.permissions.includes(permKey(view, 'view')) : builtinCanSeeView(role, view);
 }

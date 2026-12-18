@@ -274,3 +274,16 @@ On first boot (`createInitialDatabase()`), ShipERP populates:
 - **Chart of Accounts:** 8 seeded accounts spanning all 6 types (`1101 Alexandria HQ Cash Box`, `1102 CIB Marine Operations USD`, `1103 Port Captain Petty Custody` as `bank_boxes`; `1201 Trade Accounts Receivable` as `accounts_receivable`; `2101 Trade Accounts Payable` as `accounts_payable`; `5101 Terminal Handling & Stevedoring Expenses` as `expenses`; `1501 Fleet Containers & Yard Equipment` as `fixed_assets`; `3101 Paid-In Share Capital` as `equities`).
 - **Sample Vendor Bill:** `BILL-ALY-YYYY-00001` (`Alexandria Container Terminal`, `14%` Input VAT).
 - **Live Pipeline Sample:** Confirmed booking `BKG-ALY-YYYY-00001` (`Mediterranean Agro Exports`), reference `REF-ALY-YYYY-00001`, UCR `UCR-ALY-YYYY-00001`, unpaid freight invoice `INV-ALY-YYYY-00001` (`$3,500.00`), draft B/L `BL-ALY-YYYY-00001`, and `gate_in` move for `MEDU7829104`.
+
+## December 2026 additions (PRs 44–45)
+
+| Field | Where | Meaning |
+|---|---|---|
+| `roles: RoleDef[]` | database | Roles as data: `id`, `name`, `builtin`, `permissions` (`<screen>.<action>`, plus `acid.issue_do`) |
+| `problems: ProblemReport[]` | database | Problem tickets: page, action, type, severity, description, images, status |
+| `status: 'cancelled'` | B/L | Cancelled with its booking |
+| `no_vat: 'zero_rated' \| 'exempt'` | invoice line | VAT code of a line without VAT |
+| `allow_overdraft` | bank / cash account | Payouts may go below zero |
+| `do_free_days` | ACID release | D/O valid to the end of free time |
+| `nafeza.setup_by` | database | Who ticked each readiness item and when |
+| `docs[].file` | UCR file | Attached scan |

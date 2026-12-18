@@ -86,7 +86,9 @@ The interface is **English only**. Arabic text typed by users (names, addresses)
 
 ---
 
-## 6. Screen Inventory (47 screens plus modals)
+## 6. Screen Inventory (49 screens plus modals)
+
+Added in December 2026: Admin › **Roles & permissions** (permission matrix) and **Report a problem** (tickets). Every table sorts by clicking its column headers.
 
 Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fin** = finance users, **HR** = HR users; admin sees everything, and a `viewer` sees every screen except HR, employee commissions and admin screens, read-only. "Write" lists who can change data on screens that have a write guard.
 

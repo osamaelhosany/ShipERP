@@ -214,6 +214,7 @@ export function recordBillPayment(db: ShipERPDatabase, input: PaymentInput, user
 }
 
 export function voidBillPayment(db: ShipERPDatabase, id: string, reason: string, user: string): ShipERPDatabase {
+  if (!String(reason || '').trim()) throw new LedgerError('Enter the reason for voiding.');
   const p = (db.billpays || []).find((x) => x.id === id);
   if (!p || p.status !== 'posted') throw new LedgerError('Payment not found or already void.');
   let next = db;

@@ -40,3 +40,10 @@
 - `App.tsx` sends a user who lands on a screen outside their department back to the dashboard, so access is enforced on routing as well as in the sidebar (the earlier “direct URL access” gap is closed).
 - **Demo sign-ins exist only in a demo build** (`VITE_DEMO=true`, see the configuration guide): `ops@shiperp.local` / `Ops@123`, `finance@shiperp.local` / `Finance@123`, `hr@shiperp.local` / `Hr@123` are then seeded once (`DEMO_USERS`, `seedDemoUsers`) and listed on the login screen. A normal build never adds them, to new or existing databases, and the login form is empty.
 - In a normal build the first admin (`admin@shiperp.local` / `Admin@123`) must change the password at the first sign-in.
+
+## Roles & permissions, problem reports and audit labels (December 2026, PRs 44–45)
+
+- **Roles as data:** Admin › **Roles & permissions** (`roles`, admin only) lists the built-in roles (admin is the locked system role) and custom roles. Each role holds keys `<screen>.<view|create|edit|delete>` for every screen in `PERMISSION_MODULES` (grouped Operations, Import, Accounting, Admin); report-like screens (`VIEW_ONLY_MODULES`) only have View. A **Special actions** column grants dedicated operations, today `acid.issue_do` (Issue D/O, default for ops).
+- Roles are saved in `db.roles` (`RoleDef`); `setRoleRegistry` feeds them to `canSeeView` / `hasPermission`. Edited built-ins and custom roles drive screen access; a custom role gets each department dashboard it has a screen in. Older databases without `roles` fall back to the built-in defaults (`builtinPermissions`).
+- **Report a problem** (`problems`, open to everyone, `ProblemReportsView.tsx`): page, action, type, severity, description and up to a few images (2 MB each); the user gets a ticket number and sees **My reports**. The system admin sees every report and sets its status (New, In progress, Fixed, Closed), audited as `problems.status`.
+- **Audit log** shows each action as words (`auditActionLabel`: `booking.cancelled` → *Booking cancelled*); the raw key is on hover.

@@ -36,6 +36,7 @@ import {
   Trash2,
   Info,
   Wand2,
+  Paperclip,
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
@@ -649,7 +650,34 @@ const UcrDetail: React.FC<{
                   <td className="py-1.5 font-mono">{x.no}</td>
                   <td className="py-1.5">{fmtDate(x.date)}</td>
                   <td className="py-1.5">{x.issuer || ''}</td>
-                  <td className="py-1.5 text-right">
+                  <td className="py-1.5">
+                    {x.file ? (
+                      <a href={x.file.data} download={x.file.name} className="text-[var(--ac)] hover:underline inline-flex items-center gap-1">
+                        <Download className="w-3 h-3" /> {x.file.name}
+                      </a>
+                    ) : (
+                      <span className="text-[var(--mut)]">No scan</span>
+                    )}
+                  </td>
+                  <td className="py-1.5 text-right whitespace-nowrap">
+                    <label className="inline-flex cursor-pointer mr-2" title="Attach scan (PDF or image, up to 2 MB)" aria-label="Attach scan">
+                      <Paperclip className="w-3.5 h-3.5 text-[var(--mut)]" />
+                      <input
+                        type="file"
+                        accept="application/pdf,image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          if (file.size > 2 * 1024 * 1024) return alert('The file is larger than 2 MB.');
+                          const r = new FileReader();
+                          r.onload = () =>
+                            set('docs', (d.docs || []).map((y) => (y.id === x.id ? { ...y, file: { name: file.name, data: String(r.result) } } : y)));
+                          r.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
                     <button onClick={() => set('docs', (d.docs || []).filter((y) => y.id !== x.id))} aria-label="Remove document">
                       <Trash2 className="w-3.5 h-3.5 text-[var(--mut)]" />
                     </button>

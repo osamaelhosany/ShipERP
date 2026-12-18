@@ -21,7 +21,7 @@ Welcome to the developer handover package for **ShipERP** (`Remix ShipERP - Ship
 - [API Documentation](./API-DOCUMENTATION.md) — No HTTP API yet; internal APIs of `services/db.ts`, `utils/calculations.ts`, document import/export and every domain module (ledger, receivables, payables, banking, treasury, custody, assets, tax rates, HR, roles, master data), plus browser APIs used.
 - [Data Models](./DATA-MODELS.md) — Full entity reference for `ShipERPDatabase` (`shiperp.v1`), field tables, relationships, and validation rules.
 - [Integrations](./INTEGRATIONS.md) — Nafeza (link and locally checked rules), `.docx` via `jszip`, fillable PDF via `pdf-lib`, downloads in sandboxed viewers, browser storage/crypto/print APIs, and unused dependencies (`@google/genai`, `express`).
-- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens and chart colours, themes, typography, layout, print layouts, the 47-screen inventory by department, and the dd/mm/yyyy date rules.
+- [UI/UX Guide](./UI-UX-GUIDE.md) — Design tokens and chart colours, themes, typography, layout, print layouts, the 49-screen inventory by department, and the dd/mm/yyyy date rules.
 
 ### 4. Engineering Guides & Assessment
 - [Developer Onboarding Guide](./DEVELOPER-ONBOARDING.md) — Prerequisites, local setup, debugging tips, coding conventions, and step-by-step guide to adding new features.

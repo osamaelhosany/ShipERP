@@ -42,3 +42,7 @@
 - The release check does not yet look at demurrage & detention that has accrued but is not invoiced (no D&D engine, see the assessment), and does not record surrender of the full set of originals.
 - Finance users cannot open this screen, so the override is admin-only.
 - **Domain gaps:** no electronic B/L (DCSA eBL / platform) export, no B/L amendment history after issue (amendments are charged in FEAT-10 but the changed fields are not versioned), and no delivery order (D/O) document from this screen (D/O tracking lives in NAFEZA ACID, FEAT-06).
+
+## Cancelled status (December 2026, PR 45)
+
+New B/L status `cancelled`: set on draft / approved B/Ls when their booking is cancelled. The row shows *Cancelled with its booking* and has no edit or workflow actions.
