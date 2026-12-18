@@ -15,7 +15,7 @@ ShipERP has unit tests for its pure domain modules in `src/utils/`, run with Nod
 | `calculations.test.ts` | Minor units, liner and charter freight, TEU, invoice totals, net profit, ACID deadline, KPI bonus helper. |
 | `containerMoves.test.ts` | ISO 6346, dates, location; gate-out after gate-in; billing links block delete. |
 | `custody.test.ts` | Issue, expense and return; excess paid and rest returned; voiding a combined settlement. |
-| `dashboard.test.ts` | Due levels and months; Operations, Finance and HR dashboard figures and branch scope. |
+| `dashboard.test.ts` | Due levels and months; Export, Nafeza, Financial (with custodies and period close), HR and Admin dashboard figures and branch scope. |
 | `demo.test.ts` | No demo users outside a demo build; one-time password format. |
 | `dates.test.ts` | dd/mm/yyyy display and parsing, ISO conversion, past-day check. |
 | `fees.test.ts` | Legacy fee kinds, timing (cut-off, manifest, sailing), tariff precedence, totals. |

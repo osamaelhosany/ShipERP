@@ -3,15 +3,16 @@ import type { RoleDef, UserRole } from '../types/erp';
 /**
  * Department access by user role.
  * admin sees every department; ops / finance / hr see only their own department's dashboard and menus;
- * viewer keeps read-only access to the working screens and gets the operations dashboard.
+ * viewer keeps read-only access to the working screens and gets the export and import dashboards.
  */
-export type Department = 'ops' | 'import' | 'finance' | 'hr';
+/** Main dashboard tabs, in display order: Export, Import, Financial, Admin (system administration and HR). */
+export type Department = 'export' | 'import' | 'finance' | 'admin';
 
 export const DEPARTMENT_LABELS: Record<Department, string> = {
-  ops: 'Operations',
-  import: 'Import operations',
-  finance: 'Accounting & finance',
-  hr: 'HR & personnel',
+  export: 'Export',
+  import: 'Import',
+  finance: 'Financial',
+  admin: 'Admin',
 };
 
 export const ROLE_OPTIONS: Array<{ value: UserRole; label: string }> = [
@@ -31,27 +32,31 @@ export function dashboardsFor(role: UserRole | string): Department[] {
   if (custom) {
     const has = (views: string[]) => views.some((v) => custom.permissions.includes(`${v}.view`));
     const out: Department[] = [];
-    if (has(OPS_VIEWS.filter((v) => !v.startsWith('imp_')))) out.push('ops');
-    if (has(OPS_VIEWS.filter((v) => v.startsWith('imp_')))) out.push('import');
+    if (has(EXPORT_VIEWS)) out.push('export');
+    if (has(IMPORT_VIEWS)) out.push('import');
     if (has(FINANCE_VIEWS)) out.push('finance');
-    if (has(HR_VIEWS)) out.push('hr');
+    if (has([...HR_VIEWS, ...ADMIN_ONLY_VIEWS])) out.push('admin');
     return out;
   }
   switch (role) {
     case 'admin':
-      return ['ops', 'import', 'finance', 'hr'];
+      return ['export', 'import', 'finance', 'admin'];
     case 'finance':
       return ['finance'];
     case 'hr':
-      return ['hr'];
+      return ['admin'];
     case 'ops':
     case 'viewer':
     default:
-      return ['ops', 'import'];
+      return ['export', 'import'];
   }
 }
 
 export const OPS_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees', 'imp_files', 'imp_do', 'imp_dnd', 'imp_reports', 'imp_rates'];
+/** Screens behind the Export dashboard tab (booking to sailing). */
+export const EXPORT_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'ucr', 'refs', 'storage', 'fees'];
+/** Screens behind the Import dashboard tab. NAFEZA ACID and the e-manifest are Egyptian import formalities. */
+export const IMPORT_VIEWS = ['imp_files', 'imp_do', 'imp_dnd', 'imp_reports', 'imp_rates', 'acid'];
 export const FINANCE_VIEWS = [
   'accounting', 'clients', 'invoices', 'receipts', 'stmt', 'agstmt', 'arreports', 'vendors', 'bills', 'apreports', 'custody',
   'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout',

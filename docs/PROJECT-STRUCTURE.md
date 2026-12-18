@@ -40,7 +40,7 @@
     │   ├── assets.ts            # fixed assets and depreciation
     │   ├── taxRates.ts          # tax rates with effective dates
     │   ├── hr.ts                # employees, KPI library and scoring, commissions
-    │   ├── dashboard.ts         # Operations / Finance / HR dashboard figures
+    │   ├── dashboard.ts         # Export / Financial / Admin (system + HR) dashboard figures
     │   ├── roles.ts             # department access (canSeeView, dashboardsFor)
     │   ├── statements.ts        # ledger-driven P&L, balance sheet and VAT return
     │   ├── release.ts           # B/L cargo release check (all invoices and debit notes)
@@ -111,7 +111,7 @@
 ### Views
 | File | Screens |
 |---|---|
-| `DashboardView.tsx` | Operations, Finance and HR dashboards. |
+| `DashboardView.tsx` | Main dashboard: Export, Import, Financial and Admin tabs. |
 | `ShippingInstructionView.tsx` | SI / Declaration with PDF and .docx. |
 | `BookingsView.tsx` | Bookings. |
 | `BlsView.tsx` | B/L list and lifecycle (form in `BlForm.tsx`). |
