@@ -1,9 +1,10 @@
 /**
- * Department dashboards: pure figures for the Operations, Finance and HR dashboards.
+ * Main dashboard: pure figures for the Export, Financial and Admin (system + HR) tabs.
+ * The Import tab's figures come from `importDashboard` in imports.ts.
  * Money is returned in minor units; cross-currency totals are converted to the EGP base with the
  * document rate (else the rate of the document date), the same way the reference profit report does.
  */
-import type { Booking, ShipERPDatabase } from '../types/erp';
+import type { Booking, ProblemReport, ShipERPDatabase } from '../types/erp';
 import { calculateTeu, toMinor } from './calculations';
 import { docToEgp, computeRefProfit } from './refProfit';
 import { openDocs, agingBucket, AGING_BUCKETS } from './receivables';
@@ -15,6 +16,7 @@ import { acidValidity, egyptVoyages, voyageEta, manifestDeadline, pendingGateCou
 import { manifestVoyageKeys, manifestStatus } from './manifest';
 import { scorecards, currentPeriod, commissionOutstanding, monthlyGross } from './hr';
 import { custodyByEmployee } from './custody';
+import { ROLE_OPTIONS } from './roles';
 
 const DAY = 86400000;
 
@@ -89,7 +91,7 @@ export interface CutoffItem {
   level: DueLevel;
 }
 
-export interface OpsDashboard {
+export interface ExportDashboard {
   bookings: { requested: number; confirmed: number; cancelled: number; thisMonth: number };
   teu: { confirmed: number; byMonth: Array<{ month: string; teu: number }> };
   sailings: SailingRow[];
@@ -97,7 +99,6 @@ export interface OpsDashboard {
   bls: Record<'draft' | 'approved' | 'issued' | 'released', number>;
   containers: Array<{ stage: string; count: number }>;
   yard: { inYard: number; damaged: number };
-  nafeza: { missingAcid: number; acidExpiring: number; acidExpired: number; manifestDue: Array<{ key: string; hoursLeft: number; level: string; status: string }> };
   manifests: { pending: number; final: number };
 }
 
@@ -107,7 +108,7 @@ export function hasSi(db: ShipERPDatabase, b: Booking): boolean {
 }
 export const hasVgm = (b: Booking) => !!b.vgm && (b.vgm.containers || []).length > 0;
 
-export function opsDashboard(db: ShipERPDatabase, s: Scope): OpsDashboard {
+export function exportDashboard(db: ShipERPDatabase, s: Scope): ExportDashboard {
   const now = s.nowMs ?? Date.now();
   const ok = inScope(s);
   const bookings = db.bookings.filter(ok);
@@ -166,30 +167,6 @@ export function opsDashboard(db: ShipERPDatabase, s: Scope): OpsDashboard {
     if (v.cond && v.cond !== 'normal' && v.cond !== 'sound') damaged += 1;
   }
 
-  // Nafeza: ACID gate, ACID validity, e-manifest 48h deadline.
-  let acidExpiring = 0;
-  let acidExpired = 0;
-  for (const a of db.acids || []) {
-    const v = acidValidity(a, now);
-    if (!v) continue;
-    if (v.expired) acidExpired += 1;
-    else if (v.daysLeft <= 14 && !['on_bl', 'manifest_submitted', 'accepted', 'cleared'].includes(a.status)) acidExpiring += 1;
-  }
-  const manifestDue = egyptVoyages(bls, db.voy || {})
-    .map((v) => {
-      const st = v.info?.nafeza?.status || 'not_started';
-      if (['submitted', 'accepted', 'amended'].includes(st)) return null;
-      let eta = voyageEta(v.info);
-      if (!eta) {
-        const bk = v.bls.map((b) => db.bookings.find((x) => x.id === b.booking_id)).find((x) => x?.eta_pod);
-        if (bk?.eta_pod) eta = bk.eta_pod.length <= 10 ? `${bk.eta_pod}T00:00` : bk.eta_pod;
-      }
-      const dl = manifestDeadline(eta, now);
-      return dl ? { key: v.key, hoursLeft: dl.hoursLeft, level: dl.level as string, status: String(st) } : null;
-    })
-    .filter((x): x is { key: string; hoursLeft: number; level: string; status: string } => !!x && x.level !== 'ok')
-    .sort((a, b) => a.hoursLeft - b.hoursLeft);
-
   const scopedKeys = new Set(bls.map((b) => `${b.vessel} / ${b.voyage_no}`));
   const keys = manifestVoyageKeys(db).filter((k) => scopedKeys.has(k));
   const final = keys.filter((k) => manifestStatus(db, k) === 'final').length;
@@ -218,9 +195,47 @@ export function opsDashboard(db: ShipERPDatabase, s: Scope): OpsDashboard {
     },
     containers: Object.entries(stages).map(([stage, count]) => ({ stage, count })),
     yard: { inYard, damaged },
-    nafeza: { missingAcid: pendingGateCount(bls.filter((b) => isEgyptPort(b.pod)), db.acids || [], now), acidExpiring, acidExpired, manifestDue },
     manifests: { pending: keys.length - final, final },
   };
+}
+
+/* ================================================================== NAFEZA (Import tab) */
+
+/** Egyptian import formalities on Egypt-bound B/Ls: ACID loading gate, ACID validity, e-manifest 48h before berthing. */
+export interface NafezaAlerts {
+  missingAcid: number;
+  acidExpiring: number;
+  acidExpired: number;
+  manifestDue: Array<{ key: string; hoursLeft: number; level: string; status: string }>;
+}
+
+export function nafezaAlerts(db: ShipERPDatabase, s: Scope): NafezaAlerts {
+  const now = s.nowMs ?? Date.now();
+  const bls = db.bls.filter(inScope(s));
+  let acidExpiring = 0;
+  let acidExpired = 0;
+  for (const a of db.acids || []) {
+    const v = acidValidity(a, now);
+    if (!v) continue;
+    if (v.expired) acidExpired += 1;
+    else if (v.daysLeft <= 14 && !['on_bl', 'manifest_submitted', 'accepted', 'cleared'].includes(a.status)) acidExpiring += 1;
+  }
+  const manifestDue = egyptVoyages(bls, db.voy || {})
+    .map((v) => {
+      const st = v.info?.nafeza?.status || 'not_started';
+      if (['submitted', 'accepted', 'amended'].includes(st)) return null;
+      let eta = voyageEta(v.info);
+      if (!eta) {
+        const bk = v.bls.map((b) => db.bookings.find((x) => x.id === b.booking_id)).find((x) => x?.eta_pod);
+        if (bk?.eta_pod) eta = bk.eta_pod.length <= 10 ? `${bk.eta_pod}T00:00` : bk.eta_pod;
+      }
+      const dl = manifestDeadline(eta, now);
+      return dl ? { key: v.key, hoursLeft: dl.hoursLeft, level: dl.level as string, status: String(st) } : null;
+    })
+    .filter((x): x is { key: string; hoursLeft: number; level: string; status: string } => !!x && x.level !== 'ok')
+    .sort((a, b) => a.hoursLeft - b.hoursLeft);
+
+  return { missingAcid: pendingGateCount(bls.filter((b) => isEgyptPort(b.pod)), db.acids || [], now), acidExpiring, acidExpired, manifestDue };
 }
 
 /* ================================================================== FINANCE */
@@ -239,6 +254,10 @@ export interface FinanceDashboard {
   refs: { count: number; revenue: number; net: number; losses: number; top: Array<{ no: string; customer: string; net: number; marginPct: number }> };
   unbilledFees: { count: number; pending: number; byCcy: Array<{ currency: string; amount: number }> };
   cheques: { receivable: number; payable: number; items: Array<{ no: string; kind: 'received' | 'issued'; party: string; due: string; currency: string; amount: number; overdue: boolean }> };
+  /** Open employee custodies (cash advances on the CU ledger), per employee and currency. */
+  custodies: { count: number; overdue: number; rows: Array<{ emp: string; currency: string; open: number; due: number }> };
+  /** Books closed through (period lock), and full months before this one still open. */
+  period: { through: string | null; openMonths: number };
 }
 
 export function financeDashboard(db: ShipERPDatabase, s: Scope): FinanceDashboard {
@@ -336,6 +355,8 @@ export function financeDashboard(db: ShipERPDatabase, s: Scope): FinanceDashboar
       payable: chqEgp('issued'),
       items: chq.slice(0, 8).map((c) => ({ no: c.cheque_no, kind: c.kind, party: c.party_name || c.payee || '', due: c.due_date, currency: c.currency, amount: toMinor(c.amount), overdue: c.due_date < s.today })),
     },
+    custodies: custodySummary(db, s),
+    period: { through: db.period_lock?.through || null, openMonths: openMonthsSince(db.period_lock?.through || null, s.today) },
   };
 }
 
@@ -348,7 +369,6 @@ export interface HrDashboard {
   expiring: Array<{ who: string; what: string; date: string; daysLeft: number }>;
   kpi: { period: string; avg: number | null; scored: number; below: number; top: Array<{ owner: string; score: number }>; bottom: Array<{ owner: string; score: number }> };
   commissions: Array<{ currency: string; accrued: number; approved: number; paid: number }>;
-  custodies: { count: number; overdue: number; rows: Array<{ emp: string; currency: string; open: number; due: number }> };
 }
 
 const ACTIVE = ['active', 'probation', 'on_leave', 'suspended', '', undefined];
@@ -398,8 +418,6 @@ export function hrDashboard(db: ShipERPDatabase, s: Scope): HrDashboard {
     com.set(r.currency, c);
   }
 
-  const cust = custodyByEmployee(db, s.today);
-
   return {
     headcount: {
       total: staff.length,
@@ -414,6 +432,80 @@ export function hrDashboard(db: ShipERPDatabase, s: Scope): HrDashboard {
     expiring,
     kpi: { period, avg, scored: scores.length, below: scores.filter((x) => x.score < 75).length, top: scores.slice(0, 5), bottom: scores.slice(-3).reverse().filter((x) => x.score < 90) },
     commissions: [...com.values()],
-    custodies: { count: cust.reduce((n, r) => n + r.count, 0), overdue: cust.filter((r) => r.due > 0).length, rows: cust.slice(0, 6).map((r) => ({ emp: r.emp_name, currency: r.currency, open: r.open, due: r.due })) },
+  };
+}
+
+function custodySummary(db: ShipERPDatabase, s: Scope): FinanceDashboard['custodies'] {
+  const cust = custodyByEmployee(db, s.today);
+  return { count: cust.reduce((n, r) => n + r.count, 0), overdue: cust.filter((r) => r.due > 0).length, rows: cust.slice(0, 6).map((r) => ({ emp: r.emp_name, currency: r.currency, open: r.open, due: r.due })) };
+}
+
+/* ================================================================== ADMIN (system) */
+
+export type ProblemSeverity = ProblemReport['severity'];
+const SEVERITY_RANK: Record<ProblemSeverity, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+
+export interface AdminDashboard {
+  users: { total: number; active: number; inactive: number; mustChange: number; byRole: Array<{ role: string; count: number }> };
+  roles: { builtin: number; custom: number };
+  branches: { active: number; total: number };
+  problems: {
+    open: number;
+    bySeverity: Record<ProblemSeverity, number>;
+    items: Array<{ no: string; screen: string; type: ProblemReport['type']; severity: ProblemSeverity; status: ProblemReport['status']; by: string; date: string }>;
+  };
+  audit: { last7: number; recent: Array<{ at: string; user: string; action: string; detail: string }>; byUser: Array<{ user: string; count: number }> };
+}
+
+/** Full calendar months after `through` up to the end of the month before `today` (0 when closed through last month). */
+export function openMonthsSince(through: string | null, today: string): number {
+  const [ty, tm] = today.split('-').map(Number);
+  const lastClosable = ty * 12 + (tm - 2); // month index of the previous month
+  if (!through) return 0;
+  const [y, m, d] = through.split('-').map(Number);
+  const monthEnd = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  const closedIdx = y * 12 + (m - 1) - (d < monthEnd ? 1 : 0);
+  return Math.max(0, lastClosable - closedIdx);
+}
+
+/** System administration figures: accounts, roles, branches, open problem reports and audit activity. Company-wide. */
+export function adminDashboard(db: ShipERPDatabase, s: Scope): AdminDashboard {
+  const users = db.users || [];
+  const role = new Map<string, number>();
+  for (const u of users.filter((x) => x.active)) role.set(u.role, (role.get(u.role) || 0) + 1);
+
+  const open = (db.problems || []).filter((p) => p.status === 'new' || p.status === 'in_progress');
+  const bySeverity: Record<ProblemSeverity, number> = { critical: 0, high: 0, medium: 0, low: 0 };
+  for (const p of open) bySeverity[p.severity] = (bySeverity[p.severity] || 0) + 1;
+  const items = [...open]
+    .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity] || (b.created_at || '').localeCompare(a.created_at || ''))
+    .slice(0, 8)
+    .map((p) => ({ no: p.no, screen: p.screen, type: p.type, severity: p.severity, status: p.status, by: p.reporter || p.reported_by, date: (p.created_at || '').slice(0, 10) }));
+
+  const asOf = Date.parse(`${s.today}T23:59:59Z`);
+  const audit = [...(db.audit || [])].sort((a, b) => (b.at || '').localeCompare(a.at || ''));
+  const within = (days: number) => audit.filter((a) => {
+    const t = Date.parse(a.at);
+    return !isNaN(t) && t <= asOf && asOf - t < days * DAY;
+  });
+  const who = new Map<string, number>();
+  for (const a of within(30)) who.set(a.user || '-', (who.get(a.user || '-') || 0) + 1);
+
+  return {
+    users: {
+      total: users.length,
+      active: users.filter((u) => u.active).length,
+      inactive: users.filter((u) => !u.active).length,
+      mustChange: users.filter((u) => u.active && u.must_change).length,
+      byRole: [...role].map(([r, count]) => ({ role: r, count })).sort((a, b) => b.count - a.count),
+    },
+    roles: { builtin: ROLE_OPTIONS.length, custom: (db.roles || []).filter((r) => !r.builtin).length },
+    branches: { active: (db.branches || []).filter((b) => b.active).length, total: (db.branches || []).length },
+    problems: { open: open.length, bySeverity, items },
+    audit: {
+      last7: within(7).length,
+      recent: audit.slice(0, 8).map((a) => ({ at: a.at, user: a.user, action: a.action, detail: a.detail })),
+      byUser: [...who].map(([user, count]) => ({ user, count })).sort((a, b) => b.count - a.count).slice(0, 6),
+    },
   };
 }
