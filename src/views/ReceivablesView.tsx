@@ -4,7 +4,8 @@ import { vatRateOn } from '../utils/taxRates';
 import { InvoiceLine, MasterGenericItem, ShipERPDatabase, User } from '../types/erp';
 import { fromMinor, toMinor } from '../utils/calculations';
 import { BASE_CCY, LedgerError, fmtMoney, fxRate, isMoneyAccount } from '../utils/ledger';
-import { ArNoteDoc, ReceiptVoucherDoc } from '../components/documents/FinanceDocs';
+import { ArNoteDoc } from '../components/documents/FinanceDocs';
+import { receiptPrint } from '../components/documents/PrintLayoutDocs';
 import {
   AGING_BUCKETS,
   ArParty,
@@ -23,6 +24,8 @@ import { LedgerPanelProps, btnGhost, btnPrimary, canWriteFinance, cardCls, input
 import { Plus, X, Printer, Ban, Wallet, FileMinus, FilePlus, AlertTriangle } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 const today = () => new Date().toISOString().slice(0, 10);
 const partyKey = (p: Pick<ArParty, 'kind' | 'id'>) => `${p.kind}|${p.id}`;
@@ -388,11 +391,11 @@ export const ReceivablesView: React.FC<LedgerPanelProps & { onPrint?: (node: Rea
 
   const printReceipt = (id: string, d = db) => {
     const r = (d.receipts || []).find((x) => x.id === id);
-    if (r && onPrint) onPrint(<ReceiptVoucherDoc db={d} receipt={r} brand={d.brand} tpl={d.tpl} />);
+    if (r && onPrint) onPrint(receiptPrint(d, r));
   };
   const printNote = (id: string, d = db) => {
     const n = (d.arnotes || []).find((x) => x.id === id);
-    if (n && onPrint) onPrint(<ArNoteDoc db={d} note={n} brand={d.brand} tpl={d.tpl} />);
+    if (n && onPrint) onPrint(<ArNoteDoc db={d} note={n} brand={docBrand(d, 'notes')} tpl={d.tpl} />);
   };
 
   const voidCell = (id: string, status: string, onVoid: () => void) =>
@@ -562,7 +565,6 @@ export const ArReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
   const [partyK, setPartyK] = useState('');
   const [from, setFrom] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const brand = db.brand || {};
 
   const balances = partyBalances(db, kind === 'all' ? undefined : kind, asOf).filter((r) => r.fc !== 0);
   const docs = openDocs(db).filter((d) => (kind === 'all' || d.party.kind === kind) && d.date <= asOf);
@@ -583,18 +585,10 @@ export const ArReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
 
   const statementNode = party && stmt && (
     <div className="p-8 text-[12px] text-black bg-white">
-      <div className="flex justify-between items-start border-b-2 border-black pb-3 mb-4">
-        <div>
-          <div className="text-xl font-extrabold">{brand.name || 'ShipERP'}</div>
-          <div className="text-[10px]">{brand.address}</div>
-          {brand.tax_no && <div className="text-[10px]">Tax reg. {brand.tax_no}</div>}
-        </div>
-        <div className="text-right">
-          <div className="text-lg font-bold">STATEMENT OF ACCOUNT</div>
-          <div>{party.name} ({party.kind})</div>
-          <div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div>
-        </div>
-      </div>
+      <Letterhead brand={docBrand(db, 'statement')} title="Statement of account">
+        <div>{party.name} ({party.kind})</div>
+        <div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div>
+      </Letterhead>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Ref.</th><th>Description</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
         <tbody>

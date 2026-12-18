@@ -11,8 +11,12 @@ export interface PrintLayouts {
   booking: LayoutKey;
   bl: LayoutKey;
   manifest: LayoutKey;
+  /** Receipt voucher: money received from clients and agents against invoices. */
+  receipt: LayoutKey;
+  /** Payment voucher: money paid to vendors against bills. */
+  payment: LayoutKey;
 }
-export const DEFAULT_PRINT_LAYOUTS: PrintLayouts = { booking: 'A', bl: 'A', manifest: 'A' };
+export const DEFAULT_PRINT_LAYOUTS: PrintLayouts = { booking: 'A', bl: 'A', manifest: 'A', receipt: 'A', payment: 'A' };
 
 export const resolveLayouts = (p?: Partial<PrintLayouts>): PrintLayouts => {
   const ok = (v: unknown): v is LayoutKey => v === 'A' || v === 'B' || v === 'C';
@@ -20,6 +24,8 @@ export const resolveLayouts = (p?: Partial<PrintLayouts>): PrintLayouts => {
     booking: ok(p?.booking) ? p!.booking! : DEFAULT_PRINT_LAYOUTS.booking,
     bl: ok(p?.bl) ? p!.bl! : DEFAULT_PRINT_LAYOUTS.bl,
     manifest: ok(p?.manifest) ? p!.manifest! : DEFAULT_PRINT_LAYOUTS.manifest,
+    receipt: ok(p?.receipt) ? p!.receipt! : DEFAULT_PRINT_LAYOUTS.receipt,
+    payment: ok(p?.payment) ? p!.payment! : DEFAULT_PRINT_LAYOUTS.payment,
   };
 };
 

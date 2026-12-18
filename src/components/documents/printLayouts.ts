@@ -30,7 +30,7 @@ import {
 import { originalsText } from '../../utils/blLines.ts';
 
 /** Company brand; `lines` are the letterhead details chosen in Admin > Appearance > Document headers. */
-type Brand = (Partial<CompanyBrand> & { lines?: string[] }) | undefined;
+export type Brand = (Partial<CompanyBrand> & { lines?: string[] }) | undefined;
 
 /* ------------------------------------------------------------------ */
 /* Shared bits                                                          */
@@ -60,9 +60,9 @@ const brandLines = (b: Brand) =>
     .join('<br>');
 
 /** Full letterhead block. */
-const BRAND = (b: Brand, onDark = false) => `<div class="logo">${logoImg(b, onDark)}<div><div class="nm"${onDark ? ' style="color:#fff"' : ''}>${esc(brandName(b))}</div><div class="sb"${onDark ? ' style="color:#b9cde0"' : ''}>${brandLines(b)}</div></div></div>`;
+export const BRAND = (b: Brand, onDark = false) => `<div class="logo">${logoImg(b, onDark)}<div><div class="nm"${onDark ? ' style="color:#fff"' : ''}>${esc(brandName(b))}</div><div class="sb"${onDark ? ' style="color:#b9cde0"' : ''}>${brandLines(b)}</div></div></div>`;
 /** Small logo + name only. */
-const MINI = (b: Brand, city?: string) => `<div class="logo">${logoImg(b)}<div><div class="nm">${esc(brandName(b))}</div><div class="sb">${b?.lines ? brandLines(b) : esc(city || '')}</div></div></div>`;
+export const MINI = (b: Brand, city?: string) => `<div class="logo">${logoImg(b)}<div><div class="nm">${esc(brandName(b))}</div><div class="sb">${b?.lines ? brandLines(b) : esc(city || '')}</div></div></div>`;
 
 const dash = (v: unknown) => (v === undefined || v === null || String(v).trim() === '' ? '-' : esc(v));
 const kg = (v: unknown) => (num(v) ? fmtNum(num(v)) : '');
@@ -72,7 +72,7 @@ const firstLine = (v?: string) => {
   return /order( of)?\s*:?$/i.test(l[0] || '') && l[1] ? `${l[0]} ${l[1]}` : l[0] || '';
 };
 
-const page = (cls: string, body: string, land = false) =>
+export const page = (cls: string, body: string, land = false) =>
   `<div class="sheet ${land ? 'land ' : ''}${cls}">${body}</div>`;
 
 /* ------------------------------------------------------------------ */

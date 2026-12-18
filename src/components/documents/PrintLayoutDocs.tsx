@@ -1,6 +1,9 @@
 import React from 'react';
 import './printLayouts.css';
-import type { ShipERPDatabase } from '../../types/erp';
+import type { BillPayment, Receipt, ShipERPDatabase } from '../../types/erp';
+import { paymentVm, receiptVm } from '../../utils/vouchers';
+import { docBrand } from './docHeaders';
+import { renderVoucherHtml, type VoucherPrintInput } from './voucherLayouts';
 import { resolveLayouts, type LayoutKey } from '../../utils/printData';
 import {
   renderBlHtml,
@@ -34,4 +37,18 @@ export const BlLayoutDoc: React.FC<BlPrintInput & { layout: LayoutKey }> = ({ la
 
 export const ManifestLayoutDoc: React.FC<ManifestPrintInput & { layout: LayoutKey }> = ({ layout, ...input }) => (
   <Sheets html={renderManifestHtml(layout, input)} landscape />
+);
+
+export const VoucherLayoutDoc: React.FC<VoucherPrintInput & { layout: LayoutKey }> = ({ layout, ...input }) => (
+  <Sheets html={renderVoucherHtml(layout, input)} />
+);
+
+/** Receipt voucher (client / agent money against invoices) in the layout chosen under Appearance. */
+export const receiptPrint = (db: ShipERPDatabase, r: Receipt) => (
+  <VoucherLayoutDoc layout={layoutsFor(db).receipt} vm={receiptVm(db, r)} brand={docBrand(db, 'receipt')} />
+);
+
+/** Payment voucher (money paid to a vendor against bills) in the layout chosen under Appearance. */
+export const paymentPrint = (db: ShipERPDatabase, p: BillPayment) => (
+  <VoucherLayoutDoc layout={layoutsFor(db).payment} vm={paymentVm(db, p)} brand={docBrand(db, 'payment')} />
 );
