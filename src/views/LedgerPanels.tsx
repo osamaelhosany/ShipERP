@@ -498,6 +498,7 @@ export const SOURCE_LABELS: Record<string, string> = {
   commission: 'Commission',
   asset: 'Fixed asset',
   depreciation: 'Depreciation',
+  import_deposit: 'Import deposit',
   reversal: 'Reversal',
   legacy: 'Legacy',
 };

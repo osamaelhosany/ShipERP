@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Accounting → **Bills & payments** → tab **Direct costs** (the standalone `costs` route still exists but is not in the sidebar).
+- **Accessibility:** Vendors → **Bills & pay bills** → tab **Direct costs**. The stand-alone `costs` screen (`CostsView`, unguarded, not in the sidebar, with hard-coded sample defaults) was removed in the accounting restructure.
 - **Available Actions:**
   - Record direct cost with `Vendor / Supplier` (`required`), `Cost Category`, `Amount` (`min="0.01"`, `required`), `Currency` (`USD`, `EGP`, `EUR`), `Reference No. (Optional)`, and `Description / Memo`.
   - View consolidated EGP total and branch-filtered direct cost table.

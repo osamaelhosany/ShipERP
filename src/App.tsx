@@ -45,7 +45,6 @@ import { AcidView } from './views/AcidView';
 import { pendingGateCount } from './utils/nafeza';
 import { InvoicesView } from './views/InvoicesView';
 import { BillsView } from './views/BillsView';
-import { StatementsView } from './views/StatementsView';
 import { ReceivablesView, ArReportsView } from './views/ReceivablesView';
 import { syncInvoices } from './utils/receivables';
 import { lockedDocumentChanges, lockedMessage } from './utils/periodLock';
@@ -63,9 +62,7 @@ import { UcrView } from './views/UcrView';
 import { ImportView } from './views/ImportView';
 import { applyImportRates } from './utils/imports';
 import { ucrDisplay } from './utils/ucr';
-import { 
-  CostsView, RatesView 
-} from './views/FinanceExtraViews';
+import { RatesView } from './views/FinanceExtraViews';
 import { 
   ClientsView, VendorsView, HrView 
 } from './views/EntityViews';
@@ -93,29 +90,26 @@ const VIEW_TITLES: Record<ViewKey, string> = {
   imp_dnd: 'IMPORT — DEMURRAGE & DETENTION',
   imp_reports: 'IMPORT — DASHBOARD',
   imp_rates: 'IMPORT — IMPORT RATES',
-  vendors: 'ACCOUNTING — VENDORS',
-  clients: 'ACCOUNTING — CLIENTS & AGENTS',
+  vendors: 'VENDORS — VENDOR LIST',
+  clients: 'CUSTOMERS & AGENTS — CLIENT & AGENT LIST',
   accounting: 'ACCOUNTING — CHART OF ACCOUNTS & GENERAL LEDGER',
-  invoices: 'ACCOUNTING — INVOICES',
-  receipts: 'ACCOUNTING — RECEIPTS, DEBIT & CREDIT NOTES',
-  arreports: 'ACCOUNTING — CLIENT & AGENT REPORTS',
-  apreports: 'ACCOUNTING — VENDOR REPORTS',
+  invoices: 'CUSTOMERS & AGENTS — INVOICES',
+  receipts: 'CUSTOMERS & AGENTS — RECEIPTS, DEBIT & CREDIT NOTES',
+  arreports: 'CUSTOMERS & AGENTS — REPORTS',
+  apreports: 'VENDORS — REPORTS',
   custody: 'ACCOUNTING — EMPLOYEE CUSTODIES',
-  treasury: 'ACCOUNTING — TREASURY GENERAL LEDGER',
-  banks: 'ACCOUNTING — BANKS',
+  treasury: 'ACCOUNTING — TREASURY (DEBIT / CREDIT)',
+  banks: 'ACCOUNTING — BANK TRANSACTIONS',
   bankrec: 'ACCOUNTING — BANK RECONCILIATION',
-  cheques: 'ACCOUNTING — CHEQUES',
-  banktx: 'ACCOUNTING — DEPOSITS & WITHDRAWALS',
+  cheques: 'ACCOUNTING — BANK TRANSACTIONS',
+  banktx: 'ACCOUNTING — BANK TRANSACTIONS',
   bankstmt: 'ACCOUNTING — BANK STATEMENTS',
-  bills: 'ACCOUNTING — BILLS & PAYMENTS',
+  bills: 'VENDORS — BILLS & PAY BILLS',
   rates: 'ACCOUNTING — CURRENCIES & EXCHANGE RATES',
   taxreports: 'ACCOUNTING — TAX REPORTS',
   taxrates: 'ACCOUNTING — TAX RATES',
   finreports: 'ACCOUNTING — FINANCIAL REPORTS',
   invlayout: 'INVOICE LAYOUT CUSTOMIZER',
-  stmt: 'ACCOUNTING — CLIENT STATEMENTS',
-  agstmt: 'ACCOUNTING — AGENT STATEMENTS',
-  costs: 'DIRECT COSTS',
   refreport: 'REFERENCE PROFITABILITY REPORT',
   hr: 'HUMAN RESOURCES, KPI & COMMISSIONS',
   commissions: 'ACCOUNTING — EMPLOYEE COMMISSIONS',
@@ -618,24 +612,6 @@ export default function App() {
             />
           )}
 
-          {currentView === 'stmt' && (
-            <StatementsView
-              db={db}
-              user={currentUser}
-              kind="client"
-              onPrintStatement={handlePrintStatement}
-            />
-          )}
-
-          {currentView === 'agstmt' && (
-            <StatementsView
-              db={db}
-              user={currentUser}
-              kind="agent"
-              onPrintStatement={handlePrintStatement}
-            />
-          )}
-
           {currentView === 'refs' && (
             <ReferencesView
               db={db}
@@ -665,6 +641,7 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onNotify={notify}
+              onPrint={handlePrintStatement}
             />
           )}
 
@@ -740,16 +717,6 @@ export default function App() {
               onNavigate={setCurrentView}
               prefill={feePrefill}
               onClearPrefill={() => setFeePrefill(null)}
-            />
-          )}
-
-          {currentView === 'costs' && (
-            <CostsView
-              db={db}
-              user={currentUser}
-              selectedBranch={selectedBranch}
-              onSaveDb={handleSaveDb}
-              onNotify={notify}
             />
           )}
 

@@ -816,7 +816,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
                               <button
                                 onClick={() => {
                                   if (b.legacy_gl) {
-                                    alert('This bill was created before the general ledger. Post earlier bills first (Accounting › Vendor reports).');
+                                    alert('This bill was created before the general ledger. Post earlier bills first (Vendors › Reports).');
                                     return;
                                   }
                                   setPayModalBill(b);
