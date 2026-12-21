@@ -167,7 +167,7 @@ Each module has a matching `*.test.ts` file unless noted. Only the main entry po
 | `periodLock.ts` | `lockedDocumentChanges`, `lockedMessage` | Refuses saving invoice / bill changes dated in a closed period (used by `App.handleSaveDb`). |
 | `demo.ts` | `DEMO_MODE`, `tempPassword` | Demo-build switch (`VITE_DEMO`) and random one-time passwords. |
 | `masterData.ts` | `MASTER_CATEGORIES`, `MASTER_GROUPS`, `getCategory`, `saveDraft`, `validateDraft`, `upsertItem`, `removeItem`, `masterOptions`, `checkImoNumber`, `isUnLocode`, `isUnNumber` | Catalogue of lookup lists behind the All categories screen and `QuickSelect` "+ Add new". |
-| `dashboard.ts` | `opsDashboard`, `financeDashboard`, `hrDashboard`, `dueLevel`, `lastMonths` | Figures and series for the three department dashboards (no test for chart rendering). |
+| `dashboard.ts` | `exportDashboard`, `nafezaAlerts`, `financeDashboard`, `hrDashboard`, `adminDashboard`, `openMonthsSince`, `dueLevel`, `lastMonths` | Figures and series for the Export, Import (Nafeza), Financial and Admin dashboard tabs (no test for chart rendering). |
 | `blLines.ts` | `blLinesOf`, `blTotals`, `linesFromBooking`, `validateBlLines`, `migrateBlLines`, `partyBlock` | Container lines on a B/L (ISO 6346 numbers, seals, packages, weights, VGM). |
 | `refProfit.ts` | `computeRefProfit`, `syncRefDocuments`, `linkBookingToRef`, `classifyRevenueLine`, `classifyCost`, `toCsv` | Profit per shipment reference. |
 | `fees.ts` | `FEE_KINDS`, `feeTiming`, `tariffFor`, `feeTotals`, `feeInvoice`, `feeState` | Amendment and cancellation fees by timing relative to manifest filing. |

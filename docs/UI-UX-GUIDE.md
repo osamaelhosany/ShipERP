@@ -95,7 +95,7 @@ Access is by department (`src/utils/roles.ts`). **Ops** = operations users, **Fi
 | Group | Sidebar label | ViewKey | Who can open | Purpose |
 |---|---|---|---|---|
 | — | Login | `LoginScreen.tsx` | Everyone | Email/password sign-in and forced first-login password change |
-| — | Dashboard | `dashboard` | All | Department tabs (Operations, Import operations, Finance, HR) with KPIs, deadline lists and charts; last tab kept in `shiperp.dashtab` |
+| — | Dashboard | `dashboard` | All | Tabs Export, Import, Financial, Admin (system administration + HR & personnel) with KPIs, deadline lists and charts; last tab kept in `shiperp.dashtab` |
 | Operations | Shipping instructions | `shipping_inst` | Ops | SI / shipping declaration form, `.docx` and fillable PDF export/import, Containers & VGM window, transfer to booking |
 | Operations | Bookings | `bookings` | Ops | Liner and charter bookings, approval, credit check, VGM |
 | Operations | Bills of lading | `bls` | Ops | 7-section B/L form with container lines, draft → approved → issued → released, release check on every invoice and debit note of the shipment, admin override with reason |
