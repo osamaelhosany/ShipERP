@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar → **Accounting** → *General ledger* → **Chart of accounts** (`currentView === 'accounting'`).
+- **Accessibility:** Sidebar → **Accounting** → **Chart of accounts** (`currentView === 'accounting'`). Tabs: Chart of accounts, **Account ledger (debit / credit)** (any account or group for a period with running balance, printable; moved here from Treasury), Journal entries, Trial balance, Period close, Fixed assets & depreciation.
 - **Tabs (`AccountingView`):**
   1. **Chart of accounts** (`ChartOfAccountsPanel`): create / edit / delete accounts with code (next free code in the type's range when left blank), name, type, parent account, group (header) flag, currency, opening balance, description, active flag, and bank details for bank accounts. The tree shows balances rolled up to parents and the service items posting to each account.
   2. **Fixed assets & depreciation** (FEAT-33).

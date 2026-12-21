@@ -36,6 +36,7 @@ import { AccountOptions } from './TreasuryViews';
 import { Edit3, Lock, Plus, Printer, RotateCcw, X } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { canSeeView } from '../utils/roles';
 import { Letterhead } from '../components/documents/Letterhead';
 import { docBrand } from '../components/documents/docHeaders';
 
@@ -47,26 +48,29 @@ const addDays = (d: string, n: number) => {
   return t.toISOString().slice(0, 10);
 };
 
+/**
+ * Bank screens. Each sidebar item opens one screen: Bank statements and Bank reconciliation stand alone;
+ * Bank transactions groups the day-to-day bank work (debit / credit register, cheques, bank accounts).
+ */
 export const BankingView: React.FC<LedgerPanelProps & { initialTab?: BankTab; onPrint?: (node: React.ReactNode) => void }> = (props) => {
-  const [tab, setTab] = useState<BankTab>(props.initialTab || 'banks');
+  if (props.initialTab === 'reconciliation') return <ReconciliationPanel {...props} />;
+  if (props.initialTab === 'statements') return <StatementPanel {...props} />;
+  return <BankTransactionsScreen {...props} />;
+};
+
+const BankTransactionsScreen: React.FC<LedgerPanelProps & { initialTab?: BankTab; onPrint?: (node: React.ReactNode) => void }> = (props) => {
+  const [tab, setTab] = useState<BankTab>(props.initialTab === 'cheques' || props.initialTab === 'banks' ? props.initialTab : 'transactions');
+  const tabs = [
+    { key: 'transactions', label: 'Debit / credit transactions' },
+    { key: 'cheques', label: `Cheques (${(props.db.cheques || []).filter((c) => ['in_hand', 'deposited', 'issued'].includes(c.status)).length} open)` },
+    { key: 'banks', label: 'Bank accounts' },
+  ].filter((t) => t.key === 'transactions' || canSeeView(props.user.role, t.key));
   return (
     <div className="space-y-5">
-      <TabBar
-        active={tab}
-        onChange={(k) => setTab(k as BankTab)}
-        tabs={[
-          { key: 'banks', label: 'Banks' },
-          { key: 'reconciliation', label: 'Bank reconciliation' },
-          { key: 'cheques', label: `Cheques (${(props.db.cheques || []).filter((c) => ['in_hand', 'deposited', 'issued'].includes(c.status)).length} open)` },
-          { key: 'transactions', label: 'Deposits & withdrawals' },
-          { key: 'statements', label: 'Bank statements' },
-        ]}
-      />
-      {tab === 'banks' && <BanksPanel {...props} />}
-      {tab === 'reconciliation' && <ReconciliationPanel {...props} />}
-      {tab === 'cheques' && <ChequesPanel {...props} />}
+      <TabBar active={tab} onChange={(k) => setTab(k as BankTab)} tabs={tabs} />
       {tab === 'transactions' && <BankTxPanel {...props} />}
-      {tab === 'statements' && <StatementPanel {...props} />}
+      {tab === 'cheques' && <ChequesPanel {...props} />}
+      {tab === 'banks' && <BanksPanel {...props} />}
     </div>
   );
 };
@@ -580,7 +584,25 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
       setError(err instanceof Error ? err.message : String(err));
     }
   };
-  const list = (db.journals || []).filter((j) => j.source === 'bank' && (selectedBranch === 'all' || !j.branch_id || j.branch_id === selectedBranch));
+  const [view, setView] = useState({ acct: '', from: `${today().slice(0, 8)}01`, to: today(), all: false });
+  const shownBanks = view.acct ? banks.filter((b) => b.id === view.acct) : banks;
+  const entries = new Map((db.journals || []).map((j) => [j.id, j]));
+  const rows = postings(db, { acct: shownBanks.map((b) => b.id), from: view.from || undefined, to: view.to || undefined, branch: selectedBranch })
+    .filter((p) => view.all || p.source === 'bank')
+    .sort((x, y) => (x.date === y.date ? x.no.localeCompare(y.no) : x.date.localeCompare(y.date)));
+  const totals = new Map<string, { dr: number; cr: number }>();
+  for (const p of rows) {
+    const t = totals.get(p.currency) || { dr: 0, cr: 0 };
+    if (p.fc > 0) t.dr += p.fc;
+    else t.cr -= p.fc;
+    totals.set(p.currency, t);
+  }
+  const counterOf = (p: (typeof rows)[number]) =>
+    (entries.get(p.entry_id || '')?.lines || [])
+      .filter((l) => l.acct !== p.acct)
+      .map((l) => all.find((x) => x.id === l.acct)?.name || '')
+      .filter(Boolean)
+      .join(', ');
   return (
     <div className="space-y-5">
       {canWrite && (
@@ -599,29 +621,50 @@ const BankTxPanel: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onS
             <label className={labelCls}>Bank reference<input value={f.bank_ref} onChange={(e) => setF({ ...f, bank_ref: e.target.value })} className={inputCls} /></label>
             <label className={`${labelCls} sm:col-span-2`}>Description<input value={f.memo} onChange={(e) => setF({ ...f, memo: e.target.value })} className={inputCls} /></label>
           </div>
-          <p className="text-[10px] text-[var(--mut)] m-0">Deposits debit the bank, withdrawals credit it. For a transfer between currencies, enter the amount the bank actually credited; the difference to the book rate goes to FX gains / losses. Client receipts and vendor payments are recorded under Receipts and Bills & payments so balances stay right.</p>
+          <p className="text-[10px] text-[var(--mut)] m-0">Deposits debit the bank, withdrawals credit it. For a transfer between currencies, enter the amount the bank actually credited; the difference to the book rate goes to FX gains / losses. Client receipts are recorded under Customers & agents › Receipts and vendor payments under Vendors › Bills & pay bills, so balances stay right.</p>
           <div className="flex justify-end"><button type="submit" className={btnPrimary}>Post</button></div>
           {error && <p className="text-xs font-semibold text-red-500 m-0">{error}</p>}
         </form>
       )}
-      <div className={cardCls}>
+      <div className={`${cardCls} space-y-3`}>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className={`${labelCls} min-w-[240px]`}>Bank<select value={view.acct} onChange={(e) => setView({ ...view, acct: e.target.value })} className={inputCls}><option value="">All banks</option>{banks.map((b) => <option key={b.id} value={b.id}>{accountLabel(b)}</option>)}</select></label>
+          <label className={labelCls}>From<DateInput value={view.from} onChange={(e) => setView({ ...view, from: e.target.value })} className={inputCls} /></label>
+          <label className={labelCls}>To<DateInput value={view.to} onChange={(e) => setView({ ...view, to: e.target.value })} className={inputCls} /></label>
+          <label className="flex items-center gap-2 text-xs text-[var(--ink)] mb-2"><input type="checkbox" checked={view.all} onChange={(e) => setView({ ...view, all: e.target.checked })} /> Include receipts, bill payments and cheques</label>
+        </div>
+        <div className="overflow-x-auto">
         <table className="w-full text-left text-xs border-collapse">
-          <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>No.</th><th className={thCls}>Date</th><th className={thCls}>Description</th><th className={thCls}>Accounts</th><th className={`${thCls} text-right`}>EGP</th><th className={thCls}>Status</th></tr></thead>
+          <thead><tr className="border-b border-[var(--ln)] text-[var(--mut)]"><th className={thCls}>Date</th><th className={thCls}>No.</th><th className={thCls}>Bank</th><th className={thCls}>Source</th><th className={thCls}>Description</th><th className={thCls}>Other account</th><th className={`${thCls} text-right`}>Debit (in)</th><th className={`${thCls} text-right`}>Credit (out)</th><th className={thCls}>Status</th></tr></thead>
           <tbody className="divide-y divide-[var(--ln)]">
-            {list.length === 0 && <tr><td colSpan={6} className="py-6 text-center text-[var(--mut)] italic">No bank transactions yet.</td></tr>}
-            {list.map((j) => (
-              <tr key={j.id} className={j.status === 'reversed' ? 'opacity-50' : ''}>
-                <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{j.no}</td>
-                <td className="py-2.5 px-3">{fmtDate(j.date)}</td>
-                <td className="py-2.5 px-3">{j.memo}</td>
-                <td className="py-2.5 px-3 text-[11px]">{j.lines.map((l) => `${toMinor(l.debit) ? 'Dr' : 'Cr'} ${all.find((a) => a.id === l.acct)?.name || ''} ${l.currency} ${l.amount_fc}`).join(' · ')}</td>
-                <td className="py-2.5 px-3 text-right font-mono">{fmtMoney(j.lines.reduce((s, l) => s + toMinor(l.debit), 0))}</td>
-                <td className="py-2.5 px-3">{j.status === 'reversed' ? 'Reversed' : 'Posted'}</td>
-              </tr>
-            ))}
+            {rows.length === 0 && <tr><td colSpan={9} className="py-6 text-center text-[var(--mut)] italic">No bank transactions in this period.</td></tr>}
+            {rows.map((p) => {
+              const j = entries.get(p.entry_id || '');
+              return (
+                <tr key={p.id} className={j?.status === 'reversed' ? 'opacity-50' : ''}>
+                  <td className="py-2.5 px-3">{fmtDate(p.date)}</td>
+                  <td className="py-2.5 px-3 font-mono font-bold text-[var(--ac)]">{p.no}</td>
+                  <td className="py-2.5 px-3">{all.find((a) => a.id === p.acct)?.name}</td>
+                  <td className="py-2.5 px-3">{SOURCE_LABELS[p.source] || p.source}</td>
+                  <td className="py-2.5 px-3">{[p.party_name, p.memo].filter(Boolean).join(' · ')}</td>
+                  <td className="py-2.5 px-3 text-[11px] text-[var(--mut)]">{counterOf(p)}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-[var(--ok)]">{p.fc > 0 ? `${fmtMoney(p.fc)} ${p.currency}` : ''}</td>
+                  <td className="py-2.5 px-3 text-right font-mono text-red-400">{p.fc < 0 ? `${fmtMoney(-p.fc)} ${p.currency}` : ''}</td>
+                  <td className="py-2.5 px-3">{j?.status === 'reversed' ? 'Reversed' : j?.reversal_of ? 'Reversal' : 'Posted'}</td>
+                </tr>
+              );
+            })}
           </tbody>
+          {totals.size > 0 && (
+            <tfoot>
+              {[...totals.entries()].map(([cur, t]) => (
+                <tr key={cur} className="border-t-2 border-[var(--ln)] font-bold"><td colSpan={6} className="py-2 px-3">Totals {cur}</td><td className="py-2 px-3 text-right font-mono">{fmtMoney(t.dr)}</td><td className="py-2 px-3 text-right font-mono">{fmtMoney(t.cr)}</td><td /></tr>
+              ))}
+            </tfoot>
+          )}
         </table>
-        <p className="text-[10px] text-[var(--mut)] mt-3 mb-0">To correct a transaction, reverse it under Chart of accounts › Journal entries.</p>
+        </div>
+        <p className="text-[10px] text-[var(--mut)] m-0">Debit = money into the bank, credit = money out. To correct a transaction, reverse it under Chart of accounts › Journal entries. For one bank's running balance, open Bank statements.</p>
       </div>
     </div>
   );

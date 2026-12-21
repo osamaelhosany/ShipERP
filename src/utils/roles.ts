@@ -58,9 +58,9 @@ export const EXPORT_VIEWS = ['shipping_inst', 'bookings', 'bls', 'manifest', 'ma
 /** Screens behind the Import dashboard tab. NAFEZA ACID and the e-manifest are Egyptian import formalities. */
 export const IMPORT_VIEWS = ['imp_files', 'imp_do', 'imp_dnd', 'imp_reports', 'imp_rates', 'acid'];
 export const FINANCE_VIEWS = [
-  'accounting', 'clients', 'invoices', 'receipts', 'stmt', 'agstmt', 'arreports', 'vendors', 'bills', 'apreports', 'custody',
+  'accounting', 'clients', 'invoices', 'receipts', 'arreports', 'vendors', 'bills', 'apreports', 'custody',
   'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout',
-  'costs', 'refreport', 'commissions',
+  'refreport', 'commissions',
 ];
 /** Operations screens finance also works in: fee approval and fee invoicing. */
 export const FINANCE_SHARED_OPS_VIEWS = ['fees'];
@@ -114,30 +114,27 @@ export const PERMISSION_MODULES: Array<{ group: string; key: string; label: stri
   { group: 'Import', key: 'imp_reports', label: 'Import dashboard' },
   { group: 'Import', key: 'imp_rates', label: 'Import rates' },
   { group: 'Accounting', key: 'accounting', label: 'Chart of accounts' },
-  { group: 'Accounting', key: 'clients', label: 'Clients & agents' },
-  { group: 'Accounting', key: 'invoices', label: 'Invoices' },
-  { group: 'Accounting', key: 'receipts', label: 'Receipts, debit & credit notes' },
-  { group: 'Accounting', key: 'stmt', label: 'Client statements' },
-  { group: 'Accounting', key: 'agstmt', label: 'Agent statements' },
-  { group: 'Accounting', key: 'arreports', label: 'Client & agent reports' },
-  { group: 'Accounting', key: 'vendors', label: 'Vendors' },
-  { group: 'Accounting', key: 'bills', label: 'Bills & payments' },
-  { group: 'Accounting', key: 'apreports', label: 'Vendor reports' },
-  { group: 'Accounting', key: 'costs', label: 'Direct costs' },
+  { group: 'Accounting', key: 'treasury', label: 'Treasury (debit / credit)' },
+  { group: 'Accounting', key: 'banktx', label: 'Bank transactions' },
+  { group: 'Accounting', key: 'cheques', label: 'Cheques (in bank transactions)' },
+  { group: 'Accounting', key: 'banks', label: 'Bank accounts (in bank transactions)' },
+  { group: 'Accounting', key: 'bankstmt', label: 'Bank statements' },
+  { group: 'Accounting', key: 'bankrec', label: 'Bank reconciliation' },
+  { group: 'Accounting', key: 'finreports', label: 'Financial reports' },
+  { group: 'Accounting', key: 'taxreports', label: 'Tax reports' },
   { group: 'Accounting', key: 'refreport', label: 'Reference profitability' },
   { group: 'Accounting', key: 'custody', label: 'Employee custodies' },
   { group: 'Accounting', key: 'commissions', label: 'Employee commissions' },
-  { group: 'Accounting', key: 'treasury', label: 'Treasury general ledger' },
-  { group: 'Accounting', key: 'banks', label: 'Banks' },
-  { group: 'Accounting', key: 'bankrec', label: 'Bank reconciliation' },
-  { group: 'Accounting', key: 'cheques', label: 'Cheques' },
-  { group: 'Accounting', key: 'banktx', label: 'Deposits & withdrawals' },
-  { group: 'Accounting', key: 'bankstmt', label: 'Bank statements' },
   { group: 'Accounting', key: 'rates', label: 'Currencies & FX rates' },
   { group: 'Accounting', key: 'taxrates', label: 'Tax rates' },
-  { group: 'Accounting', key: 'taxreports', label: 'Tax reports' },
-  { group: 'Accounting', key: 'finreports', label: 'Financial reports' },
   { group: 'Accounting', key: 'invlayout', label: 'Invoice layout' },
+  { group: 'Customers & agents', key: 'clients', label: 'Clients & agents' },
+  { group: 'Customers & agents', key: 'invoices', label: 'Invoices' },
+  { group: 'Customers & agents', key: 'receipts', label: 'Receipts, debit & credit notes' },
+  { group: 'Customers & agents', key: 'arreports', label: 'Reports (balances, aging, statements)' },
+  { group: 'Vendors', key: 'vendors', label: 'Vendors' },
+  { group: 'Vendors', key: 'bills', label: 'Bills & pay bills' },
+  { group: 'Vendors', key: 'apreports', label: 'Reports (balances, aging, statements)' },
   { group: 'Admin', key: 'hr', label: 'HR, KPIs & commissions' },
   { group: 'Admin', key: 'masters', label: 'All categories' },
   { group: 'Admin', key: 'company', label: 'Company profile' },
@@ -149,7 +146,7 @@ export const PERMISSION_MODULES: Array<{ group: string; key: string; label: stri
 
 /** Screens that are read-only by nature: only the View permission applies. */
 export const VIEW_ONLY_MODULES = new Set([
-  'manifestreports', 'stmt', 'agstmt', 'arreports', 'apreports', 'refreport', 'bankstmt', 'taxreports', 'finreports', 'imp_reports', 'audit',
+  'manifestreports', 'arreports', 'apreports', 'refreport', 'bankstmt', 'taxreports', 'finreports', 'imp_reports', 'audit',
 ]);
 
 export const permKey = (module: string, action: PermissionAction) => `${module}.${action}`;
@@ -192,7 +189,26 @@ export function resolveRoles(saved: RoleDef[] | undefined): RoleDef[] {
 let registry: RoleDef[] = [];
 /** Called by the app with the saved roles so screen access follows them. */
 export function setRoleRegistry(saved: RoleDef[] | undefined): void {
-  registry = saved || [];
+  registry = (saved || []).map((r) => ({ ...r, permissions: upgradeRetiredPermissions(r.permissions) }));
+}
+
+/**
+ * Screens retired in the accounting restructure and the screen that now does their job: the invoice-only
+ * client / agent statements gave way to the statement of account under Customers & agents › Reports, and the
+ * unlinked direct-costs screen to the Direct costs tab of Vendors › Bills & pay bills.
+ */
+export const RETIRED_VIEWS: Record<string, string> = { stmt: 'arreports', agstmt: 'arreports', costs: 'bills' };
+
+/** A saved role's keys with each retired screen's key carried over to its replacement (only actions it has). */
+export function upgradeRetiredPermissions(keys: string[] | undefined): string[] {
+  const out = new Set<string>();
+  for (const k of keys || []) {
+    const [mod, action] = k.split('.');
+    const to = RETIRED_VIEWS[mod];
+    if (!to) out.add(k);
+    else if (modulePermissionKeys(to).includes(permKey(to, action as PermissionAction))) out.add(permKey(to, action as PermissionAction));
+  }
+  return [...out];
 }
 
 /** A custom role, or a built-in whose permissions were edited (admin is never overridden). */

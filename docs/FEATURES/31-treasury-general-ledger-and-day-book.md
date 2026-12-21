@@ -3,22 +3,21 @@
 ## Feature Information
 - **Feature Name:** Treasury General Ledger & Treasury Day Book
 - **Feature ID:** `FEAT-31`
-- **Description:** Cash management for the line's cash boxes and banks: an Excel-like per-currency cash register (day book) with inline posting, editing and deletion; a treasury summary of every bank and cash box; an account ledger with running balance; and cash receipt / payment vouchers.
+- **Description:** Cash management for the line's cash boxes and banks: an Excel-like per-currency cash register (day book) with inline posting, editing and deletion; and a summary of every bank and cash box. (The account ledger moved to Chart of accounts › Account ledger; the cash receipt / payment voucher tab was removed in the accounting restructure because the day book posts the same movements.)
 - **Business Purpose:** Cashiers record petty cash movements quickly (port dues, stamps, driver advances, client cash payments) while every row is still a balanced journal entry tied to the employee, client / agent, vendor, reference, booking and B/L it concerns.
 - **Target User / Actor:** Finance and Admin write; `viewer` read-only.
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar → **Accounting** → *Treasury* → **Treasury general ledger** (`currentView === 'treasury'`). Finance dashboard → **Treasury**.
+- **Accessibility:** Sidebar → **Accounting** → **Treasury (debit / credit)** (`currentView === 'treasury'`). Tabs: **Daily transactions (debit / credit)** and **Cash & bank summary**. Finance dashboard → **Treasury**.
 - **Tabs (`TreasuryView`):**
   1. **Treasury day book** (default, `TreasuryDayBook`): one register per currency (EGP first) with opening balance and running balance. Columns: date, employee, client / agent, vendor, account type, description, reference, booking no., B/L no., debit, credit, balance, currency. Daily totals, filters for cash box, dates and free text, **Print** and **CSV**.
      - Typing in the last row and pressing post creates a balanced entry against the chosen cash box. The counter account defaults to the party's control account (client → `1310`, agent → `1320`, vendor → `2110`, employee → `1410`) or can be picked.
      - **Edit** (pencil) changes a row in place; **Delete** (bin) asks for an inline confirmation. Both reverse the old entry on its own date (and repost the corrected one for an edit), so the ledger keeps the full trail. Audit actions `treasury.edited`, `treasury.deleted`.
      - Edited and deleted pairs are hidden unless **Show edited and deleted rows** is ticked.
      - Rows posted from other screens (receipts, bill payments, custodies, cheques) and bank-reconciled rows are locked, with the reason shown.
-  2. **Treasury summary:** every bank and cash box for a period with opening, debit, credit, closing and EGP equivalent.
-  3. **General ledger (debit / credit):** any account with debit / credit columns and running balance, printable.
-  4. **Cash receipt & payment vouchers:** quick voucher against any account.
+  2. **Cash & bank summary:** every bank and cash box for a period with opening, debit, credit, closing and EGP equivalent.
+  Sundry cash income and expenses are typed in the day book with the account type set to the income or expense account. Bank-side sundry movements go through Bank transactions.
 
 ## Technical Implementation
 - **Source Files:** `src/views/TreasuryViews.tsx` (`TreasuryView`, `AccountOptions`), `src/views/TreasuryDayBook.tsx`, `src/utils/treasury.ts`, `src/utils/ledger.ts`.

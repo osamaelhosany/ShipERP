@@ -7,7 +7,7 @@ This directory documents every feature implemented in ShipERP, grouped by depart
 ---
 
 ## Access model in one paragraph
-Screens are grouped into three departments. `admin` sees everything; `ops` sees Operations and Import screens; `finance` sees Accounting screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users, Roles & permissions and Audit log are admin only; Report a problem is open to everyone. Since PR 44 roles are data: admin can edit a built-in role or create custom roles screen by screen (FEAT-23). Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
+Screens are grouped into departments: Operations, Import, Accounting, Customers & agents, Vendors and Admin. `admin` sees everything; `ops` sees Operations and Import screens; `finance` sees the Accounting, Customers & agents and Vendors screens; both also see **All categories**. `hr` sees only HR. `viewer` sees every working screen except HR and the admin screens, read-only. Dashboard and Appearance are open to everyone; Company profile, Branches, Users, Roles & permissions and Audit log are admin only; Report a problem is open to everyone. Since PR 44 roles are data: admin can edit a built-in role or create custom roles screen by screen (FEAT-23). Rules live in `src/utils/roles.ts` (`canSeeView`) and are applied by the sidebar and by `App.tsx`, which sends a user who lands on a screen outside their department back to the dashboard. Write buttons are further limited inside each screen (see *Write roles*).
 
 ## Feature inventory
 
@@ -39,22 +39,30 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 ### Accounting
 | ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
-| FEAT-14 | Chart of accounts, journal entries, trial balance, period close | `AccountingView.tsx`, `LedgerPanels.tsx`, `PeriodClosePanel.tsx`, `utils/ledger.ts`, `utils/periodLock.ts` | admin, finance | Implemented | [14](./14-accounting-and-reconciliation.md) |
-| FEAT-33 | Fixed assets & depreciation | `FixedAssetsPanel.tsx`, `utils/assets.ts` | admin, finance | Implemented | [33](./33-fixed-assets-and-depreciation.md) |
-| FEAT-18 | Clients & agents directory | `EntityViews.tsx` (`ClientsView`) | admin, finance, ops | Implemented | [18](./18-clients-directory.md) |
-| FEAT-11 | Customer & agent invoices | `InvoicesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [11](./11-invoicing-and-receivables.md) |
-| FEAT-29 | Receipts, debit & credit notes, client & agent reports | `ReceivablesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [29](./29-receipts-debit-and-credit-notes.md) |
-| FEAT-12 | Client & agent statements (older screens) | `StatementsView.tsx`, `StatementDoc.tsx` | n/a | Superseded by FEAT-29 statements | [12](./12-client-and-agent-statements.md) |
-| FEAT-19 | Vendors directory | `EntityViews.tsx` (`VendorsView`) | admin, finance, ops | Implemented | [19](./19-vendors-directory.md) |
-| FEAT-27 | Vendor bills, bill payments, vendor reports | `BillsView.tsx`, `PayablesView.tsx`, `utils/payables.ts` | admin, finance | Implemented | [27](./27-vendor-bills-and-payables.md) |
-| FEAT-13 | Direct costs register | `BillsView.tsx` (`costs` tab), `FinanceExtraViews.tsx` (`CostsView`) | admin, finance in Bills; `CostsView` not guarded | Implemented (not posted to the ledger) | [13](./13-direct-costs-tracking.md) |
+| FEAT-14 | Chart of accounts, account ledger (debit / credit), journal entries, trial balance, period close | `AccountingView.tsx`, `LedgerPanels.tsx`, `AccountLedgerPanel.tsx`, `PeriodClosePanel.tsx`, `utils/ledger.ts`, `utils/periodLock.ts` | admin, finance | Implemented | [14](./14-accounting-and-reconciliation.md) |
+| FEAT-31 | Treasury: daily debit / credit day book, cash & bank summary | `TreasuryViews.tsx`, `TreasuryDayBook.tsx`, `utils/treasury.ts` | admin, finance | Implemented | [31](./31-treasury-general-ledger-and-day-book.md) |
+| FEAT-32 | Bank transactions (debit / credit register, cheques, bank accounts), bank statements, bank reconciliation | `BankingView.tsx`, `utils/banking.ts` | admin, finance | Implemented | [32](./32-banks-cheques-and-reconciliation.md) |
+| FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx`, `utils/statements.ts` | n/a | Implemented (ledger-driven) | [28](./28-taxes-and-financial-reports.md) |
 | FEAT-30 | Employee custodies | `TreasuryViews.tsx` (`CustodyView`), `utils/custody.ts` | admin, finance | Implemented | [30](./30-employee-custodies.md) |
-| FEAT-31 | Treasury general ledger & day book | `TreasuryViews.tsx`, `TreasuryDayBook.tsx`, `utils/treasury.ts` | admin, finance | Implemented | [31](./31-treasury-general-ledger-and-day-book.md) |
-| FEAT-32 | Banks, cheques, deposits / withdrawals, reconciliation, statements | `BankingView.tsx`, `utils/banking.ts` | admin, finance | Implemented | [32](./32-banks-cheques-and-reconciliation.md) |
+| FEAT-33 | Fixed assets & depreciation (tab of Chart of accounts) | `FixedAssetsPanel.tsx`, `utils/assets.ts` | admin, finance | Implemented | [33](./33-fixed-assets-and-depreciation.md) |
 | FEAT-16 | Currencies & dated FX rates | `FinanceExtraViews.tsx` (`RatesView`) | admin, finance | Implemented | [16](./16-exchange-rates-and-fx-calculator.md) |
 | FEAT-34 | Tax rates with effective dates | `TaxRatesView.tsx`, `utils/taxRates.ts` | admin, finance | Implemented | [34](./34-tax-rates.md) |
-| FEAT-28 | Tax reports & financial statements | `FinancialReportsView.tsx`, `utils/statements.ts` | n/a | Implemented (ledger-driven) | [28](./28-taxes-and-financial-reports.md) |
 | FEAT-17 | Invoice layout customizer (invoice print designer) | `InvoiceDesignerView.tsx` | not guarded | Implemented | [17](./17-invoice-layout-customizer.md) |
+
+### Customers & agents
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-18 | Clients & agents list | `EntityViews.tsx` (`ClientsView`) | admin, finance, ops | Implemented | [18](./18-clients-directory.md) |
+| FEAT-11 | Customer & agent invoices | `InvoicesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [11](./11-invoicing-and-receivables.md) |
+| FEAT-29 | Receipts, debit & credit notes; Reports (balances, aging, statement of account) | `ReceivablesView.tsx`, `utils/receivables.ts` | admin, finance | Implemented | [29](./29-receipts-debit-and-credit-notes.md) |
+| FEAT-12 | Client & agent statements (invoice-only screens) | — | n/a | **Removed** in the accounting restructure; use Reports › Statement of account | [12](./12-client-and-agent-statements.md) |
+
+### Vendors
+| ID | Feature | Main source | Write roles | Status | Doc |
+|---|---|---|---|---|---|
+| FEAT-19 | Vendor list | `EntityViews.tsx` (`VendorsView`) | admin, finance, ops | Implemented | [19](./19-vendors-directory.md) |
+| FEAT-27 | Vendor bills, pay bills, vendor reports | `BillsView.tsx`, `PayablesView.tsx`, `utils/payables.ts` | admin, finance | Implemented | [27](./27-vendor-bills-and-payables.md) |
+| FEAT-13 | Direct costs register | `BillsView.tsx` (`costs` tab) | admin, finance | Implemented (not posted to the ledger); the stand-alone `CostsView` screen was removed | [13](./13-direct-costs-tracking.md) |
 
 ### Admin & HR
 | ID | Feature | Main source | Write roles | Status | Doc |
@@ -74,16 +82,13 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | — | — | Dashboard (`dashboard`) |
 | Operations | — | Shipping instructions (`shipping_inst`), Bookings (`bookings`), Bills of lading (`bls`), Manifest (`manifest`), Manifest reports (`manifestreports`), NAFEZA ACID (`acid`), UCR tracking (`ucr`), References (`refs`), Container storage (`storage`), Amend & cancel fees (`fees`) |
 | Import | — | Import files (`imp_files`), Delivery orders & release (`imp_do`), Demurrage & detention (`imp_dnd`), Import dashboard (`imp_reports`), Import rates (`imp_rates`) |
-| Accounting | General ledger | Chart of accounts (`accounting`) |
-| Accounting | Clients & agents | Clients & agents (`clients`), Invoices (`invoices`), Receipts, debit & credit notes (`receipts`), Client statements (`stmt`), Agent statements (`agstmt`), Client & agent reports (`arreports`) |
-| Accounting | Vendors | Vendors (`vendors`), Bills & payments (`bills`), Vendor reports (`apreports`) |
-| Accounting | Custodies | Employee custodies (`custody`), Employee commissions (`commissions`) |
-| Accounting | Treasury | Treasury general ledger (`treasury`) |
-| Accounting | Banks | Banks (`banks`), Bank reconciliation (`bankrec`), Cheques (`cheques`), Deposits & withdrawals (`banktx`), Bank statements (`bankstmt`) |
-| Accounting | Settings & reports | Currencies & FX rates (`rates`), Tax rates (`taxrates`), Tax reports (`taxreports`), Financial reports (`finreports`), Invoice layout (`invlayout`) |
+| Accounting | — | Chart of accounts (`accounting`), Treasury (debit / credit) (`treasury`), Bank transactions (`banktx`; tabs Cheques `cheques` and Bank accounts `banks`), Bank statements (`bankstmt`), Bank reconciliation (`bankrec`) |
+| Accounting | More | Financial reports (`finreports`), Tax reports (`taxreports`), Employee custodies (`custody`), Employee commissions (`commissions`), Currencies & FX rates (`rates`), Tax rates (`taxrates`), Invoice layout (`invlayout`) |
+| Customers & agents | — | Clients & agents (`clients`), Invoices (`invoices`), Receipts, debit & credit notes (`receipts`), Reports (`arreports`) |
+| Vendors | — | Vendors (`vendors`), Bills & pay bills (`bills`), Reports (`apreports`) |
 | Admin | — | HR, KPIs & commissions (`hr`), All categories (`masters`), Appearance (`appearance`), Company profile (`company`), Branches (`branches`), Users (`users`), Roles & permissions (`roles`), Audit log (`audit`), Report a problem (`problems`) |
 
-Routes `costs` (direct costs) and `refreport` (reference profitability) are still routed in `App.tsx` and reached from inside other screens.
+Route `refreport` (reference profitability) is reached from References and the dashboard. `banks` and `cheques` still route (dashboard links, saved permissions) and open Bank transactions on that tab. Retired keys `stmt`, `agstmt` and `costs` are gone; a saved role holding them is read as `arreports` / `bills` (`upgradeRetiredPermissions` in `utils/roles.ts`).
 
 ## Cross-cutting observations
 - **One ledger:** invoices and bills are posted by `syncInvoices` / `syncBills` on every save (`App.handleSaveDb`); receipts, notes, payments, custodies, treasury rows, cheques, bank transactions, commissions and depreciation post through `postEntry`. Corrections reverse; nothing posted is deleted.

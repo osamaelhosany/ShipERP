@@ -59,8 +59,8 @@
         ├── ShippingInstructionView.tsx, BookingsView.tsx, BlsView.tsx
         ├── ManifestView.tsx, ManifestReportsView.tsx, AcidView.tsx, UcrView.tsx, ImportView.tsx
         ├── ReferenceViews.tsx (References, Reference profit report), OperationsViews.tsx (Storage; re-exports), FeesView.tsx
-        ├── AccountingView.tsx, LedgerPanels.tsx, FixedAssetsPanel.tsx
-        ├── InvoicesView.tsx, ReceivablesView.tsx, StatementsView.tsx
+        ├── AccountingView.tsx, LedgerPanels.tsx, AccountLedgerPanel.tsx, FixedAssetsPanel.tsx
+        ├── InvoicesView.tsx, ReceivablesView.tsx
         ├── BillsView.tsx, PayablesView.tsx
         ├── TreasuryViews.tsx (Custodies, Treasury), TreasuryDayBook.tsx, BankingView.tsx
         ├── FinanceExtraViews.tsx (Costs, Currencies & FX, Invoice layout), TaxRatesView.tsx, FinancialReportsView.tsx
@@ -121,13 +121,12 @@
 | `ReferenceViews.tsx` | References and reference profit report. |
 | `OperationsViews.tsx` | Container storage; re-exports References, Reference report and Fees. |
 | `FeesView.tsx` | Amend & cancel fees. |
-| `AccountingView.tsx`, `LedgerPanels.tsx`, `FixedAssetsPanel.tsx` | Chart of accounts, journal entries, trial balance, fixed assets. |
+| `AccountingView.tsx`, `LedgerPanels.tsx`, `AccountLedgerPanel.tsx`, `FixedAssetsPanel.tsx` | Chart of accounts, account ledger (debit / credit), journal entries, trial balance, fixed assets. |
 | `InvoicesView.tsx` | Invoices. |
 | `ReceivablesView.tsx` | Receipts, debit & credit notes; client & agent reports. |
-| `StatementsView.tsx` | Older client / agent statements. |
 | `BillsView.tsx`, `PayablesView.tsx` | Bills, payments, direct costs; vendor reports. |
-| `TreasuryViews.tsx`, `TreasuryDayBook.tsx` | Employee custodies; treasury day book, summary, ledger, vouchers. |
-| `BankingView.tsx` | Banks, reconciliation, cheques, deposits & withdrawals, statements. |
+| `TreasuryViews.tsx`, `TreasuryDayBook.tsx` | Employee custodies; treasury day book (debit / credit) and cash & bank summary. |
+| `BankingView.tsx` | Bank transactions (debit / credit register, cheques, bank accounts), bank statements, bank reconciliation. |
 | `FinanceExtraViews.tsx` | Direct costs (standalone), currencies & FX rates, invoice layout. |
 | `TaxRatesView.tsx`, `FinancialReportsView.tsx` | Tax rates; VAT return and ledger-driven financial statements. |
 | `PeriodClosePanel.tsx` | Accounting › Period close tab: close / reopen the books, pre-close checks, history. |

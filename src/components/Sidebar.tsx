@@ -63,9 +63,6 @@ export type ViewKey =
   | 'banktx'
   | 'bankstmt'
   | 'bills'
-  | 'stmt'
-  | 'agstmt'
-  | 'costs'
   | 'accounting'
   | 'refreport'
   | 'rates'
@@ -124,7 +121,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     } catch (e) {
       // ignore
     }
-    return { Operations: true, Import: true, Accounting: true, Admin: true };
+    return { Operations: true, Import: true, Accounting: true, 'Customers & agents': true, Vendors: true, Admin: true };
   });
 
   const toggleDept = (deptName: string) => {
@@ -142,18 +139,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
   // Keep active department open automatically
   useEffect(() => {
     const opsKeys = ['shipping_inst', 'bookings', 'bls', 'manifest', 'manifestreports', 'acid', 'ucr', 'refs', 'storage', 'fees'];
-    const accKeys = ['vendors', 'clients', 'accounting', 'invoices', 'receipts', 'arreports', 'apreports', 'custody', 'treasury', 'banks', 'bankrec', 'cheques', 'banktx', 'bankstmt', 'bills', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'stmt', 'agstmt', 'costs', 'refreport', 'commissions'];
+    const accKeys = ['accounting', 'treasury', 'banktx', 'bankstmt', 'bankrec', 'banks', 'cheques', 'custody', 'commissions', 'rates', 'taxrates', 'taxreports', 'finreports', 'invlayout', 'refreport'];
+    const arKeys = ['clients', 'invoices', 'receipts', 'arreports'];
+    const apKeys = ['vendors', 'bills', 'apreports'];
     const admKeys = ['hr', 'masters', 'company', 'branches', 'users', 'roles', 'audit', 'appearance', 'problems'];
-
-    if (opsKeys.includes(currentView) && !openDepts.Operations) {
-      setOpenDepts((prev) => ({ ...prev, Operations: true }));
-    } else if (currentView.startsWith('imp_') && !openDepts.Import) {
-      setOpenDepts((prev) => ({ ...prev, Import: true }));
-    } else if (accKeys.includes(currentView) && !openDepts.Accounting) {
-      setOpenDepts((prev) => ({ ...prev, Accounting: true }));
-    } else if (admKeys.includes(currentView) && !openDepts.Admin) {
-      setOpenDepts((prev) => ({ ...prev, Admin: true }));
-    }
+    const dept = opsKeys.includes(currentView)
+      ? 'Operations'
+      : currentView.startsWith('imp_')
+        ? 'Import'
+        : accKeys.includes(currentView)
+          ? 'Accounting'
+          : arKeys.includes(currentView)
+            ? 'Customers & agents'
+            : apKeys.includes(currentView)
+              ? 'Vendors'
+              : admKeys.includes(currentView)
+                ? 'Admin'
+                : '';
+    if (dept && openDepts[dept] === false) setOpenDepts((prev) => ({ ...prev, [dept]: true }));
   }, [currentView]);
 
   const departments: Array<{
@@ -192,29 +195,37 @@ export const Sidebar: React.FC<SidebarProps> = ({
       name: 'Accounting',
       icon: '💰',
       items: [
-        { key: 'accounting', label: 'Chart of accounts', icon: <Landmark className="w-4 h-4" />, section: 'General ledger' },
-        { key: 'clients', label: 'Clients & agents', icon: <Users className="w-4 h-4" />, section: 'Clients & agents' },
+        { key: 'accounting', label: 'Chart of accounts', icon: <Landmark className="w-4 h-4" /> },
+        { key: 'treasury', label: 'Treasury (debit / credit)', icon: <Scale className="w-4 h-4" /> },
+        { key: 'banktx', label: 'Bank transactions', icon: <Coins className="w-4 h-4" /> },
+        { key: 'bankstmt', label: 'Bank statements', icon: <FileText className="w-4 h-4" /> },
+        { key: 'bankrec', label: 'Bank reconciliation', icon: <ShieldCheck className="w-4 h-4" /> },
+        { key: 'finreports', label: 'Financial reports', icon: <BarChart3 className="w-4 h-4" />, section: 'More' },
+        { key: 'taxreports', label: 'Tax reports', icon: <Scale className="w-4 h-4" /> },
+        { key: 'custody', label: 'Employee custodies', icon: <Briefcase className="w-4 h-4" /> },
+        { key: 'commissions', label: 'Employee commissions', icon: <Percent className="w-4 h-4" /> },
+        { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" /> },
+        { key: 'taxrates', label: 'Tax rates', icon: <Scale className="w-4 h-4" /> },
+        { key: 'invlayout', label: 'Invoice layout', icon: <Palette className="w-4 h-4" /> },
+      ],
+    },
+    {
+      name: 'Customers & agents',
+      icon: '🤝',
+      items: [
+        { key: 'clients', label: 'Clients & agents', icon: <Users className="w-4 h-4" /> },
         { key: 'invoices', label: 'Invoices', icon: <Receipt className="w-4 h-4" />, badge: badgeCounts.invoices },
         { key: 'receipts', label: 'Receipts, debit & credit notes', icon: <Coins className="w-4 h-4" /> },
-        { key: 'stmt', label: 'Client statements', icon: <FileText className="w-4 h-4" /> },
-        { key: 'agstmt', label: 'Agent statements', icon: <FileText className="w-4 h-4" /> },
-        { key: 'arreports', label: 'Client & agent reports', icon: <BarChart3 className="w-4 h-4" /> },
-        { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" />, section: 'Vendors' },
-        { key: 'bills', label: 'Bills & payments', icon: <DollarSign className="w-4 h-4" /> },
-        { key: 'apreports', label: 'Vendor reports', icon: <BarChart3 className="w-4 h-4" /> },
-        { key: 'custody', label: 'Employee custodies', icon: <Briefcase className="w-4 h-4" />, section: 'Custodies' },
-        { key: 'commissions', label: 'Employee commissions', icon: <Percent className="w-4 h-4" /> },
-        { key: 'treasury', label: 'Treasury general ledger', icon: <Scale className="w-4 h-4" />, section: 'Treasury' },
-        { key: 'banks', label: 'Banks', icon: <Building className="w-4 h-4" />, section: 'Banks' },
-        { key: 'bankrec', label: 'Bank reconciliation', icon: <ShieldCheck className="w-4 h-4" /> },
-        { key: 'cheques', label: 'Cheques', icon: <FileSpreadsheet className="w-4 h-4" /> },
-        { key: 'banktx', label: 'Deposits & withdrawals', icon: <Coins className="w-4 h-4" /> },
-        { key: 'bankstmt', label: 'Bank statements', icon: <FileText className="w-4 h-4" /> },
-        { key: 'rates', label: 'Currencies & FX rates', icon: <Coins className="w-4 h-4" />, section: 'Settings & reports' },
-        { key: 'taxrates', label: 'Tax rates', icon: <Scale className="w-4 h-4" /> },
-        { key: 'taxreports', label: 'Tax reports', icon: <Scale className="w-4 h-4" /> },
-        { key: 'finreports', label: 'Financial reports', icon: <BarChart3 className="w-4 h-4" /> },
-        { key: 'invlayout', label: 'Invoice layout', icon: <Palette className="w-4 h-4" /> },
+        { key: 'arreports', label: 'Reports', icon: <BarChart3 className="w-4 h-4" /> },
+      ],
+    },
+    {
+      name: 'Vendors',
+      icon: '🚚',
+      items: [
+        { key: 'vendors', label: 'Vendors', icon: <Truck className="w-4 h-4" /> },
+        { key: 'bills', label: 'Bills & pay bills', icon: <DollarSign className="w-4 h-4" /> },
+        { key: 'apreports', label: 'Reports', icon: <BarChart3 className="w-4 h-4" /> },
       ],
     },
     {
