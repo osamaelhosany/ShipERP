@@ -1,4 +1,5 @@
 import { docBrand } from './components/documents/docHeaders';
+import { Letterhead } from './components/documents/Letterhead';
 import { InvoiceDesignerView } from './views/InvoiceDesignerView';
 import { InvoiceDesignDoc } from './components/documents/InvoiceDesignDoc';
 import { activeDesign, buildCtx } from './components/documents/invoiceDesign';
@@ -330,6 +331,11 @@ export default function App() {
     });
   };
 
+  /** Vouchers, notes and other single documents. */
+  const handlePrintDocument = (docElement: React.ReactNode) => {
+    setPrintDoc({ title: 'Document preview', content: docElement });
+  };
+
   const handlePrintStatement = (docElement: React.ReactNode) => {
     setPrintDoc({
       title: 'Statement & Report Preview',
@@ -341,7 +347,7 @@ export default function App() {
     if (!db || !booking.vgm) return;
     setPrintDoc({
       title: `SOLAS VGM Declaration — ${booking.no}`,
-      content: <VgmCertificateDoc booking={booking} brand={db.brand} />,
+      content: <VgmCertificateDoc booking={booking} brand={docBrand(db, 'vgm')} />,
     });
   };
 
@@ -351,16 +357,9 @@ export default function App() {
       title: `Vendor Bill — ${bill.no}`,
       content: (
         <div className="bl max-w-[820px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
-          <div className="flex justify-between items-start border-b-2 border-black pb-3 mb-4">
-            <div>
-              <h2 className="text-lg font-black uppercase m-0">{db.brand?.name || 'ShipERP'}</h2>
-              <div className="text-[11px] text-gray-600">{db.brand?.address || ''}</div>
-            </div>
-            <div className="text-right">
-              <div className="text-base font-black uppercase">VENDOR BILL / PAYABLE</div>
-              <div className="font-mono font-bold text-sm">{bill.no}</div>
-            </div>
-          </div>
+          <Letterhead brand={docBrand(db, 'bill')} title="Vendor bill / payable">
+            <div className="font-mono font-bold text-sm">{bill.no}</div>
+          </Letterhead>
           <div className="grid grid-cols-2 gap-3 border border-black p-3 mb-4 text-[11px]">
             <div>
               <div><strong>Vendor:</strong> {bill.vendor}</div>
@@ -570,12 +569,13 @@ export default function App() {
               selectedBranch={selectedBranch}
               onSaveDb={handleSaveDb}
               onPrintInvoice={handlePrintInvoice}
+              onPrintDoc={handlePrintDocument}
               onNotify={notify}
             />
           )}
 
           {currentView === 'receipts' && (
-            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintStatement} />
+            <ReceivablesView db={db} user={currentUser} selectedBranch={selectedBranch} onSaveDb={handleSaveDb} onNotify={notify} onPrint={handlePrintDocument} />
           )}
 
           {(['banks', 'bankrec', 'cheques', 'banktx', 'bankstmt'] as ViewKey[]).includes(currentView) && (
@@ -615,6 +615,7 @@ export default function App() {
               onSaveDb={handleSaveDb}
               onNotify={notify}
               onPrintBill={handlePrintBill}
+              onPrint={handlePrintDocument}
             />
           )}
 

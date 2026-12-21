@@ -35,6 +35,7 @@ import {
 } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { paymentPrint } from '../components/documents/PrintLayoutDocs';
 
 interface BillsViewProps {
   db: ShipERPDatabase;
@@ -43,6 +44,8 @@ interface BillsViewProps {
   onSaveDb: (newDb: ShipERPDatabase) => void;
   onNotify?: (msg: string) => void;
   onPrintBill?: (bill: VendorBill) => void;
+  /** Prints a payment voucher. */
+  onPrint?: (node: React.ReactNode) => void;
 }
 
 export const BillsView: React.FC<BillsViewProps> = ({
@@ -52,7 +55,10 @@ export const BillsView: React.FC<BillsViewProps> = ({
   onSaveDb,
   onNotify,
   onPrintBill,
+  onPrint,
 }) => {
+  const [postedPay, setPostedPay] = useState<string | null>(null);
+  const postedPayRec = postedPay ? (db.billpays || []).find((p) => p.id === postedPay) : undefined;
   const [activeTab, setActiveTab] = useState<'bills' | 'payments' | 'costs'>('bills');
   const [statusFilter, setStatusFilter] = useState<'all' | 'unpaid' | 'paid'>('all');
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -358,6 +364,17 @@ export const BillsView: React.FC<BillsViewProps> = ({
 
   return (
     <div className="space-y-6">
+      {postedPayRec && (
+        <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs">
+          <span className="font-semibold text-[var(--ink)]">Payment {postedPayRec.no} posted to {postedPayRec.vendor_name}.</span>
+          {onPrint && (
+            <button onClick={() => onPrint(paymentPrint(db, postedPayRec))} className="px-3 py-1.5 rounded-lg bg-[var(--ac)] text-[var(--onac)] font-semibold cursor-pointer">
+              <Printer className="w-3.5 h-3.5 inline -mt-0.5" /> Print payment voucher
+            </button>
+          )}
+          <button onClick={() => setPostedPay(null)} className="ml-auto p-1 text-[var(--mut)] cursor-pointer" aria-label="Dismiss"><X className="w-3.5 h-3.5" /></button>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2 border-b border-[var(--ln)] pb-3">
         <button
           onClick={() => setActiveTab('bills')}
@@ -393,8 +410,8 @@ export const BillsView: React.FC<BillsViewProps> = ({
 
       {activeTab === 'payments' && (
         <div className="space-y-5">
-          {canWrite && <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} />}
-          <BillPaymentsList db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} />
+          {canWrite && <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} onPosted={setPostedPay} />}
+          <BillPaymentsList db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} onPrint={onPrint} />
         </div>
       )}
 
@@ -1004,7 +1021,7 @@ export const BillsView: React.FC<BillsViewProps> = ({
       {payModalBill && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-start justify-center p-6 overflow-y-auto" onClick={() => setPayModalBill(null)}>
           <div className="w-full max-w-4xl" onClick={(e) => e.stopPropagation()}>
-            <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} initialVendor={billVendor(payModalBill).id} initialBillId={payModalBill.id} onDone={() => setPayModalBill(null)} />
+            <BillPaymentForm db={db} user={user} selectedBranch={selectedBranch} onSaveDb={onSaveDb} onNotify={onNotify} initialVendor={billVendor(payModalBill).id} initialBillId={payModalBill.id} onPosted={setPostedPay} onDone={() => setPayModalBill(null)} />
           </div>
         </div>
       )}
