@@ -15,7 +15,7 @@ Screens are grouped into three departments. `admin` sees everything; `ops` sees 
 | ID | Feature | Main source | Write roles | Status | Doc |
 |---|---|---|---|---|---|
 | FEAT-01 | Sign-in, forced password change, demo sign-ins | `LoginScreen.tsx`, `App.tsx` | n/a | Implemented (client-only session) | [01](./01-authentication-and-session.md) |
-| FEAT-02 | Department dashboards (Operations, Import operations, Finance, HR) | `DashboardView.tsx`, `utils/dashboard.ts` | n/a | Implemented | [02](./02-dashboard-control-center.md) |
+| FEAT-02 | Main dashboard (Export, Import, Financial, Admin) | `DashboardView.tsx`, `utils/dashboard.ts` | n/a | Implemented | [02](./02-dashboard-control-center.md) |
 
 ### Operations
 | ID | Feature | Main source | Write roles | Status | Doc |

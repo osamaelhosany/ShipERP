@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar → **Accounting** → *Custodies* → **Employee custodies** (`currentView === 'custody'`). Also a quick action on the HR dashboard.
+- **Accessibility:** Sidebar → **Accounting** → *Custodies* → **Employee custodies** (`currentView === 'custody'`). Open custodies also show on the dashboard's Financial tab.
 - **Tabs:** `Open custodies`, `Due custodies` (past their settle-by date, with a red warning), `By employee` (balances per employee), `All`.
 - **New custody:** employee (from Employees master data, with “+ Add new…”), date, purpose, optional reference, paying bank / cash box, currency, amount and settle-by date.
 - **Settle:** one settlement can hold several expense receipts (expense account, amount, VAT, description, receipt number).
@@ -28,7 +28,7 @@
 - **Data Model:** `Custody` and `CustodySettlement` in `src/types/erp.ts`; stored in `db.custodies`. Journal `source: 'custody'`.
 
 ## Feature Dependencies
-- FEAT-14 (ledger), FEAT-20 (employees), FEAT-31 (cash boxes appear in the treasury day book), FEAT-02 (HR dashboard “Custodies outstanding”).
+- FEAT-14 (ledger), FEAT-20 (employees), FEAT-31 (cash boxes appear in the treasury day book), FEAT-02 (Financial tab “Employee custodies”).
 
 ## Developer Notes
 - Custody amounts are tracked in EGP for balances (`CUSTODY_BASE = 'EGP'`); a foreign-currency custody is converted at its own rate.

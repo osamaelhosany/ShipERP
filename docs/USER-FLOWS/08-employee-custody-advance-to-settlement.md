@@ -32,7 +32,7 @@ sequenceDiagram
 
 ## 4. Detailed Steps & System Responses
 1. **Issue** (`issueCustody`): number assigned, journal `source: 'custody'`, party = employee.
-2. **Follow-up:** *Due custodies* lists custodies past their settle-by date; *By employee* totals open amounts; the HR dashboard shows *Custodies outstanding*.
+2. **Follow-up:** *Due custodies* lists custodies past their settle-by date; *By employee* totals open amounts; the dashboard's Financial tab shows *Employee custodies*.
 3. **Settle** (`settleCustodyFull`): several receipts in one settlement, with automatic excess or return.
 4. **Void** (`voidSettlement`, `voidCustody`): reverses the whole settlement or the issue; a reason is required.
 

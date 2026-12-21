@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { opsDashboard, financeDashboard, hrDashboard, dueLevel, lastMonths } from './dashboard.ts';
+import { exportDashboard, nafezaAlerts, financeDashboard, hrDashboard, adminDashboard, openMonthsSince, dueLevel, lastMonths } from './dashboard.ts';
 import type { ShipERPDatabase } from '../types/erp';
 
 const TODAY = '2026-12-04';
@@ -66,8 +66,8 @@ test('dueLevel and lastMonths', () => {
   assert.deepEqual(lastMonths('2026-02-15', 3), ['2025-12', '2026-01', '2026-02']);
 });
 
-test('operations dashboard: bookings, TEU, sailings, SI/VGM vs cut-off, branch scope', () => {
-  const d = opsDashboard(db(), scope);
+test('export dashboard: bookings, TEU, sailings, SI/VGM vs cut-off, branch scope', () => {
+  const d = exportDashboard(db(), scope);
   assert.deepEqual(d.bookings, { requested: 1, confirmed: 2, cancelled: 0, thisMonth: 2 });
   assert.equal(d.teu.confirmed, 5);
   assert.equal(d.sailings.length, 1);
@@ -99,9 +99,64 @@ test('finance dashboard: revenue in EGP, aging on open balance, payables, cheque
   assert.equal(d.cheques.receivable, 200 * 100);
   assert.equal(d.unbilledFees.count, 1);
   assert.deepEqual(d.unbilledFees.byCcy, [{ currency: 'USD', amount: 5000 }]);
+  // Employee custodies are cash advances on the ledger: they sit on the Financial tab.
+  assert.equal(d.custodies.count, 1);
+  assert.equal(d.custodies.overdue, 1);
+  assert.deepEqual(d.period, { through: null, openMonths: 0 });
+  const locked = financeDashboard({ ...db(), period_lock: { through: '2026-10-31', by: 'a@x', at: '2026-11-03T10:00:00Z' } } as ShipERPDatabase, scope);
+  assert.deepEqual(locked.period, { through: '2026-10-31', openMonths: 1 });
 });
 
-test('HR dashboard: headcount, expiring documents, KPI, commissions, custodies', () => {
+test('Nafeza alerts only look at Egypt-bound B/Ls', () => {
+  // Test B/Ls discharge at ITGOA: nothing for the ACID gate or the Egyptian e-manifest.
+  assert.deepEqual(nafezaAlerts(db(), scope), { missingAcid: 0, acidExpiring: 0, acidExpired: 0, manifestDue: [] });
+});
+
+test('openMonthsSince counts full months left open after the period lock', () => {
+  assert.equal(openMonthsSince('2026-11-30', TODAY), 0);
+  assert.equal(openMonthsSince('2026-10-31', TODAY), 1);
+  assert.equal(openMonthsSince('2026-11-15', TODAY), 1);
+  assert.equal(openMonthsSince('2025-12-31', TODAY), 11);
+  assert.equal(openMonthsSince(null, TODAY), 0);
+});
+
+test('admin dashboard: users, roles, branches, open problems by severity, audit', () => {
+  const base = db();
+  const d = adminDashboard(
+    {
+      ...base,
+      users: [
+        { id: 'u1', name: 'Admin', email: 'a@x', pass: '', role: 'admin', branches: [], active: true, created_at: '' },
+        { id: 'u2', name: 'Ops', email: 'o@x', pass: '', role: 'ops', branches: ['b1'], active: true, must_change: true, created_at: '' },
+        { id: 'u3', name: 'Ops 2', email: 'o2@x', pass: '', role: 'ops', branches: ['b1'], active: true, created_at: '' },
+        { id: 'u4', name: 'Old', email: 'x@x', pass: '', role: 'finance', branches: [], active: false, must_change: true, created_at: '' },
+      ],
+      roles: [{ id: 'ops', name: 'Operations', builtin: true, permissions: [] }, { id: 'acid_desk', name: 'ACID desk', permissions: ['acid.view'] }],
+      problems: [
+        { id: 'p1', no: 'PR-1', screen: 'Bookings', action: 'Save', type: 'business_logic', severity: 'medium', description: '', files: [], status: 'new', reported_by: 'o@x', created_at: '2026-12-01T09:00:00Z' },
+        { id: 'p2', no: 'PR-2', screen: 'Invoices', action: 'Print', type: 'ui_ux', severity: 'critical', description: '', files: [], status: 'in_progress', reported_by: 'f@x', created_at: '2026-11-20T09:00:00Z' },
+        { id: 'p3', no: 'PR-3', screen: 'B/L', action: 'Issue', type: 'other', severity: 'high', description: '', files: [], status: 'fixed', reported_by: 'o@x', created_at: '2026-12-02T09:00:00Z' },
+      ],
+      audit: [
+        { at: '2026-12-03T10:00:00Z', user: 'o@x', action: 'booking.created', detail: 'BK1' },
+        { at: '2026-12-01T10:00:00Z', user: 'o@x', action: 'booking.edited', detail: 'BK1' },
+        { at: '2026-11-10T10:00:00Z', user: 'a@x', action: 'user.created', detail: 'o@x' },
+      ],
+    } as unknown as ShipERPDatabase,
+    scope,
+  );
+  assert.deepEqual(d.users, { total: 4, active: 3, inactive: 1, mustChange: 1, byRole: [{ role: 'ops', count: 2 }, { role: 'admin', count: 1 }] });
+  assert.deepEqual(d.roles, { builtin: 5, custom: 1 });
+  assert.deepEqual(d.branches, { active: 1, total: 1 });
+  assert.equal(d.problems.open, 2);
+  assert.deepEqual(d.problems.items.map((p) => p.no), ['PR-2', 'PR-1']);
+  assert.equal(d.problems.bySeverity.critical, 1);
+  assert.equal(d.audit.last7, 2);
+  assert.equal(d.audit.recent[0].action, 'booking.created');
+  assert.deepEqual(d.audit.byUser, [{ user: 'o@x', count: 2 }, { user: 'a@x', count: 1 }]);
+});
+
+test('HR section of the Admin dashboard: headcount, expiring documents, KPI, commissions', () => {
   const d = hrDashboard(db(), scope);
   assert.equal(d.headcount.total, 2);
   assert.equal(d.headcount.onLeave, 1);
@@ -115,6 +170,4 @@ test('HR dashboard: headcount, expiring documents, KPI, commissions, custodies',
   assert.equal(d.kpi.period, '2026-12');
   assert.equal(d.kpi.avg, 80);
   assert.deepEqual(d.commissions, [{ currency: 'USD', accrued: 10000, approved: 0, paid: 0 }]);
-  assert.equal(d.custodies.count, 1);
-  assert.equal(d.custodies.overdue, 1);
 });

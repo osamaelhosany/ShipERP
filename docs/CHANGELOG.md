@@ -1,5 +1,11 @@
 # Documentation Changelog
 
+## 2026-12-18 — Main dashboard split into Export, Import, Financial, Admin
+
+- **FEAT-02:** tabs are now Export, Import, Financial and Admin, in that order. The Operations tab became Export; NAFEZA ACID and e-manifest alerts moved to Import; employee custodies moved from HR to Financial; Financial shows how far the books are closed; the new Admin tab has System administration (users, roles, branches, problem reports, audit activity) and HR & personnel. `hr` users get the Admin tab with HR only.
+- **FEAT-23 / UI guide / API reference:** dashboard names and functions.
+- Tests: `dashboard.test.ts` and `roles.test.ts` cover the admin figures, period-close months, Nafeza alerts and custom-role tabs.
+
 ## 2026-12-18 — Receipt and payment voucher layouts; letterheads on every print
 
 - FEAT-29: receipt voucher in three layouts (A classic, B modern, C two copies per page) with settled-before and balance-after per invoice. FEAT-11: receipt icon on invoices that have a receipt; print banner after Receive payment.

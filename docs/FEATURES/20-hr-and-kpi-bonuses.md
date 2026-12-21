@@ -9,7 +9,7 @@
 - **Implementation Status:** Implemented.
 
 ## User Experience
-- **Accessibility:** Sidebar → **Admin** → **HR, KPIs & commissions** (`currentView === 'hr'`), visible to `admin` and `hr` only. HR dashboard quick action.
+- **Accessibility:** Sidebar → **Admin** → **HR, KPIs & commissions** (`currentView === 'hr'`), visible to `admin` and `hr` only. Quick action on the dashboard's Admin tab (HR & personnel section).
 - **Tabs:**
   1. **Employees:** search and status filter; form with sections *Personal* (name, national ID, birth date, gender, nationality, marital status), *Contact* (mobile, phone, email, address, emergency contact), *Employment* (department from the Departments master, title, manager, hire date, employment type, status, contract end, end date, linked ShipERP user) and *Pay & statutory* (salary, allowances, currency, pay method, bank and IBAN, social insurance no., tax no.). Several documents per employee with type and expiry; documents due within 30 days are flagged. Number `EMP-...` is assigned automatically.
      - Entering a 14-digit **Egyptian national ID** validates it and fills birth date and gender (`parseEgyptianNationalId`).
@@ -25,12 +25,12 @@
 - **Data Model:** `Employee`, `EmployeeDoc`, `KpiRecord`, `EmpCommission` in `src/types/erp.ts`; stored in `db.emps`, `db.empdocs`, `db.kpis`, `db.commissions`. Department names come from the **Departments** master-data category (`departmentNames`).
 
 ## Feature Dependencies
-- FEAT-14 (ledger), FEAT-15 (reference profit), FEAT-21 (departments, employees category), FEAT-23 (linked users), FEAT-02 (HR dashboard).
+- FEAT-14 (ledger), FEAT-15 (reference profit), FEAT-21 (departments, employees category), FEAT-23 (linked users), FEAT-02 (Admin tab, HR & personnel).
 
 ## Developer Notes
 - The old hard-coded KPI bonus column was removed.
 - **Access:** the commission register is also an Accounting screen, **Employee commissions** (`commissions` view, under Custodies in the sidebar), that renders the same `CommissionsPanel`. Finance sees every commission and the unpaid-by-employee table and can **Pay** approved commissions and **Undo payment**; it cannot add, edit, approve or delete (HR's job), which keeps accrual / approval and payment with different people. `viewer` cannot open it (pay data).
-- **Domain gaps:** no payroll run (salary, social insurance and income tax per Egyptian Law 91/2005 and the Social Insurance Law 148/2019 are not calculated or posted; the HR dashboard shows a payroll total only), no leave balances or attendance.
+- **Domain gaps:** no payroll run (salary, social insurance and income tax per Egyptian Law 91/2005 and the Social Insurance Law 148/2019 are not calculated or posted; the dashboard's HR & personnel section shows a payroll total only), no leave balances or attendance.
 
 ## Checks (December 2026, PR 45)
 
