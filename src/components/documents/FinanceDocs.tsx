@@ -1,10 +1,11 @@
 /**
- * A4 finance documents: receipt voucher, debit / credit note and cheque payment voucher.
+ * A4 finance documents: debit / credit note and cheque payment voucher (receipt and payment
+ * vouchers have selectable layouts in voucherLayouts.ts).
  * They share the invoice layout settings (company block, colour, stamp) so all printed
  * accounting documents look alike.
  */
 import React from 'react';
-import { ArNote, Cheque, CompanyBrand, InvoiceLayoutTpl, Receipt, ShipERPDatabase } from '../../types/erp';
+import { ArNote, Cheque, CompanyBrand, InvoiceLayoutTpl, ShipERPDatabase } from '../../types/erp';
 import { fromMinor, toMinor } from '../../utils/calculations';
 import { fmtDate } from '../../utils/dates';
 import { amountInWords } from '../../utils/words';
@@ -12,11 +13,13 @@ import { A4Sheet } from './A4Sheet';
 import { DocHeader } from './MaritimeDocuments';
 
 interface Common {
-  brand?: Partial<CompanyBrand>;
+  /** docBrand(db, key): the logo and details chosen in Appearance > Document headers. */
+  brand?: Partial<CompanyBrand> & { lines?: string[] };
   tpl?: Partial<InvoiceLayoutTpl>;
 }
 
 const Company: React.FC<Common> = ({ brand, tpl }) => {
+  if (brand?.lines) return null; // the letterhead already prints the details chosen for this document
   const name = tpl?.company || brand?.name || 'ShipERP Lines Ltd.';
   const address = tpl?.address || brand?.address || '';
   const taxNo = tpl?.tax_no || brand?.tax_no || '';
@@ -61,76 +64,6 @@ const VoidMark: React.FC<{ reason?: string }> = ({ reason }) => (
 
 const docNo = (db: ShipERPDatabase, id: string) => (db.invoices || []).find((i) => i.id === id)?.no || (db.arnotes || []).find((n) => n.id === id)?.no || (db.bills || []).find((b) => b.id === id)?.no || id;
 
-const METHOD: Record<string, string> = { cash: 'Cash', transfer: 'Bank transfer', cheque: 'Cheque' };
-
-/* ------------------------------------------------------------------ receipt voucher */
-
-export const ReceiptVoucherDoc: React.FC<Common & { db: ShipERPDatabase; receipt: Receipt }> = ({ db, receipt: r, brand, tpl }) => {
-  const color = tpl?.color || '#1d5c8a';
-  const acct = (db.acct || []).find((a) => a.id === r.acct);
-  const cheque = r.cheque_id ? (db.cheques || []).find((c) => c.id === r.cheque_id) : undefined;
-  const allocated = r.allocations.reduce((s, a) => s + toMinor(a.amount), 0);
-  return (
-    <A4Sheet>
-      <div className="bl inv bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal relative" style={{ '--ic': color } as React.CSSProperties}>
-        <DocHeader brand={brand} title="RECEIPT VOUCHER" customLogo={tpl?.logo} color={color} />
-        <Company brand={brand} tpl={tpl} />
-        <div className="grid grid-cols-12 border border-black mb-3">
-          <Field label="Received from" span={6}>{r.party_name}<span className="font-normal text-gray-600"> ({r.party_kind === 'agent' ? 'Agent' : 'Client'})</span></Field>
-          <Field label="Receipt No." span={3} mono>{r.no}</Field>
-          <Field label="Date" span={3} last>{fmtDate(r.date)}</Field>
-        </div>
-        <div className="grid grid-cols-12 border border-black mb-3">
-          <Field label="Amount" span={4} mono>{r.currency} {fromMinor(toMinor(r.amount))}</Field>
-          <Field label="Amount in words" span={8} last>{amountInWords(r.amount, r.currency)}</Field>
-        </div>
-        <div className="grid grid-cols-12 border border-black mb-3">
-          <Field label="Payment method" span={4}>{METHOD[r.method || ''] || 'Bank / cash'}</Field>
-          {cheque ? (
-            <>
-              <Field label="Cheque no. / bank" span={5} mono>{cheque.cheque_no} · {cheque.bank_name}</Field>
-              <Field label="Cheque due date" span={3} last>{fmtDate(cheque.due_date)}</Field>
-            </>
-          ) : (
-            <Field label="Deposited to" span={8} last>{acct ? acct.name : '-'}</Field>
-          )}
-        </div>
-        <table className="w-full border-collapse border border-black mb-3 text-xs">
-          <thead>
-            <tr style={{ background: color }} className="text-white">
-              <th className="border border-black p-2 text-left">Settled document</th>
-              <th className="border border-black p-2 text-left w-32">Type</th>
-              <th className="border border-black p-2 text-right w-36">Amount</th>
-            </tr>
-          </thead>
-          <tbody>
-            {r.allocations.length === 0 && (
-              <tr><td colSpan={3} className="border border-black p-2 italic">Payment on account (not yet applied to an invoice)</td></tr>
-            )}
-            {r.allocations.map((a) => (
-              <tr key={a.doc_id}>
-                <td className="border border-black p-2 font-mono">{docNo(db, a.doc_id)}</td>
-                <td className="border border-black p-2">{a.doc_kind === 'debit_note' ? 'Debit note' : 'Invoice'}</td>
-                <td className="border border-black p-2 text-right font-mono">{fromMinor(toMinor(a.amount))}</td>
-              </tr>
-            ))}
-          </tbody>
-          {r.allocations.length > 0 && (
-            <tfoot className="font-bold">
-              <tr className="bg-gray-100">
-                <td colSpan={2} className="border border-black p-2 text-right">Total applied</td>
-                <td className="border border-black p-2 text-right font-mono">{fromMinor(allocated)}</td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-        {r.notes && <div className="text-[11px] mb-3"><strong>Notes:</strong> {r.notes}</div>}
-        <Stamp tpl={tpl} extra={r.status === 'void' ? <VoidMark reason={r.void_reason} /> : undefined} />
-        <Signatures labels={['Received by (cashier)', 'Accountant', 'Customer signature']} />
-      </div>
-    </A4Sheet>
-  );
-};
 
 /* ------------------------------------------------------------------ debit / credit note */
 
@@ -141,7 +74,7 @@ export const ArNoteDoc: React.FC<Common & { db: ShipERPDatabase; note: ArNote }>
   return (
     <A4Sheet>
       <div className="bl inv bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal relative" style={{ '--ic': color } as React.CSSProperties}>
-        <DocHeader brand={brand} title={isDebit ? 'DEBIT NOTE' : 'CREDIT NOTE'} customLogo={tpl?.logo} color={color} />
+        <DocHeader brand={brand} title={isDebit ? 'DEBIT NOTE' : 'CREDIT NOTE'} color={color} />
         <Company brand={brand} tpl={tpl} />
         <div className="grid grid-cols-12 border border-black mb-3">
           <Field label={isDebit ? 'Debit to' : 'Credit to'} span={6}>{n.party_name}<span className="font-normal text-gray-600"> ({n.party_kind === 'agent' ? 'Agent' : 'Client'})</span></Field>
@@ -223,7 +156,7 @@ export const ChequeVoucherDoc: React.FC<Common & { db: ShipERPDatabase; cheque: 
   return (
     <A4Sheet>
       <div className="bl inv bg-white text-black p-6 border-2 border-black font-sans text-xs leading-normal relative" style={{ '--ic': color } as React.CSSProperties}>
-        <DocHeader brand={brand} title={received ? 'CHEQUE RECEIPT' : 'CHEQUE PAYMENT VOUCHER'} customLogo={tpl?.logo} color={color} />
+        <DocHeader brand={brand} title={received ? 'CHEQUE RECEIPT' : 'CHEQUE PAYMENT VOUCHER'} color={color} />
         <Company brand={brand} tpl={tpl} />
         <div className="grid grid-cols-12 border border-black mb-3">
           <Field label={received ? 'Received from' : 'Pay to the order of'} span={6}>{c.payee || c.party_name}</Field>

@@ -24,8 +24,8 @@ const bl = {
 } as unknown as BillOfLading;
 
 test('resolveLayouts falls back to A and rejects junk', () => {
-  assert.deepEqual(resolveLayouts(undefined), { booking: 'A', bl: 'A', manifest: 'A' });
-  assert.deepEqual(resolveLayouts({ booking: 'B', bl: 'Z' as never }), { booking: 'B', bl: 'A', manifest: 'A' });
+  assert.deepEqual(resolveLayouts(undefined), { booking: 'A', bl: 'A', manifest: 'A', receipt: 'A', payment: 'A' });
+  assert.deepEqual(resolveLayouts({ booking: 'B', bl: 'Z' as never, payment: 'C' }), { booking: 'B', bl: 'A', manifest: 'A', receipt: 'A', payment: 'C' });
 });
 
 test('formatting helpers', () => {

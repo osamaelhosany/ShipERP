@@ -6,6 +6,13 @@
 - **FEAT-23 / UI guide / API reference:** dashboard names and functions.
 - Tests: `dashboard.test.ts` and `roles.test.ts` cover the admin figures, period-close months, Nafeza alerts and custom-role tabs.
 
+## 2026-12-18 — Receipt and payment voucher layouts; letterheads on every print
+
+- FEAT-29: receipt voucher in three layouts (A classic, B modern, C two copies per page) with settled-before and balance-after per invoice. FEAT-11: receipt icon on invoices that have a receipt; print banner after Receive payment.
+- FEAT-27: new payment voucher for bill payments in the same three layouts; Print in the payments list and after Pay bills.
+- FEAT-24: Receipt voucher and Payment voucher in Document Print Layouts. Document headers now cover every print: VGM declaration, receipt and payment vouchers, debit / credit notes, cheque vouchers, vendor bill, statements of account, reports and ledgers (tax invoices keep the invoice designer).
+- Tests: new `vouchers.test.ts`.
+
 ## 2026-12-17 — Docs for PRs 43, 44 and 45
 
 These PRs changed code only. Documented now:
