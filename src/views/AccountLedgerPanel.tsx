@@ -5,6 +5,8 @@ import { AccountOptions, prevDay } from './TreasuryViews';
 import { Printer } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -35,10 +37,9 @@ export const AccountLedgerPanel: React.FC<LedgerPanelProps & { onPrint?: (node: 
 
   const ledgerNode = acc && (
     <div className="p-8 text-[12px] text-black bg-white">
-      <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
-        <div><div className="text-xl font-extrabold">{db.brand?.name || 'ShipERP'}</div><div className="text-[10px]">General ledger</div></div>
-        <div className="text-right"><div className="text-lg font-bold">{acc.code} {acc.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div></div>
-      </div>
+      <Letterhead brand={docBrand(db, 'report')} title="General ledger">
+        <div className="font-bold">{acc.code} {acc.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div>
+      </Letterhead>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Voucher</th><th>Source</th><th>Description</th><th className="text-right">Debit</th><th className="text-right">Credit</th><th className="text-right">Balance</th></tr></thead>
         <tbody>

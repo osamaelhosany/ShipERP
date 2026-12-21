@@ -13,6 +13,8 @@ import {
 import { DateInput } from '../components/DateInput';
 import { fmtDate, fmtDateOr } from '../utils/dates';
 import { saveCsv } from '../utils/saveFile';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 interface ManifestReportsViewProps {
   db: ShipERPDatabase;
@@ -149,7 +151,7 @@ export const ManifestReportsView: React.FC<ManifestReportsViewProps> = ({
 
   const printableDoc = (
     <div className="bl max-w-[920px] mx-auto bg-white text-black p-6 border-2 border-black font-sans text-xs">
-      <h2 className="text-lg font-black uppercase m-0 mb-1">{db.brand?.name || 'ShipERP'} — Manifest Cargo Report</h2>
+      <Letterhead brand={docBrand(db, 'report')} title="Manifest cargo report" />
       <p className="text-[11px] text-gray-600 mb-4">
         Period: {fmtDate(fromDate) || 'Inception'} to {fmtDate(toDate) || 'Present'} | {includeDrafts ? 'Final and draft manifests' : 'Final manifests only'}
         {vesselQ ? ` | Vessel filter: ${vesselQ}` : ''}

@@ -62,7 +62,7 @@ export const DocHeadersPanel: React.FC<{
             <Building2 className="w-5 h-5 text-[var(--ac)]" /> Document headers
           </h3>
           <p className="text-xs text-[var(--mut)] mt-1 mb-0">
-            Choose the company logo and details printed at the top of each document. The details are typed once under Company data and shared with the invoice designer.
+            Choose the company logo and details printed at the top of each document. The details are typed once under Company data and shared with the invoice designer, where tax invoices set their own logo and details.
           </p>
         </div>
         <button className={btnP} onClick={save}>
@@ -70,17 +70,20 @@ export const DocHeadersPanel: React.FC<{
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5">
-        {DOC_HEADER_DOCS.map((d) => (
-          <button
-            key={d.key}
-            onClick={() => setDoc(d.key)}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${doc === d.key ? 'bg-[var(--ac)] text-[var(--onac)] border-[var(--ac)]' : 'border-[var(--ln)] text-[var(--ink)]'}`}
-          >
-            {d.name}
-          </button>
-        ))}
-      </div>
+      {(['Operations', 'Finance'] as const).map((g) => (
+        <div key={g} className="flex flex-wrap items-center gap-1.5">
+          <span className="w-20 text-[10px] font-semibold uppercase tracking-wide text-[var(--mut)]">{g}</span>
+          {DOC_HEADER_DOCS.filter((d) => d.group === g).map((d) => (
+            <button
+              key={d.key}
+              onClick={() => setDoc(d.key)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer border ${doc === d.key ? 'bg-[var(--ac)] text-[var(--onac)] border-[var(--ac)]' : 'border-[var(--ln)] text-[var(--ink)]'}`}
+            >
+              {d.name}
+            </button>
+          ))}
+        </div>
+      ))}
       <p className="text-[11px] text-[var(--mut)] m-0">{DOC_HEADER_DOCS.find((d) => d.key === doc)?.hint}</p>
 
       <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-4">

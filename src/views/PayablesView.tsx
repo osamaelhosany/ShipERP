@@ -9,8 +9,11 @@ import { AGING_BUCKETS, agingBucket } from '../utils/receivables';
 import { LedgerPanelProps, accountLabel, btnGhost, btnPrimary, canWriteFinance, cardCls, inputCls, labelCls, thCls } from './LedgerPanels';
 import { TabBar } from './ReceivablesView';
 import { AlertTriangle, Ban, Printer, Wallet, X } from 'lucide-react';
+import { paymentPrint } from '../components/documents/PrintLayoutDocs';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -33,7 +36,7 @@ export const VendorSelect: React.FC<{ db: ShipERPDatabase; value: string; onChan
 
 /* ===================================================================== Pay bills */
 
-export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: string; initialBillId?: string; onDone?: () => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, initialVendor, initialBillId, onDone }) => {
+export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: string; initialBillId?: string; onDone?: () => void; onPosted?: (id: string) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, initialVendor, initialBillId, onDone, onPosted }) => {
   const money = (db.acct || []).filter((a) => isMoneyAccount(a) && !a.is_group && a.active !== false);
   const [vendorId, setVendorId] = useState(initialVendor || '');
   const [date, setDate] = useState(today());
@@ -78,6 +81,7 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
       onNotify?.(`Payment ${payment.no} posted: ${payment.currency} ${payment.amount} to ${vendor.name}.`);
       setAlloc({});
       setNotes('');
+      onPosted?.(payment.id);
       onDone?.();
     } catch (err) {
       setError(err instanceof LedgerError ? err.message : String(err));
@@ -141,7 +145,7 @@ export const BillPaymentForm: React.FC<LedgerPanelProps & { initialVendor?: stri
   );
 };
 
-export const BillPaymentsList: React.FC<LedgerPanelProps> = ({ db, user, selectedBranch, onSaveDb, onNotify }) => {
+export const BillPaymentsList: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNode) => void }> = ({ db, user, selectedBranch, onSaveDb, onNotify, onPrint }) => {
   const canWrite = canWriteFinance(user);
   const [voidId, setVoidId] = useState<string | null>(null);
   const [reason, setReason] = useState('');
@@ -163,7 +167,8 @@ export const BillPaymentsList: React.FC<LedgerPanelProps> = ({ db, user, selecte
               <td className="py-2.5 px-3">{accountLabel(accById.get(p.acct))}</td>
               <td className="py-2.5 px-3 text-[11px]">{p.allocations.map((a) => `${billNo(a.doc_id)} (${a.amount})`).join(', ') || <span className="text-[var(--mut)]">Advance</span>}</td>
               <td className="py-2.5 px-3 text-right font-mono font-bold">{p.currency} {fmtMoney(toMinor(p.amount))}</td>
-              <td className="py-2.5 px-3 text-right">
+              <td className="py-2.5 px-3 text-right"><span className="inline-flex items-center justify-end gap-1.5">
+                {onPrint && <button onClick={() => onPrint(paymentPrint(db, p))} className={btnGhost} title="Print payment voucher"><Printer className="w-3 h-3 inline" /> Print</button>}
                 {p.status !== 'posted' ? <span className="text-[10px] font-bold text-red-400">VOID</span> : !canWrite ? null : voidId === p.id ? (
                   <span className="inline-flex items-center gap-1">
                     <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" className="px-2 py-1 border border-[var(--ln)] rounded bg-[var(--sf)] text-[11px] w-28" />
@@ -173,7 +178,7 @@ export const BillPaymentsList: React.FC<LedgerPanelProps> = ({ db, user, selecte
                 ) : (
                   <button onClick={() => { setVoidId(p.id); setReason(''); }} className={btnGhost}><Ban className="w-3 h-3 inline" /> Void</button>
                 )}
-              </td>
+              </span></td>
             </tr>
           ))}
         </tbody>
@@ -215,7 +220,6 @@ export const ApReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
   const [vendorId, setVendorId] = useState('');
   const [from, setFrom] = useState('');
   const [currency, setCurrency] = useState('USD');
-  const brand = db.brand || {};
   const balances = vendorBalances(db, asOf).filter((r) => r.fc !== 0);
   const aging = new Map<string, { name: string; currency: string; b: number[]; total: number }>();
   for (const { bill, open, due } of openBills(db)) {
@@ -231,10 +235,9 @@ export const ApReportsView: React.FC<LedgerPanelProps & { onPrint?: (node: React
   const stmt = vendor ? vendorStatement(db, vendor.id, currency, from || undefined, asOf) : null;
   const node = vendor && stmt && (
     <div className="p-8 text-[12px] text-black bg-white">
-      <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
-        <div><div className="text-xl font-extrabold">{brand.name || 'ShipERP'}</div><div className="text-[10px]">{brand.address}</div></div>
-        <div className="text-right"><div className="text-lg font-bold">VENDOR STATEMENT</div><div>{vendor.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div></div>
-      </div>
+      <Letterhead brand={docBrand(db, 'statement')} title="Vendor statement">
+        <div>{vendor.name}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(asOf)} · {currency === 'EGP*' ? 'EGP equivalent' : currency}</div>
+      </Letterhead>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Ref.</th><th>Description</th><th className="text-right">Paid (Dr)</th><th className="text-right">Billed (Cr)</th><th className="text-right">Balance</th></tr></thead>
         <tbody>

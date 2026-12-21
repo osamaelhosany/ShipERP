@@ -7,7 +7,9 @@
 import type { CompanyBrand, ShipERPDatabase } from '../../types/erp';
 import { CompanyPrintProfile, resolveDesignStore } from './invoiceDesign';
 
-export type DocHeaderKey = 'booking' | 'bl' | 'manifest' | 'si' | 'sd' | 'import';
+export type DocHeaderKey =
+  | 'booking' | 'bl' | 'manifest' | 'si' | 'sd' | 'vgm' | 'import'
+  | 'receipt' | 'payment' | 'notes' | 'cheque' | 'bill' | 'statement' | 'report';
 
 export interface DocHeaderCfg {
   show_logo: boolean;
@@ -15,13 +17,21 @@ export interface DocHeaderCfg {
   fields: string[]; // company field keys, in print order
 }
 
-export const DOC_HEADER_DOCS: Array<{ key: DocHeaderKey; name: string; hint: string }> = [
-  { key: 'si', name: 'Shipping instruction', hint: 'PDF form sent to the shipper and the filled copy.' },
-  { key: 'sd', name: 'Shipping declaration', hint: 'PDF form sent to the shipper and the filled copy.' },
-  { key: 'booking', name: 'Booking confirmation', hint: 'All three booking layouts.' },
-  { key: 'bl', name: 'Bill of lading', hint: 'All three B/L layouts, drafts, originals and copies.' },
-  { key: 'manifest', name: 'Cargo manifest', hint: 'All manifest layouts and the dangerous goods manifest.' },
-  { key: 'import', name: 'Import documents', hint: 'Arrival notice, delivery order, gate pass, EIR, D&D statement, deposit vouchers, job sheet.' },
+export const DOC_HEADER_DOCS: Array<{ key: DocHeaderKey; name: string; hint: string; group: 'Operations' | 'Finance' }> = [
+  { key: 'si', group: 'Operations', name: 'Shipping instruction', hint: 'PDF form sent to the shipper and the filled copy.' },
+  { key: 'sd', group: 'Operations', name: 'Shipping declaration', hint: 'PDF form sent to the shipper and the filled copy.' },
+  { key: 'booking', group: 'Operations', name: 'Booking confirmation', hint: 'All three booking layouts.' },
+  { key: 'bl', group: 'Operations', name: 'Bill of lading', hint: 'All three B/L layouts, drafts, originals and copies.' },
+  { key: 'manifest', group: 'Operations', name: 'Cargo manifest', hint: 'All manifest layouts and the dangerous goods manifest.' },
+  { key: 'vgm', group: 'Operations', name: 'VGM declaration', hint: 'SOLAS verified gross mass certificate printed from Bookings.' },
+  { key: 'import', group: 'Operations', name: 'Import documents', hint: 'Arrival notice, delivery order, gate pass, EIR, D&D statement, deposit vouchers, job sheet.' },
+  { key: 'receipt', group: 'Finance', name: 'Receipt voucher', hint: 'All three receipt layouts: money received from clients and agents against invoices.' },
+  { key: 'payment', group: 'Finance', name: 'Payment voucher', hint: 'All three payment layouts: money paid to vendors against bills.' },
+  { key: 'notes', group: 'Finance', name: 'Debit / credit notes', hint: 'Debit and credit notes to clients and agents.' },
+  { key: 'cheque', group: 'Finance', name: 'Cheque vouchers', hint: 'Cheque payment vouchers and cheque receipts.' },
+  { key: 'bill', group: 'Finance', name: 'Vendor bill', hint: 'Vendor bill / payable printed from Vendor bills.' },
+  { key: 'statement', group: 'Finance', name: 'Statements of account', hint: 'Client, agent and vendor statements.' },
+  { key: 'report', group: 'Finance', name: 'Reports and ledgers', hint: 'Financial statements, VAT worksheet, general ledger, bank statement, treasury day book, manifest and vendor reports.' },
 ];
 
 /** Company details a header can print, with the prefix printed before the value. */

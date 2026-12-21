@@ -1355,7 +1355,7 @@ export interface ShipERPDatabase {
   /** Agency Nafeza readiness checklist, saved for the whole company, with who ticked each item. */
   nafeza?: { setup?: Record<string, boolean>; setup_by?: Record<string, { by: string; on: string }> };
   /** Chosen print layout per document (Admin > Appearance). */
-  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
+  print_layouts?: { booking?: 'A' | 'B' | 'C'; bl?: 'A' | 'B' | 'C'; manifest?: 'A' | 'B' | 'C'; receipt?: 'A' | 'B' | 'C'; payment?: 'A' | 'B' | 'C'; import?: 'classic' | 'modern' | 'minimal' | 'compact' };
   m: Record<string, MasterGenericItem[]>;
   audit: AuditEntry[];
   seeded_items?: number;

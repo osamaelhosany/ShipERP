@@ -37,6 +37,8 @@ import { Edit3, Lock, Plus, Printer, RotateCcw, X } from 'lucide-react';
 import { DateInput } from '../components/DateInput';
 import { fmtDate } from '../utils/dates';
 import { canSeeView } from '../utils/roles';
+import { Letterhead } from '../components/documents/Letterhead';
+import { docBrand } from '../components/documents/docHeaders';
 
 export type BankTab = 'banks' | 'reconciliation' | 'cheques' | 'transactions' | 'statements';
 const today = () => new Date().toISOString().slice(0, 10);
@@ -296,7 +298,7 @@ const ChequesPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.ReactNo
       onNotify?.(m);
     }
   };
-  const print = (c: Cheque) => onPrint?.(<ChequeVoucherDoc db={db} cheque={c} brand={db.brand} tpl={db.tpl} />);
+  const print = (c: Cheque) => onPrint?.(<ChequeVoucherDoc db={db} cheque={c} brand={docBrand(db, 'cheque')} tpl={db.tpl} />);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     run(() => {
@@ -686,10 +688,9 @@ const StatementPanel: React.FC<LedgerPanelProps & { onPrint?: (node: React.React
   const wd = rows.filter((p) => p.fc < 0).reduce((s, p) => s - p.fc, 0);
   const node = (
     <div className="p-8 text-[12px] text-black bg-white">
-      <div className="flex justify-between border-b-2 border-black pb-3 mb-4">
-        <div><div className="text-xl font-extrabold">{db.brand?.name || 'ShipERP'}</div><div className="text-[10px]">Bank account statement (book)</div></div>
-        <div className="text-right"><div className="text-lg font-bold">{acc.bank_name || acc.name}</div><div>{acc.name} · {acc.iban || acc.code}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div></div>
-      </div>
+      <Letterhead brand={docBrand(db, 'report')} title="Bank account statement (book)">
+        <div className="font-bold">{acc.bank_name || acc.name}</div><div>{acc.name} · {acc.iban || acc.code}</div><div>{fmtDate(from) || 'Beginning'} to {fmtDate(to)} · {acc.currency}</div>
+      </Letterhead>
       <table className="w-full border-collapse">
         <thead><tr className="border-b border-black text-left"><th className="py-1">Date</th><th>Voucher</th><th>Description</th><th className="text-right">Deposits</th><th className="text-right">Withdrawals</th><th className="text-right">Balance</th><th className="text-center">Rec.</th></tr></thead>
         <tbody>
